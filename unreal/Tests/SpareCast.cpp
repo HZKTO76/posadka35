@@ -23,7 +23,7 @@ struct Gap
 struct Limits
 {
     Gap Bench,Ground,Keys;
-    double Lens=1.e5,Frame=0.;int NearCut=0;
+    double Lens=1.e5,Frame=0.,KeyFrame=0.;int NearCut=0,Slides=0;
     int Talk[2]{},Count=0;
 };
 
@@ -53,6 +53,31 @@ void Focus(const Shot& C,const PosadkaRig::Model& Rig,const float* Bones,bool Fr
     }
 }
 
+// При передаче ключа берём все вершины с учётом поворота бирки.
+// В двух проходах камера смотрит строго вдоль -X с наклоном вниз.
+void Slide(const Take& V,const Shot& C,Limits& L)
+{
+    if (V.Now!=Phase::Hand || V.Pick==2) return;
+    const bool Crew=V.Pick==3;
+    if (V.T+1.e-6<(Crew ? 1.81:.76) || V.T-1.e-6>.001*Foley::CueMs(V.Sound())) return;
+    assert(C.Cut==(Crew ? 236:237) && C.Eye.Y==C.Target.Y && Show(V,Blue));
+    const double X=C.Target.X-C.Eye.X,Z=C.Target.Z-C.Eye.Z;
+    const auto K=PiecePosition(V,Blue);
+    const double A=.01745329252*K.Yaw;
+    static const auto SpareKey=Set::Spare();
+    for (const auto& Vertex:SpareKey.Vertices)
+    {
+        const auto [U,W,H]=Vertex.Position;
+        const double DX=K.P.X+U*std::cos(A)-W*std::sin(A)-C.Eye.X;
+        const double DY=K.P.Y+U*std::sin(A)+W*std::cos(A)-C.Eye.Y;
+        const double DZ=K.P.Z+H-C.Eye.Z;
+        const double Span=(X*DX+Z*DZ)*std::tan(C.Fov*.00872664626);
+        assert(Span>0.);
+        L.KeyFrame=std::max(L.KeyFrame,std::max(std::abs(DY)*std::hypot(X,Z),2.39*std::abs(Z*DX-X*DZ))/Span);
+    }
+    ++L.Slides;
+}
+
 void Visit(const Take& V,const Cast& R,bool Friend,Limits& L)
 {
     const auto& Model=Friend ? R.Pilot:R.Writer;
@@ -68,6 +93,7 @@ void Visit(const Take& V,const Cast& R,bool Friend,Limits& L)
     }
     if (V.Now==Phase::Review || V.Now==Phase::Choose) assert(!F.Jaw && !F.Smile);
     const auto C=Camera(V);
+    if (Friend) Slide(V,C,L);
     const auto Eye=C.Eye;
     if (C.Cut==(Friend ? 225:226) || C.Cut==227) Focus(C,Model,B.data(),Friend,L);
     const auto M=Where(Friend);
@@ -92,7 +118,7 @@ int main(int argc,char** argv)
 {
     if (argc<3) return 2;
     const Cast R(argv[1],argv[2]);
-    std::puts("hz,plan,poses,desk_cm,spare_cm,lens_cm,frame,tsarev,utug");
+    std::puts("hz,plan,poses,desk_cm,spare_cm,lens_cm,frame,tsarev,utug,slide_frames,key_frame");
     for (int Hz:{30,60,120}) for (int Plan:{1,2,3,4})
     {
         auto N=SpareReview::Start(Plan);
@@ -103,9 +129,10 @@ int main(int argc,char** argv)
             SpareReview::Next(N,Plan,I*(120/Hz),Hz);
         }
         std::fprintf(stderr,"Nearest cut %d\n",L.NearCut);L.Bench.Report("desk");L.Keys.Report("spare");
-        std::printf("%d,%d,%d,%.4f,%.4f,%.4f,%.3f,%d,%d\n",
-            Hz,Plan,L.Count,L.Bench.D,L.Keys.D,std::sqrt(L.Lens),L.Frame,L.Talk[0],L.Talk[1]);
+        std::printf("%d,%d,%d,%.4f,%.4f,%.4f,%.3f,%d,%d,%d,%.4f\n",
+            Hz,Plan,L.Count,L.Bench.D,L.Keys.D,std::sqrt(L.Lens),L.Frame,L.Talk[0],L.Talk[1],L.Slides,L.KeyFrame);
         std::fflush(stdout);
+        assert((L.Slides>0)==(Plan!=2) && L.KeyFrame<.97);
         assert(N.Change.Ready() && L.Ground.D>-.1 && L.Talk[0] && L.Talk[1]);
         assert(L.Lens>=100. && L.Frame<.98 && L.Bench.D>0. && L.Keys.D>0.);
     }
