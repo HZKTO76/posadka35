@@ -251,13 +251,14 @@ struct APosadkaMode
     bool bWardAnimated=false;
     bool PlacePatient();
     void UpdateWardWorld();
+    void PoseWard();
     AActor *StrandedBus=nullptr,*RiverStore=nullptr,*RiverPier=nullptr;
     UProceduralMeshComponent *RiverLamps=nullptr,*StoreDoor=nullptr,*StoreBag=nullptr,*RiverPlank=nullptr;
     struct {PosadkaChapters::Reading Book; bool Open=false;} Chapters;
     PosadkaRiver::Visit River;
     void UpdateRiverWorld();
     void PoseRiver();
-    void StepRiverWorld(){UpdateRiverWorld();PoseRiver();}
+    void StepRiverWorld(){UpdateRiverWorld();PoseRiver();PoseWard();}
     PosadkaSmoke::Yard AshYard;
     AActor* YardFence=nullptr;
     UProceduralMeshComponent *YardLeaf=nullptr,*YardGrip=nullptr;
@@ -266,6 +267,7 @@ struct APosadkaMode
     void SmokePlume(float,bool Enabled){Lit=Enabled;}
     void SmokeAmbience(bool Enabled,float X,float Y){Audio=Enabled;Source={X,Y,130.};}
     void UpdateSmokeWorld(float);
+    void PoseSmokeGate();
     void ClearSmokeWorld();
     void ClearRiver();
     void Drive(int N,double Offset=0.)

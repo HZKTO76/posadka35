@@ -10,7 +10,7 @@ void CheckYard()
         APosadkaMode M;
         auto& V=M.AshYard;
         auto& W=M.Scene;
-        const auto Frame=[&](){M.UpdateSmokeWorld(1.f/Hz);};
+        const auto Frame=[&](){M.UpdateSmokeWorld(1.f/Hz);M.PoseSmokeGate();};
         M.Drive(19);
         M.Car->Location=Point(Wicket,2.,14.);
         Frame();

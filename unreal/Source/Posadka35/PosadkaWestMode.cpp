@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -20,8 +21,10 @@ bool APosadkaMode::TickWest(float Dt)
         V={};
         return true;
     }
-    const bool Act=Hit(EKeys::E);
-    const bool Retry=Hit(EKeys::R);
+    const PosadkaChapters::EarlyChoice Decision(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Tab) || Hit(EKeys::Enter));
+    const bool Act=Decision.Use;
+    const bool Retry=Decision.Retry;
     if (!V.Active() || Retry)
     {
         if (!V.Active() && (!V.InPlace || (!Act && !(Retry && WestNote.Pick)))) return false;
@@ -52,7 +55,7 @@ bool APosadkaMode::TickWest(float Dt)
     if (Hit(EKeys::H)) V.Honk();
     if (V.NeedHelp())
     {
-        const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
+        const int Pick=Decision.Pick;
         if (V.Answer(Pick))
         {
             WestAnswer(Pick);

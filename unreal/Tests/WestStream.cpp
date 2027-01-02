@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 using int32=int;
 namespace FMath
@@ -20,6 +21,7 @@ struct FVector
     double X=0.,Y=0.,Z=0.;
     bool operator==(const FVector&) const=default;
     FVector operator-(FVector V) const{return {X-V.X,Y-V.Y,Z-V.Z};}
+    FVector operator+(FVector V) const{return {X+V.X,Y+V.Y,Z+V.Z};}
     static double DistSquared2D(FVector A,FVector B){return FMath::Square(A.X-B.X)+FMath::Square(A.Y-B.Y);}
 };
 static FVector Cm(PosadkaWest::Point P){return {100.*P.X,100.*P.Y,100.*P.Z};}
@@ -49,8 +51,31 @@ struct Actor
     FVector GetActorLocation() const {assert(Valid);return At;}
     void Hide(){assert(Valid);++Hidden;}
     void Silence(){Hide();}
+    Actor* GetCapsuleComponent(){return this;}
+    double GetScaledCapsuleHalfHeight() const{return 88.;}
+    int Messages=0;
+    void ClientMessage(const char*){++Messages;}
 };
 static bool IsValid(const Actor* A){return A && A->Valid;}
+struct Status : std::string
+{
+    using std::string::operator=;
+    bool IsEmpty() const{return empty();}
+    void Reset(){clear();}
+    const char* operator*() const{return c_str();}
+};
+#define TEXT(x) x
+#define UE_LOG(Category,Level,Format,Reason) do { assert(*(Reason)); ++Logs; } while(false)
+#define SCENE_QUERY_STAT(Name) 0
+enum Type {ECC_WorldStatic};
+struct FCollisionObjectQueryParams {Type Objects;};
+struct FCollisionQueryParams
+{
+    int Ignored=0;
+    FCollisionQueryParams(int,bool Complex,const Actor* Car){assert(Complex && Car);}
+    void AddIgnoredActor(const Actor* A){assert(A);++Ignored;}
+};
+struct FHitResult {bool bStartPenetrating=false; FVector ImpactNormal,ImpactPoint;};
 
 // world.json, см. Плитки 4,60,61,78 вокруг ЦРБ, соседняя 5, западная 0.
 static constexpr FVector Centers[]={{-13000,-65000},{-39000,-65000},{-39000,-91000},
@@ -66,19 +91,56 @@ struct Tiles
 };
 struct APosadkaMode
 {
-    Actor Van,Civilian,Patrol,Audio,Broken;
+    Actor Van,Civilian,Patrol,Audio,Broken,User,Bed;
     Actor Parked{{100.*PosadkaWard::PullOver.X,100.*PosadkaWard::PullOver.Y}};
-    Actor Foot{{100.*PosadkaBeat::Cot.X+60.,100.*PosadkaBeat::Cot.Y}};
+    Actor Foot{{100.*PosadkaBeat::Cot.X+60.,100.*PosadkaBeat::Cot.Y,88.}};
     Actor *Car=&Parked,*Walker=&Foot,*PassAudio=&Audio,*WestVan=&Van;
+    Actor *Driver=&User,*ClinicCart=&Bed;
     std::array<Actor*,3> Civilians{&Civilian,nullptr,&Broken},Patrols{&Broken,&Patrol,nullptr};
-    struct Status{bool Good=true;bool IsEmpty() const{return Good;}} Error;
+    Status Error;
+    std::string ChapterWarning;
+    bool FailRoad=false,FailReturn=false;
+    int Logs=0,Probes=0,Fault=0,WestAttempts=0,SharedAttempts=0;
+    bool FailShared=false,FailSpawn=false;
     Tiles ActiveTiles,DetailTiles;
     bool bWestStream=false,bClashStream=false;
     int Forced=0,Followed=0,Restored=0;
     FVector Last{};
     APosadkaMode(){Broken.Valid=false;}
     void WestStream(bool Run);
-    void BuildTile(int I,bool Detail){(Detail ? DetailTiles:ActiveTiles).Loaded[I]=true;}
+    APosadkaMode* GetWorld(){return this;}
+    bool LineTraceSingleByObjectType(FHitResult& Hit,FVector A,FVector B,
+                                     FCollisionObjectQueryParams Objects,FCollisionQueryParams Query)
+    {
+        assert(!bWestStream && Forced>Restored && Last==Foot.At && ActiveTiles.Contains(0));
+        assert(Objects.Objects==ECC_WorldStatic && Query.Ignored==2);
+        const auto P=++Probes==1 ? Parked.At : Foot.At-FVector{0.,0.,88.};
+        assert(A.X==P.X && A.Y==P.Y && B.X==P.X && B.Y==P.Y && A.Z>P.Z && B.Z<P.Z);
+        Hit.ImpactPoint=P;
+        Hit.ImpactNormal.Z=Fault==3 ? .4:1.;
+        if (Fault==4) Hit.ImpactPoint.Z-=25.;
+        if (Fault==5) Hit.bStartPenetrating=true;
+        return Fault!=Probes;
+    }
+    void BuildTile(int I,bool Detail)
+    {
+        if (I==0 && Detail && FailShared)
+        {
+            ++SharedAttempts;
+            if (bWestStream)
+            {
+                Error="shared";
+                if (FailSpawn) return;
+            }
+        }
+        (Detail ? DetailTiles:ActiveTiles).Loaded[I]=true;
+        if (I==5 && !Detail)
+        {
+            ++WestAttempts;
+            if (FailRoad) Error="route";
+        }
+        if (FailReturn && I==0 && Detail) Error="home";
+    }
     void Stream(FVector P,bool Force)
     {
         assert(Force!=bWestStream);
@@ -99,9 +161,74 @@ struct APosadkaMode
 };
 #include "WestStream.inl"
 
+static void RouteFailures()
+{
+    // Плитка у мотеля не загрузилась. ЦРБ уже за радиусом декора.
+    for (int Fault=0;Fault<=6;++Fault)
+    {
+        APosadkaMode M;
+        M.ChapterWarning="save failed";
+        M.Van.At=Cm(PosadkaWest::Road[0]);
+        M.WestStream(true);
+        M.Van.At=Cm(std::end(PosadkaWest::Road)[-1]);
+        M.FailRoad=true;
+        M.Fault=Fault;
+        M.FailReturn=Fault==6;
+        M.WestStream(true);
+        M.WestStream(false);
+        assert(!M.bWestStream && M.Forced==1 && M.Last==M.Foot.At && M.Logs==1);
+        assert(M.ChapterWarning=="save failed" && !M.ActiveTiles.Contains(5) && M.WestAttempts==1);
+        if (Fault)
+        {
+            assert(M.Error.starts_with("route") && !M.Restored && !M.User.Messages);
+            if (Fault==6) assert(M.Error.ends_with("home") && !M.Probes && !M.DetailTiles.Contains(0));
+            else assert(M.Probes==(Fault==2 ? 2:1));
+            continue;
+        }
+        assert(M.Error.IsEmpty() && M.Probes==2 && M.Restored==1 && M.User.Messages==1);
+        M.FailRoad=false;
+        M.WestStream(true);
+        assert(M.bWestStream && M.ActiveTiles.Contains(5) && M.WestAttempts==2 && M.Civilian.Hidden==2);
+        M.WestStream(false);
+        assert(!M.bWestStream && M.Restored==2 && M.Error.IsEmpty() && M.Logs==1);
+    }
+    // R у мотеля возвращает фургон к больнице. Участок нужен при обоих
+    // вызовах Stream, поэтому выгрузка по расстоянию не скроет битую группу.
+    for (bool BeforeRegistration:{false,true})
+    {
+        APosadkaMode M;
+        M.Van.At=Cm(std::end(PosadkaWest::Road)[-1]);
+        M.WestStream(true);
+        assert(!M.DetailTiles.Contains(0));
+        M.FailShared=true;
+        M.FailSpawn=BeforeRegistration;
+        M.Van.At=Cm(PosadkaWest::Road[0]);
+        M.WestStream(true);
+        assert(M.SharedAttempts==2 && M.DetailTiles.Contains(0) && !M.bWestStream);
+        assert(M.Error.IsEmpty() && M.Restored==1 && M.Probes==2 && M.Logs==1);
+    }
+    for (int Missing=0;Missing<4;++Missing)
+    {
+        APosadkaMode M;
+        M.Van.At=Cm(PosadkaWest::Road[0]);
+        M.WestStream(true);
+        if (Missing==0) M.Driver=nullptr;
+        if (Missing==1) M.Car=nullptr;
+        if (Missing==2) M.Walker=nullptr;
+        if (Missing==3) M.PassAudio=nullptr;
+        M.FailRoad=true;
+        M.Van.At=Cm(std::end(PosadkaWest::Road)[-1]);
+        M.WestStream(true);
+        assert(!M.bWestStream && M.Forced==1 && M.Logs==1 && M.Error.starts_with("route"));
+        assert(!M.User.Messages && !M.Probes && !M.Restored);
+    }
+    std::puts("WestStream: route failure, 2 shared-tile rebuilds, two ground checks, retry, 6 unsafe returns and 4 missing actors/components OK");
+}
+
 int main()
 {
     const double Length=CheckRoad();
+    RouteFailures();
     APosadkaMode C;
     C.Walker=nullptr;
     C.Parked.At={-23364.9958,-3644.0749,0.};
@@ -135,8 +262,9 @@ int main()
     assert(M.Last==M.Parked.At && M.Forced==2 && M.Restored==2 && M.Audio.Hidden==2);
     M.WestStream(true);M.Van.Valid=false;M.WestStream(true);
     assert(!M.bWestStream && M.Forced==3 && M.Restored==3 && M.Last==M.Parked.At);
-    M.Van.Valid=true;M.PassAudio=nullptr;M.WestStream(true);M.Error.Good=false;M.WestStream(false);
-    assert(M.Forced==4 && M.Restored==3 && !M.bWestStream);
+    M.Van.Valid=true;M.PassAudio=nullptr;M.WestStream(true);M.Error="prior";M.WestStream(false);
+    assert(M.Forced==4 && M.Restored==3 && !M.bWestStream && M.Error=="prior" && !M.Logs);
+    M.Error.Reset();
     M.WestStream(true);M.Car=nullptr;M.WestStream(false);
     assert(M.Forced==4 && M.Restored==3 && !M.bWestStream);
     std::printf("WestStream: %.3f m, %zu poses, 4 base tiles retained, traffic restored, cancellation and failures OK\n",

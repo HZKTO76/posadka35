@@ -613,6 +613,7 @@ void APosadkaMode::BuildTile(int32 Index, bool bDetail)
     const auto& Tile = Data->GetArrayField(TEXT("tiles"))[Index]->AsObject();
     const FVector Center = ReadVector(Tile->GetArrayField(TEXT("center")));
     AActor* Group = MakeGroup(GetWorld(), Center);
+    if (!Group) { Error=TEXT("Не удалось создать участок города"); return; }
     (bDetail ? DetailTiles : ActiveTiles).Add(Index, Group);
     const FString Mesh = Tile->GetStringField(bDetail ? TEXT("deco") : TEXT("mesh"));
     if (!Mesh.IsEmpty())
@@ -774,7 +775,17 @@ void APosadkaMode::Stream(const FVector& Location, bool bForce)
             if (Gap < Radius && !Loaded.Contains(I))
             {
                 BuildTile(I, Layer != 0);
-                if (!Error.IsEmpty()) return;
+                if (!Error.IsEmpty())
+                {
+                    // BuildTile регистрирует группу до установки коллизии и декора.
+                    // При возврате со скорой Stream должен собрать участок заново.
+                    if (Loaded.Contains(I))
+                    {
+                        Loaded.FindChecked(I)->Destroy();
+                        Loaded.Remove(I);
+                    }
+                    return;
+                }
             }
             else if (Gap > Radius+6000 && Loaded.Contains(I))
             {
@@ -1731,6 +1742,13 @@ void APosadkaMode::TickSession(float DeltaSeconds)
         SetActorTickEnabled(false);
         return;
     }
+    // В этих состояниях TickWest уже не получит команду отмены.
+    if ((WestRun.Active() || bWestStream) && (!IsValid(Driver) || !IsValid(Car) ||
+        !Error.IsEmpty() || !bChapters || bMap || bGarage))
+    {
+        ClearWest();
+        return;
+    }
     if (Motel.Airlift.Road() && (!IsValid(Driver) || !IsValid(Car) || !Error.IsEmpty() || !bChapters || bMap || bGarage))
     {
         StopAirliftSound();
@@ -1803,6 +1821,8 @@ void APosadkaMode::TickSession(float DeltaSeconds)
         if (bStory) { TickProof(DeltaSeconds); if (!Debut.Open() && !Remix.Open()) TickPassenger(DeltaSeconds); }
         if (FairGround || FairCamera || (bChapters && Chapters.Book.Page==31)) UpdateFairWorld();
         if (bChapters && (StrandedBus || RiverPier || RiverStore)) PoseRiver();
+        if (bChapters && YardLeaf) PoseSmokeGate();
+        if (bChapters && WardBase && !WestRun.Active()) PoseWard();
         if (bChapters && (BeatRide.Taken || bBeatRider)) TickBeatRider(DeltaSeconds);
         if (bChapters && (Chapters.Book.Page==22 || WestVan)) UpdateWestWorld(DeltaSeconds);
         if ((bChapters && Chapters.Book.Page==53) || YardWorks) UpdateBankYard();

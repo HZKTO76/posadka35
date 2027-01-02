@@ -608,7 +608,8 @@ bool APosadkaMode::TickChapters(float Dt)
         if (Used || Walker || !Driver->WasInputKeyJustPressed(EKeys::I)) return Used;
     }
     if (Page>=19 && Page<=21 && Driver->WasInputKeyJustPressed(EKeys::Tab)
-        && !(Page==21 && WardRun.Open() && ChapterRole())) return ChapterRole();
+        && !(Page==21 && WardRun.Open() && ChapterRole())
+        && !(Page<=20 && AshYard.Now!=PosadkaSmoke::Step::Street && ChapterRole())) return ChapterRole();
     if (Page==21 && !Chapters.Open)
     {
         const bool Used=TickWard(Dt);
@@ -736,7 +737,7 @@ bool APosadkaMode::TickChapters(float Dt)
         Chapters.Ring={};
         return false;
     }
-    const bool MixedEarly=Page>=0 && Page<=18 && Chapters.Open &&
+    const bool MixedEarly=Page>=0 && Page<=22 && Chapters.Open &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::Enter))+int(Press(EKeys::E))>1;
     const bool MixedBoat=Page==75 && int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))>1;

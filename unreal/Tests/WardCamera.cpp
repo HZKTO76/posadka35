@@ -131,6 +131,8 @@ struct APosadkaMode
     APosadkaWalker* Walker=nullptr;
     Player* Driver=nullptr;
     void UpdateWardWorld();
+    void PoseWard();
+    void StepWard(){UpdateWardWorld();PoseWard();}
 };
 bool World::SweepTestByChannel(FVector A,FVector B,int,int Channel,float Radius,const FCollisionQueryParams& Q)
 {
@@ -168,7 +170,7 @@ struct Scene
         M.WardBase=&Base;
         M.WardPatient=&Patient;
         M.ClinicCart=&Cart;
-        M.UpdateWardWorld();
+        M.StepWard();
         assert(M.WardRun.AtGrip && M.WardRun.Ready && !Walker.ActWard(&M));
         M.WardRun.Begin();
     }
@@ -198,12 +200,13 @@ std::vector<Shot> Take(int Hz,bool Caught,bool Third)
     float Last=0.;
     for (int I=0;I<=7*Hz;++I)
     {
+        S.M.UpdateWardWorld();
         if (I)
         {
             const bool Grab=Caught && I==4*Hz;
             V.Advance(1.f/Hz,Grab || I==2*Hz,Caught && I>=4*Hz);
         }
-        S.M.UpdateWardWorld();
+        S.M.PoseWard();
         assert(V.Ready && V.AtGrip && V.Ground && S.Walker.ActWard(&S.M));
         assert(S.Walker.bOnWard && S.Friend.IsVisible() && S.Friend.World && S.Patient.IsVisible());
         assert(S.Friend.Time==V.T && S.Patient.Time==V.T && S.Friend.Samples==I+1 && S.Patient.Samples==I+1);
@@ -227,7 +230,7 @@ std::vector<Shot> Take(int Hz,bool Caught,bool Third)
     assert(V.Review() && V.Caught==Caught && V.Knock && Cuts==3);
     assert(S.Stage.Traces==7*Hz+1 && std::abs(V.Travel()-225.)<1.e-5);
     V.Reset();
-    S.M.UpdateWardWorld();
+    S.M.StepWard();
     assert(S.Patient.Time==-1. && !S.M.bWardAnimated && Near(S.Base.At,{}));
     S.Stop();
     return Frames;
@@ -242,7 +245,7 @@ int Interrupt(bool Third)
         auto& V=S.M.WardRun;
         auto& W=S.Walker;
         V.T=Time;
-        S.M.UpdateWardWorld();
+        S.M.StepWard();
         assert(W.ActWard(&S.M));
         FMinimalViewInfo View;
         switch (Fail)
@@ -252,9 +255,9 @@ int Interrupt(bool Third)
         case 2: S.M.Walker=nullptr;break;
         case 3: S.Friend.Partner=false;break;
         case 4: S.Base.Live=false;break;
-        case 5: S.Patient.Partner=true;S.M.UpdateWardWorld();assert(!V.Ready);break;
-        case 6: S.Cart.Live=false;S.M.UpdateWardWorld();assert(!V.Ready);break;
-        case 7: S.Patient.Live=false;S.M.UpdateWardWorld();assert(!V.Ready);break;
+        case 5: S.Patient.Partner=true;S.M.StepWard();assert(!V.Ready);break;
+        case 6: S.Cart.Live=false;S.M.StepWard();assert(!V.Ready);break;
+        case 7: S.Patient.Live=false;S.M.StepWard();assert(!V.Ready);break;
         case 8:
             S.Stage.Mode=nullptr;
             assert(!W.WardCamera(View) && !W.ActWard(nullptr));
@@ -268,7 +271,7 @@ int Interrupt(bool Third)
             assert(W.ActWard(&S.M) && !W.WardCamera(View) && S.Stage.Traces==1);
             assert(View.FOV==83.f && !View.bConstrainAspectRatio);
             V.Begin();
-            S.M.UpdateWardWorld();
+            S.M.StepWard();
             assert(W.ActWard(&S.M) && W.WardCamera(View) && S.Stage.Traces==2 && !W.bWardBlocked);
             V.Reset();
             View={};

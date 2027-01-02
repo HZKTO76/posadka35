@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <string_view>
 
 namespace
 {
@@ -220,6 +221,15 @@ int main(int argc,char** argv)
     Skeleton Joints{};
     std::memcpy(Joints.data(),Keys.data()+32,sizeof(Joints));
     const auto Trolley=PosadkaBeat::Gurney(false);
+    if (argc==4 && std::string_view(argv[3])=="--miss")
+    {
+        // Один и тот же кадр на 30, 60 и 120 Гц, через 4/30 с после промаха.
+        const fs::path Out(argv[2]);
+        fs::create_directories(Out);
+        Bed(Trolley,Out/"gurney.p35");
+        Export(Out/"miss.bin",Hero,Gait,154.f/30.f,false);
+        return 0;
+    }
     if (argc==4)
     {
         Export(fs::path(argv[2])/"take.bin",Hero,Gait,float(std::atof(argv[3])),true);

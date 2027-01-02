@@ -88,7 +88,8 @@ void APosadkaMode::UpdateRiverWorld()
         // Высоты из P35M служат только началом поиска. Машину и пешехода
         // проверяем до появления коллизии, чтобы не вытолкнуть их со стоянки.
         const double Reach=Wheels ? 4.5:Trolley ? 1.25:2.5;
-        if (At.Range(X,Y)<Reach+2.45 || (Foot && At.Range(P,Q)<Reach+.5)) return false;
+        // В №22 занятость проверена в точке Rolled. Старое место теперь свободно.
+        if (!(Trolley && N==22) && (At.Range(X,Y)<Reach+2.45 || (Foot && At.Range(P,Q)<Reach+.5))) return false;
         const double Co=std::cos(At.Yaw),Si=std::sin(At.Yaw);
         double Sum=0.,Slope=0.,Banking=0.;
         for (double I:{-1.,1.}) for (double J:{-1.,1.})
@@ -143,6 +144,7 @@ void APosadkaMode::UpdateRiverWorld()
             Bed->SetVisibility(true);
             if (Patient)
             {
+                if (N==22) Bed->SetRelativeLocation(FVector(0.,225.,0.));
                 WardBase=Bed;
                 if (PlacePatient()) RiverBlock(Bed,FVector(0,0,53),FVector(47,112,53));
                 else

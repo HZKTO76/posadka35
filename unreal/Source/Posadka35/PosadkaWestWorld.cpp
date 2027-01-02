@@ -23,7 +23,7 @@ constexpr int BlueLeft=0,BlueRight=1;
 void APosadkaMode::WestReturn()
 {
     // На отмене и перезагрузке не оставлять пациента и коллизию на трассе.
-    if (bWestStream && IsValid(WardBase))
+    if ((bWestStream || WestRun.Active()) && IsValid(WardBase))
     {
         WardBase->SetRelativeLocation(FVector(0.,225.,0.));
         WardBase->SetRelativeRotation(FRotator(0.,0.,0.));
@@ -159,7 +159,13 @@ void APosadkaMode::UpdateWestWorld(float Dt)
     }
     V.Ready=true;
     WestVan->SetActorLocationAndRotation(Center,Aim);
-    if (V.Active()) WestStream(true);
+    if (V.Active())
+    {
+        WestStream(true);
+        // При ошибке дороги WestStream уже вернулся к ЦРБ. Снять сцену
+        // до переноса пациента и регистрации маркеров на сорванном маршруте.
+        if (!bWestStream) {ClearWest();return;}
+    }
     for (int I=0;I<4;++I)
     {
         const int Side=(I&1) ? 1:-1;

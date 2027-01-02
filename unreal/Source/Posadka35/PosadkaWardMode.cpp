@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -21,8 +22,10 @@ bool APosadkaMode::TickWard(float Dt)
         V.Reset();
         return false;
     }
-    const bool Act=Press(EKeys::E);
-    if (!V.Open() || Press(EKeys::R))
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),Press(EKeys::Three),
+        Press(EKeys::E),Press(EKeys::R),Press(EKeys::Tab) || Press(EKeys::Enter));
+    const bool Act=Decision.Use;
+    if (!V.Open() || Decision.Retry)
     {
         if (!V.Open() && !Act) return false;
         if (V.Open()) StopRowSound();
