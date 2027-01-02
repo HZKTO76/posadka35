@@ -43,7 +43,15 @@ def render(args):
         for n in range(69 if clip else 11):
             tick, lens = pose(src, scene, props, lamps, actors)
             assert tick == (n*8 if clip else n)
-            if args.portrait:
+            if args.collar:
+                if n not in (6, 10):
+                    continue
+                scene.render.resolution_x, scene.render.resolution_y = 480, 300
+                if n == 6:
+                    camera(scene, (22, -29, 160), (82, -52, 147), 43)
+                else:
+                    camera(scene, (53, 16, 138), (-4, 0, 124), 43)
+            elif args.portrait:
                 if n != 10:
                     continue
                 scene.render.resolution_x, scene.render.resolution_y = 448, 336
@@ -85,6 +93,7 @@ if __name__ == '__main__':
     mode.add_argument('--rim', action='store_true', help='План 137, контроль хвата на такте 339')
     parser.add_argument('--slot', type=int, choices=range(4), default=0)
     parser.add_argument('--wardrobe', type=Path, help='Каталог данных с P35W и атласами одежды Утюга')
+    mode.add_argument('--collar', action='store_true', help='Ворот в звонке на такте 232 и в Читырке на такте 339')
     mode.add_argument('--portrait', action='store_true', help='Общий ракурс для сравнения комплектов')
     mode.add_argument('--seat', action='store_true', help='План 137 и посадка сбоку на такте 339')
     parser.set_defaults(cuts=True)

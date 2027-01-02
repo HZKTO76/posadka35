@@ -22,6 +22,14 @@ for name in Set Sound Cast Kasper Paths Watch Rim Seat Acting Lines ReelSound; d
     if [[ $name == Kasper ]]; then args=("$cast/runtime/kasper_melange.rig"); fi
     "$w/Warm$name" "${args[@]}" > "$w/warm-${name,,}.csv"
 done
+# При наличии выпечки проверяем все три комплекта. У смокинга свой ворот в P35H.
+wear=${P35_WARM_WARDROBE:-$data}
+if [[ -n ${P35_WARM_WARDROBE:-} || -d "$wear/runtime/wardrobe" ]]; then
+    "${cc[@]}" Tests/WarmCollar.cpp -o "$w/WarmCollar"
+    for slot in 1 2 3; do
+        "$w/WarmCollar" "$data" "$utug" "$wear" "$slot" > "$w/warm-collar-$slot.csv"
+    done
+fi
 python3 -B Tests/WarmRoad.py "$data" "$w" --ground "$out/river/base/TrafficGround"
 python3 -B Tests/WarmRates.py "$w"
 if [[ ${CLIPS:-0} == 1 ]]; then

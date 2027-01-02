@@ -54,10 +54,10 @@ def _weights(v, arm):
         chest = _ease(1070, 1265, y)
         neck = _ease(1390, 1575, y)*_ease(170, 65, np.abs(x))*.70
         armhole = .49*_ease(108, 211, np.abs(x))*_ease(1250, 1380, y)
-        joints = [np.zeros_like(upper), np.ones_like(upper), np.full_like(upper, 2),
-                  np.where(neck > armhole, 3, upper)]
-        side = np.maximum(armhole, neck)
-        weights = [1-spine, spine-chest, chest-side, side]
+        # Pelvis has faded out by 1090 mm, neck starts only at 1390.
+        # Reuse that channel so shoulder and neck can pull simultaneously.
+        joints = [np.where(y > 1390, 3, 0), np.ones_like(upper), np.full_like(upper, 2), upper]
+        weights = [1-spine+neck, spine-chest, chest-neck-armhole, armhole]
     w = np.maximum(np.column_stack(weights), 0.)
     w /= w.sum(axis=1, keepdims=True)
     order = np.argsort(-w, axis=1, kind='stable')
@@ -169,6 +169,16 @@ def _grid(a, b, m, n):
     return np.meshgrid(np.linspace(-PI, PI, n+1), np.linspace(a, b, m))
 
 
+def _neckline(phi):
+    """Fit around the P35H witness neck, including the slope of the traps."""
+    f = np.cos(phi)
+    # Horizontal radii in mm at the top edge, measured from Z=26.
+    r = _profile(np.degrees(np.arccos(f)), [(0, 61), (30, 67), (60, 74),
+                 (75, 80), (93, 87), (105, 86), (120, 78), (135, 68),
+                 (150, 59), (165, 54), (180, 52)])
+    return np.stack((r*np.sin(phi), 1524-57*np.maximum(f, 0.)**2, 26+r*f), axis=-1)
+
+
 def _torso(phi, h, style, lift=0):
     """Back, shoulder slope, sternum, bunching over the belt and diagonal pulls."""
     f, s = np.cos(phi), np.sin(phi)
@@ -194,7 +204,11 @@ def _torso(phi, h, style, lift=0):
         x -= 15*s**5*(1-_ease(1140, 1310, h))
     y = h-65*front**3*_ease(1380, 1520, h)+bias*.44*waist
     z = (back+chest)*.5+f*((chest-back)*.5+radial)
-    return np.stack(np.broadcast_arrays(x, y, z), axis=-1)
+    p = np.stack(np.broadcast_arrays(x, y, z), axis=-1)
+    if np.any(h > 1470):
+        top = np.stack((68*s, 1520-65*front**3, 30.5+54.5*f), axis=-1)
+        p += (_neckline(phi)-top)*_ease(1470, 1520, h)[..., None]
+    return p
 
 
 def _arms(cut, style, side):
@@ -251,6 +265,13 @@ def _button(cut, center, radius, fabric):
     d = np.array([-1.7, -.3, 1., 1.52, 1.62, .83, .72, .79, .81])[:, None]
     disk = np.stack((r*np.cos(angle), r*np.sin(angle), np.broadcast_to(d, (len(d), 29))), axis=-1)
     cut.panel(disk+center, fabric, 97)
+    # A button moves as one piece. Independent 8-bit rounding otherwise
+    # shears the tiny central disk when the chest bends.
+    anchor = cut.vertices[-1][:1].copy()
+    anchor['p'] = center*.001
+    _weights(anchor, False)
+    for field in ('joint', 'weight'):
+        cut.vertices[-1][field] = anchor[field]
 
 
 def _school(cut):
@@ -268,14 +289,18 @@ def _school(cut):
     a = opening(h)
     cut.panel(_torso(PI+phi*(1-a/PI), h, 'school'), 'body', 220, closed=False)
     # Folded stand wraps around the back of the neck to meet the collar tips.
-    phi, k = _grid(0, 1, 12, 88)
-    a = PI+phi*(1-.044/PI)
-    collar_x = (120-33*k)*np.sin(a)
-    front = np.maximum(0., np.cos(a))
-    collar_z = (86-14*k)*np.cos(a)+31.-26*front*(1-k)
-    collar_y = 1491+36*k-(71-15*k)*front**2
-    cut.panel(np.stack((collar_x, collar_y, collar_z), axis=-1),
-              'shirt', 189, closed=False)
+    def fold(a):
+        return _neckline(a)+np.stack((2*np.sin(a), 11-6*np.maximum(0., np.cos(a)),
+                                      6*np.cos(a)), axis=-1)
+
+    # The stand and both leaves share the same sampled fold, right up to
+    # the opening at the throat. The foot of the stand tucks into the shirt.
+    angles = np.r_[np.linspace(.044, 1.444, 25), np.linspace(1.444, PI, 25)[1:]]
+    angles = np.r_[angles, 2*PI-angles[-2::-1]]
+    a, k = np.meshgrid(angles, np.linspace(0, 1, 13))
+    base = _torso(a, np.full_like(a, 1509.), 'school', -9.)
+    stand = base*(1-k[..., None])+fold(a)*k[..., None]
+    cut.panel(stand, 'shirt', 189, closed=False)
     for side in (-1, 1):
         # Rolled plackets rising out of the lower hem into the V.
         u, h = _grid(943, 1519, 86, 10)
@@ -283,29 +308,62 @@ def _school(cut):
         edge = side*(opening(h)-.016+.123*q)
         cut.panel(_torso(edge, h, 'school', 2.4+1.7*np.sin(q*PI)), 'rib', 212,
                   closed=False, flip=side < 0)
-        # Separate pointed poplin collar leaves.
-        u, k = _grid(0, 1, 24, 16)
-        q = (u/PI+1)*.5
-        a = .044+1.4*q
-        x = (57+5*q)*(1-k)+87*np.sin(a)*k+11*q*np.sin(PI*k)
-        y = (1385+13*q)*(1-k)+(1527-56*np.cos(a)**2)*k
-        z = (148-4*q)*(1-k)+(72*np.cos(a)+31)*k+(14+8*q)*np.sin(PI*k)
-        cut.panel(np.stack((side*x, y, z), axis=-1), 'shirt', 184,
-                  closed=False, flip=side < 0)
+
+    # Turn the collar over the stand and down onto both shoulders. Trace
+    # the free edge continuously from one point, around the nape, to the other.
+    a, k = np.meshgrid(angles, np.linspace(0, 1, 20))
+    q = np.minimum(a, 2*PI-a)
+    edge_x = _profile(q, [(.044, 55), (.50, 65), (.97, 89), (1.35, 110),
+                          (1.69, 119), (2.2, 98), (2.68, 49), (PI, 0)])
+    edge_y = _profile(q, [(.044, 1392), (.50, 1417), (.97, 1474), (1.35, 1511),
+                          (1.69, 1522), (2.2, 1521), (2.68, 1514), (PI, 1511)])
+    edge_z = _profile(q, [(.044, 143), (.50, 133), (.97, 100), (1.35, 70),
+                          (1.69, 24), (2.2, -21), (2.68, -48), (PI, -55)])
+    edge = np.stack((np.sign(np.sin(a))*edge_x, edge_y, edge_z), axis=-1)
+    bow = np.stack((4*np.sin(a), 4*_ease(.55, 1.44, q), 6*np.cos(a)), axis=-1)
+    leaf = edge*(1-k[..., None])+fold(a)*k[..., None]+bow*np.sin(PI*k[..., None])
+    cut.panel(leaf, 'shirt', 184, closed=False)
     for y in (996, 1063, 1131, 1198, 1262):
         _button(cut, _torso(.016, y, 'school', 5.1), 7.6, 'button')
+
+
+def _jersey(cut, style):
+    # A constant interval in Y gives a very wide band across the shoulder.
+    # Walk the cloth from the neck down each meridian in millimetres instead.
+    phi, h = _grid(1520, 1460, 121, 128)
+    meridian = _torso(phi, h, style)
+    steps = np.linalg.norm(np.diff(meridian, axis=0), axis=2)
+    arc = np.vstack((np.zeros_like(steps[0]), np.cumsum(steps, axis=0)))
+    width = 19 if style == 'wine' else 16
+    offsets = np.linspace(width, 0, 11)
+    rows = np.stack([np.interp(offsets, d, h[:, 0]) for d in arc.T], axis=1)
+    hem = 949 if style == 'teal' else 928
+    t, y = _grid(hem, 1470, 72, 128)
+    body = _torso(t, y, style)
+    # Both charts share the exact seam, including skin weights.
+    t, k = _grid(0, 1, 10, 128)
+    shoulder = _torso(t, 1470+k*(rows[0]-1470), style)
+    cut.panel(np.vstack((body[:-1], shoulder)), 'body', 213)
+
+    t = phi[:len(rows)]
+    strip = _torso(t, rows, style)
+    strip[0] = shoulder[-1]
+    normal = _unit(np.cross(np.gradient(strip, axis=1), np.gradient(strip, axis=0)))
+    normal[:, 0] = normal[:, -1] = _unit(normal[:, 0]+normal[:, -1])
+    # Raised knit, shallow stitch channel, then a rolled return into the shirt.
+    relief = np.array([0., .95, .62, 1.18, 1.4, 1.53, 1.6, 1.7, 1.8, 1.86, 1.5])
+    outer = strip+relief[:, None, None]*normal
+    forward = _unit(strip[-1]-strip[-2])
+    lip = [strip[-1]+normal[-1]*n+forward*d for n, d in ((.6, .55), (-.5, .45),
+                                                         (-1.3, -.3), (-1.55, -1.8))]
+    cut.panel(np.vstack((outer, lip)), 'rib', 205)
 
 
 def _garment(cut, style):
     if style == 'school':
         _school(cut)
     else:
-        hem = 949 if style == 'teal' else 928
-        phi, h = _grid(hem, 1520, 79, 128)
-        cut.panel(_torso(phi, h, style), 'body', 213)
-        phi, h = _grid(1494 if style == 'wine' else 1499, 1520, 11, 128)
-        rib = 1.3+2.7*np.sin((h-h.min())/np.ptp(h)*PI)
-        cut.panel(_torso(phi, h, style, rib), 'rib', 205)
+        _jersey(cut, style)
     hem = {'teal': 949, 'wine': 928, 'school': 945}[style]
     phi, h = _grid(hem-1, hem+(38 if style == 'school' else 14), 10, 128)
     k = (h-h.min())/np.ptp(h)
