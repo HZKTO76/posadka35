@@ -235,10 +235,15 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     auto& P=Layer.Posture;
     P.Focus=1.f;P.Turn=.86f*F.Glance;P.Pitch=F.Pitch;P.Shoulders=.12f*F.Glance;
     const double Time=Friend ? -1.:Exit::Time(V);
-    // Царёв разгружает правую руку. Отнести таз назад и влево,
-    // выпрямиться в пояснице, но оставить взгляд на постели.
-    const float Shift=PosadkaFace::Beat(float(Time),.22f,2.15f,3.46f,4.42f);
-    const float Straighten=.16f*Shift;
+    // У изголовья упереться в ноги. После промаха вместе с плечом
+    // Антона снова опускаемся на согнутых коленях. До передачи
+    // билета либо перед уходом возвращаемся к свободной стойке.
+    const float Load=1.f-float(Pull(V));
+    const float Support=V.Now>=Phase::After ? 0.f:Time>=0. ? 1.f-Ramp(float(Time),.12f,2.15f):
+        V.Now==Phase::Listen ? 1.f-Ramp(T,1.82f,3.58f):1.f;
+    const float Set=Support*(V.ReturnAt<0. ? 1.f:Ramp(float(V.Clock-V.ReturnAt),1.88f,3.42f));
+    const float Shift=Friend ? 0.f:Set+PosadkaFace::Beat(float(Time),.12f,2.15f,3.46f,4.42f);
+    const float Straighten=(.16f-.02f*Load)*Shift;
     P.Pitch-=Straighten;
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
     const float Away=Exit::Abroad(Time);
@@ -250,7 +255,8 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     // слева от куртки. Ладонь остаётся в координатах рычага, обе
     // подошвы следуют прежним отметкам. Вернуться до шага за порог.
     const float Open=PosadkaFace::Beat(float(Time),7.31f,7.91f,8.39f,9.06f);
-    const PosadkaRig::Vec Balance{.08f*(Brace-Open),0.f,-.045f*Brace-.035f*Open};
+    const PosadkaRig::Vec Balance{.08f*(Brace-Open)+.03f*Load*Brace,-.085f*Load*Brace,
+        -(.045f+.055f*Load)*Brace-.035f*Open};
     if (Away+Brace>0.f) Exit::Legs(Trip,Away+Brace,Bones,Balance);
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     const bool Leaves=!Friend && V.Pick==1;
@@ -272,7 +278,10 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
         // для округления координат сетки в мире.
         Target.Z+=3.80+1.39*Pull(V)-1.045*Touch(V);
     }
-    else Target.Z+=9.33-.70*Pull(V);
+    else
+    {
+        Target.Z+=9.33-.70*Pull(V);
+    }
     auto Tip=PosadkaFirst::Local(Where(V,Friend),{float(Target.X),float(Target.Y),float(Target.Z)});
     if (Carry)
     {
@@ -284,9 +293,11 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
         if (!Friend) Tip.Z+=.18f*(1.f-Hold);
     }
     // Освободить рукав куртки до того, как ладонь пойдёт к бедру.
-    Cradle(Bones,Friend,Tip,Hold,Palm,nullptr,1.65f*Shift);
+    const float ElbowGuide=Friend ? -.2f*Set*(1.f-Ramp(Hold,.64f,1.f)):(1.65f+.2f*Load)*Shift;
+    Cradle(Bones,Friend,Tip,Hold,Palm,nullptr,ElbowGuide);
     const float S=Friend ? -1.f:1.f;
-    Reach(Bones,S,{.182f*S,1.06f,.24f},{.18f*S,-.62f,.77f},{1.f,.15f,.11f},.93f,-.48f);
+    const float Room=Friend ? 0.f:Shift;
+    Reach(Bones,S,{(.182f+.078f*Room)*S,1.06f,.24f},{.18f*S,-.62f,.77f},{1.f,.15f,.11f},.93f,-.48f);
     if (Friend && V.Now==Phase::After && T<5.85f)
     {
         // Опустить свободную правую кисть. Иначе она закрывает корешок
@@ -295,7 +306,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
         Reach(Bones,S,{S*.229f,.867f,.062f},{.14f*S,-.96f,.08f},{1.f,0.f,0.f},Lower,-.58f);
     }
     if (Palm<1.f)
-        Reach(Bones,-S,{-(.215f+.030f*Shift)*S,.862f,.091f},{-.14f*S,-.97f,.1f},{1.f,0.f,0.f},1.f-Palm,-.61f);
+        Reach(Bones,-S,{-(.215f+.030f*Shift+.085f*Room)*S,.862f+.038f*Room,.091f+.049f*Room},{-.14f*S,-.97f,.1f},{1.f,0.f,0.f},1.f-Palm,-.61f);
     if (Away>0.f)
     {
         // В косяке прижать локти к корпусу, укоротить мах.
