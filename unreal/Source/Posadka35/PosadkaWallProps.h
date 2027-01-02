@@ -39,7 +39,7 @@ inline Mesh Desk()
     for (int I=0;I<5;++I)
     {
         const double X=30.9+I*9.8;
-        Plaque(M,{X,-47.,96.9},114.,9.72,3.1,.58,I%2 ? Elm:Ash,5,Axis::Top);
+        Plaque(M,{X,-42.,96.9},124.,9.72,3.1,.58,I%2 ? Elm:Ash,5,Axis::Top);
         for (int J=0;J<14;++J)
             Pen{M,{X-4.+.58*J,-71.+2.31*J,100.015},true}.Line(.035+(J%4)*.02,J%3 ? Grain:Ink,
                 {{-27.,0.},{-15.,.11},{7.,.02},{20.,-.09},{37.,.03}});
@@ -70,6 +70,28 @@ inline Mesh Desk()
     }
     return M;
 }
+// Экран телефона Утюга. Два отрезка по две секунды, пустая
+// половина шкалы сохраняет время вырезанного ответа Дюши.
+inline Mesh CopyDisplay(bool Edited)
+{
+    Mesh M;
+    Plaque(M,{44.,6.,101.05},12.64,6.02,.052,.3,Graphite,6,Axis::Top);
+    PosadkaDawn::Parcel::Bench::Print(M,{46.,6.,101.12},U"КОПИЯ",1.03,Sheet);
+    for (int I=0;I<2;++I)
+    {
+        const double Y=6.+(I ? 2.74:-2.74);
+        Stroke(M,{43.58,Y,101.13},1.63,5.21,.03,Slate);
+        if (Edited && I) Stroke(M,{43.58,Y,101.16},.074,4.68,.02,Sheet);
+        else
+        {
+            Stroke(M,{43.58,Y,101.16},1.32,4.93,.024,I ? Vermilion:Jade);
+            Pen{M,{43.58,Y,101.19},true}.Text(I ? U"2":U"1",.94,Ink);
+        }
+    }
+    for (int I=0;I<=8;++I)
+        Stroke(M,{42.,6.+(I-4)*1.3475,101.13},I%2 ? .16:.45,.059,.03,Sheet);
+    return M;
+}
 inline Mesh Needle()
 {
     Mesh M;
@@ -79,6 +101,6 @@ inline Mesh Needle()
 inline std::array<Mesh,Total-1> Objects()
 {
     using PosadkaProof::Props::Light;
-    return {Desk(),Light(),Light(),Light(),Needle()};
+    return {Desk(),Light(),Light(),Light(),Needle(),CopyDisplay(false),CopyDisplay(true)};
 }
 }

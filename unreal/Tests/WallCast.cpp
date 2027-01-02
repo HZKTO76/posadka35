@@ -103,9 +103,9 @@ void Visit(const Take& V,const Cast& R,bool Friend,Limits& L)
         L.Lens=std::min(L.Lens,Sq(X-Eye.X)+Sq(Y-Eye.Y)+Sq(Z-Eye.Z));
         L.Ground.Add(Z,X,Y,Z,V,Friend);
         if (Z<74. || X<5.) continue;
-        L.Desk.Add(Sdf(std::abs(X-50.5)-24.5,std::abs(Y+47.)-60.5,std::abs(Z-98.)-2.),X,Y,Z,V,Friend);
+        L.Desk.Add(Sdf(std::abs(X-50.5)-24.5,std::abs(Y+42.)-62.,std::abs(Z-98.)-2.),X,Y,Z,V,Friend);
         if (Z>130.) continue;
-        for (double Center:{-28.,6.}) L.Phones.Add(Sdf(std::abs(X-44.)-4.1,std::abs(Y-Center)-7.8,Z-101.17),X,Y,Z,V,Friend);
+        for (double Center:{-28.,6.}) L.Phones.Add(Sdf(std::abs(X-44.)-4.1,std::abs(Y-Center)-7.8,Z-101.33),X,Y,Z,V,Friend);
         if (Friend) continue;
         const auto Box=[&](double A,double U,double H,double DX,double DY)
         {

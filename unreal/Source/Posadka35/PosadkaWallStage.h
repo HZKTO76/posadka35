@@ -9,16 +9,21 @@ using PosadkaMothersYard::Where;
 using PosadkaMothersYard::Ease;
 using PosadkaFirst::Point;
 using PosadkaFirst::Shot;
-enum Piece {Workshop,Bench,Pad1,Pad2,Pad3,Cursor,Total};
+enum Piece {Workshop,Bench,Pad1,Pad2,Pad3,Cursor,FullScreen,ShortScreen,Total};
 inline bool Show(const Take& V,int I)
 {
-    if (I==Cursor) return V.Listening();
+    if (I==FullScreen || I==ShortScreen)
+        return (V.Now==Phase::Preview || V.Now==Phase::Copy || V.Now==Phase::Walk || V.Now==Phase::Review) &&
+               V.Pick==(I==FullScreen ? 1:2);
+    if (I==Cursor) return V.Listening() || V.Now==Phase::Preview;
     if (I>=Pad1 && I<=Pad3) return V.Marked(I-Pad1+1) ||
         (V.Listening() && V.Hit && I-Pad1+1==V.Channel);
     return I>=0 && I<Total;
 }
 inline Point PiecePosition(const Take& V,int I)
 {
+    if (I==Cursor && V.Now==Phase::Preview)
+        return {44.,6.-5.39+10.78*std::min(1.,V.T/4.),101.30};
     if (I==Cursor) return {44.,(V.Channel==2 ? 6.:-28.)-5.39+10.78*std::min(1.,V.T/5.),101.14};
     if (I>=Pad1 && I<=Pad3) return {44.,-69.+8.*(I-Pad2),102.18};
     return {};

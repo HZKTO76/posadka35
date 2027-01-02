@@ -20,7 +20,7 @@ static unsigned long long Run(int Plan,int Hz)
     auto Previous=X::Camera(V);
     int Listen[3]{},Voices[4]{},Windows=0,Copy=0,Sequence=0;
     unsigned long long Seen=Verify(M);
-    for (int Frame=0;Frame<40*Hz;++Frame)
+    for (int Frame=0;Frame<46*Hz;++Frame)
     {
         assert(M.StarletEye==Eye && M.StarletLights==Lights && M.StarletParts==Props);
         assert(M.StarletPatient->Visible && !M.StarletPatient->Utug && M.StarletPatient->Location.Y==-69.);
@@ -46,7 +46,17 @@ static unsigned long long Run(int Plan,int Hz)
             if (Pad->Visible) assert(Near(Pad->Location,{44.,-69.+8.*(Channel-2),102.18}));
         }
         const auto* Cursor=Props[X::Cursor];
-        assert(Cursor->Visible==V.Listening());
+        const bool Preview=Frame>=41*Hz && Frame<45*Hz;
+        assert((V.Now==P::Preview)==Preview);
+        assert(Cursor->Visible==(V.Listening() || Preview));
+        assert(Props[X::FullScreen]->Visible==(Frame>=30*Hz && Plan==1));
+        assert(Props[X::ShortScreen]->Visible==(Frame>=30*Hz && Plan==2));
+        if (Preview)
+        {
+            const double Y=6.-5.39+10.78*(Frame-41*Hz)/(4.*Hz);
+            assert(Near(Cursor->Location,{44.,Y,101.30}));
+            assert(Shot.Cut==(Frame<43*Hz ? 214:204));
+        }
         if (V.Listening())
         {
             assert(V.Channel>=1 && V.Channel<=3 && !V.Assist);
@@ -78,7 +88,7 @@ static unsigned long long Run(int Plan,int Hz)
     for (int Count:Listen) assert(Count==5*Hz);
     for (int Count:Voices) assert(Count==2*Hz);
     assert(Copy==4*Hz && Windows==3*(Hz/5+1));
-    std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%03llx\n",Hz,Plan,40*Hz,M.User.Cuts,Sequence,
+    std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%03llx\n",Hz,Plan,46*Hz,M.User.Cuts,Sequence,
         Listen[0],Listen[1],Listen[2],Windows,Voices[0]+Voices[1]+Voices[2]+Voices[3],Copy,Seen);
     N=Start;
     assert(M.UpdateStarlet() && !V.Mask && !V.Pick);
@@ -109,11 +119,23 @@ static unsigned long long Miss(int Hz)
         if (Channel<3) {StepOnce(3,false);assert(V.Now==P::Select);}
         StepOnce(Channel,false);assert(V.Listening() && V.Channel==Channel);
         StepOnce(0,true);assert(V.Now==P::Miss && !V.Marked(Channel));
-        StepOnce(1,false);assert(V.Now==P::Select);
+        StepOnce(1,false);
+        for (int I=1;I<2*Hz;++I)
+        {
+            assert(V.Now==P::Miss && !M.StarletParts[X::Cursor]->Visible);
+            StepOnce(0,false);
+        }
+        assert(V.Now==P::Select);
         StepOnce(Channel,false);
         for (int I=0;I<5*Hz && V.Listening();++I) StepOnce(0,false);
         assert(V.Now==P::Miss && !V.Marked(Channel));
         StepOnce(2,false);
+        for (int I=1;I<2*Hz;++I)
+        {
+            assert(V.Now==P::Miss && !V.Assist);
+            StepOnce(0,false);
+        }
+        assert(V.Listening() && V.Assist && V.T==0.);
         for (int I=0;I<15*Hz;++I) StepOnce(0,false);
         assert(V.Assist && V.Listening() && V.Window() && !V.Hit);
         assert(!M.StarletParts[X::Pad1+Channel-1]->Visible);
@@ -168,7 +190,7 @@ static int WallCases()
     {
         auto Seen=WallWorld::Miss(Hz);
         for (int Plan:{1,2}) Seen|=WallWorld::Run(Plan,Hz);
-        assert(Seen==0x3ff);
+        assert(Seen==0x7ff);
     }
     return 0;
 }
