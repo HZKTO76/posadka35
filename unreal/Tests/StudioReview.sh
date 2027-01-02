@@ -17,11 +17,11 @@ sed '/^#include/d' "$src/PosadkaChapterSound.cpp" > "$w/ChapterAudio.inl"
 "$w/ChapterAudio"
 bash Tests/StarletWorld.sh "$w" --studio
 for part in Window Studio; do bash Tests/DawnDirections.sh "$w" "$part" >/dev/null; done
-for name in Set Lines Cast Focus Paths Timing Sound Voice; do
+for name in Set Phones PassSound Lines Cast Focus Grip Exchange Paths Timing Sound Voice; do
     args=()
     link=()
     case "$name" in
-        Cast|Focus) args=("$data" "$utug");;
+        Cast|Focus|Grip) args=("$data" "$utug");;
         Voice) link=("$src/PosadkaMaster.cpp"); args=(Content/PosadkaStory/Voices);;
         Lines) link=("$src/PosadkaMaster.cpp");;
         Sound) link=("$src/PosadkaMaster.cpp"); if [[ -f "$song" ]]; then args=("$song"); fi;;
@@ -42,9 +42,9 @@ if [[ ${CLIPS:-0} == 1 ]]; then
     view=("${BPY:-python3}" Tests/StarletView.py "$data" "$q" "$utug" --width 576 --threads 4 --samples 4 --studio)
     for plan in 2 3; do
         "$q/StudioExport" "$data" "$utug" "$q" "$plan" -1 "$song" > "$q/plan$plan.csv"
-        "${view[@]}" "$plan" --times 29.75 31.75 33.5
+        "${view[@]}" "$plan" --times 32.75 34.75 36.5
         if [[ $plan == 2 ]]; then
-            for f in 29.75 31.75 33.50; do cp "$q/t$f.jpg" "$q/solo$f.jpg"; done
+            for f in 32.75 34.75 36.50; do cp "$q/t$f.jpg" "$q/solo$f.jpg"; done
         fi
     done
     "${view[@]}" 3 --sequence

@@ -146,6 +146,8 @@
 
 [Голоса Царёва, Утюга и команды](Docs/Handoff/VoiceCheck.md) · [На спор с тремя дублями, 484 КБ](Docs/Handoff/VoiceCheck/OnTheBet.mp4) · [Продолжение записи для Клода](Docs/Handoff/ClaudeVoicePrompt.txt).
 
+[№51, передача наушников и проверка Win64](Docs/Handoff/StudioHeadphones.md) · [Три секунды в Blender со звуком](Docs/Handoff/StudioHeadphones/handoff.mp4)
+
 [Пробный запуск с №49 и путь до №52](Docs/Handoff/StudioTrip.md) · [Утюг зовёт Царёва, 8 с с озвучкой в Blender](Docs/Handoff/StudioTrip/contract.mp4). Выбор в кафе открывает публичное извинение, а подписи и титры влияют на аванс.
 
 [№51, «Доля за работу»](Docs/Handoff/Studio.md). Царёв и Утюг сводят джингл в радиорубке ДК. В эфире можно исправить то, что случилось у банка. [Две версии титров](Docs/Handoff/Studio/Studio.jpg) · [Текст для Клода](Docs/Handoff/ClaudeVoicePrompt.txt).

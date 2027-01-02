@@ -57,7 +57,7 @@
 #include "PosadkaTourSet.h"
 #include "PosadkaSuiteSet.h"
 #include "PosadkaFundSet.h"
-#include "PosadkaStudioSet.h"
+#include "PosadkaStudioPhones.h"
 #include "PosadkaWindowSet.h"
 #include "PosadkaContractSet.h"
 #include "PosadkaLatchSet.h"
@@ -182,6 +182,7 @@ public:
         assert(IsValid(P) && P->Registered && !Registered && Owner==P->Owner);
         Parent=P;
     }
+    FVector GetRelativeLocation() const {return Location;}
     void SetWorldLocation(FVector P){assert(!Parent);Location=P;}
     void SetWorldLocationAndRotation(FVector P,FRotator R){SetWorldLocation(P);Rotation=R;}
     void SetRelativeLocation(FVector P){assert(Parent && Alive);Location=P;}
@@ -670,6 +671,7 @@ struct APosadkaMode
     void StopStarletSound(){}
     bool CanEnterStarlet() const;
     bool StartStarlet();
+    bool StudioSetReady() const;
     bool UpdateStarlet();
     void StopStarlet(bool bResume=true);
 };

@@ -27,7 +27,11 @@ void APosadkaHud::StudioDirection(const APosadkaMode& Mode,float Top,float W,flo
         Label(UTF8_TO_TCHAR(V.Line()),X+145,Y+22,19,Paper,660);
         if (Desk)
         {
-            Label(TEXT("Tab    Передать наушники        E    Прослушать канал"),X+20,Y+56,18,Mint,785);
+            Label(V.NextChannel==Phase::Listen ? TEXT("Tab    Передать наушники        [E    Прослушать канал]"):
+                V.NextChannel==Phase::Cue ? TEXT("Tab    Передать наушники        Затем свести по сигналу"):
+                V.NextChannel==Phase::Mix ? TEXT("Tab    Передать наушники        Дальше сведёт Виктория"):
+                V.Passing() && V.TransferFrom==V.Friend ? TEXT("Tab    Передать наушники        Вернуть после передачи"):
+                TEXT("Tab    Передать наушники        E    Прослушать канал"),X+20,Y+56,18,Mint,785);
             Label(V.Heard==3 ? TEXT("1    Свести по сигналу        2    Попросить Викторию"):
                 V.Heard==0 ? TEXT("Послушай обе дорожки. Начать можно с любой."):
                 (V.Heard&V.Bit()) ? TEXT("Переключись на второй канал."):TEXT("Осталась эта дорожка."),

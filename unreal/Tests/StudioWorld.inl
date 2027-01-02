@@ -60,6 +60,15 @@ static unsigned long long Run(int Hz,int Plan)
         assert(M.StarletEye==Eye && M.StarletLights==Lights && M.StarletParts==Props);
         assert(M.StarletPatient->Visible && M.StarletFriend->Visible && M.StarletPatient->Location.Y<0.);
         for (int J=0;J<5;++J) assert(Lights[J]->Visible && Lights[J]->Shadows==(J<2));
+        assert(Props[X::Phones]->Visible && M.StudioSetReady());
+        if (V.Passing() && X::Handoff::Time(V)>1.27 && X::Handoff::Time(V)<1.34)
+        {
+            auto* Phones=Props[X::Phones];
+            const auto Actual=Phones->Location;
+            Phones->Location.Z=106.30;assert(!M.StudioSetReady());
+            Phones->Location=Actual;Phones->Visible=false;assert(!M.StudioSetReady());
+            Phones->Visible=true;assert(M.StudioSetReady());
+        }
         assert(Props[X::Card]->Visible==(V.Pick>0 && V.Pick!=2));
         assert(Props[X::Solo]->Visible==(V.Pick==2 || V.Now==X::Phase::Choose));
         for (int J:{0,1})

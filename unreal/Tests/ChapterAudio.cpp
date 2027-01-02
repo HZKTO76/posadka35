@@ -3270,6 +3270,17 @@ int main()
         }
         Show.StopStudioSound();Show.StopStudioSound();
         assert(!Device.Playing && !Show.StudioNotice.IsValid() && Device.Starts==Starts+7 && Show.MasterRequests==2);
+        for (bool Friend:{false,true})
+        {
+            V={};V.Friend=Friend;V.Cut(P::Desk);V.Pass();V.Clock=.15;
+            Show.StudioSound();
+            const auto Transfer=PosadkaStudio::Foley::Transfer(Friend);
+            const auto& Q=Device.Wave->Queued;
+            assert(Device.Playing && !Device.bIsUISound && !Show.VoiceTail.End);
+            assert(Q.size()+14400==Transfer.size() && std::equal(Q.begin(),Q.end(),Transfer.begin()+14400));
+            Show.StopStudioSound();assert(!Device.Playing);
+        }
+        assert(Device.Starts==Starts+9 && Show.MasterRequests==2);
     }
     {
         using P=PosadkaWindow::Phase;

@@ -9,8 +9,8 @@ from PIL import Image, ImageDraw
 from DuetClip import (ACTOR, AMBER, BODY, CANVAS, DIM, HEIGHT, HZ, INK, MINT, PAPER, SMALL, STEP,
                       WIDTH, lines, movie, sheet, shot)
 
-DURATION = 43
-START = [0, 960, 1020, 1500, 1620, 2100, 2160, 2401, 3361, 3480, 4440]
+DURATION = 46
+START = [0, 960, 1020, 1500, 1980, 2460, 2520, 2761, 3721, 3840, 4800]
 PHASE = [1, 2, 3, 2, 3, 2, 4, 6, 7, 8, 9]
 
 
@@ -24,12 +24,12 @@ def sequence(root, plan):
         phase = PHASE[k]
         assert int(row["phase"]) == phase and int(row["tick"]) == tick
         assert 288 <= int(row["cut"]) <= 303
-        # Переключение канала не запускает аудио и не прибавляет кадр.
-        elapsed = (tick-START[k]-int(1560 <= tick < 1620))/HZ
+        # Во время передачи продолжается отсчёт времени у пульта.
+        elapsed = (tick-START[k])/HZ
         assert abs(elapsed-float(row["elapsed"])) < .001
-        assert int(row["pick"]) == (plan if tick >= 3480 else 0)
+        assert int(row["pick"]) == (plan if tick >= 3840 else 0)
         assert int(row["friend"]) == int(tick >= 1560)
-        assert int(row["heard"]) == int(tick >= 1500) + 2*int(tick >= 2100)
+        assert int(row["heard"]) == int(tick >= 1500) + 2*int(tick >= 2460)
         current = (float(row["left"]), float(row["right"]))
         assert all(0. <= x <= 1. and abs(x-y)*HZ < 2.76 for x, y in zip(current, prev))
         if phase == 3:
@@ -48,10 +48,10 @@ def check_pcm(root):
     if sys.byteorder != "little":
         pcm.byteswap()
     assert len(pcm) == DURATION*96000 and max(map(abs, pcm)) < 32767
-    for a, b in ((960, 1020), (1500, 1620), (2100, 2160), (3361, 3480), (4920, 5160)):
+    for a, b in ((960, 1020), (1500, 1560), (1872, 1980), (2460, 2520), (3721, 3840), (5280, 5520)):
         assert not any(pcm[a*800:b*800])
-    for a, b in ((0, 960), (1020, 1500), (1620, 2100), (2160, 2401), (2401, 3361),
-                 (3480, 4440), (4440, 4920)):
+    for a, b in ((0, 960), (1020, 1500), (1560, 1872), (1980, 2460), (2520, 2761), (2761, 3721),
+                 (3840, 4800), (4800, 5280)):
         assert max(map(abs, pcm[a*800:b*800])) > 400
 
 
@@ -89,12 +89,12 @@ def caption(root, i, row):
 
 def compare(source, output):
     sheet("№51   /   Доля за работу", [
-        (source/"solo29.75.jpg", "Царёв оставляет только своё имя"),
-        (source/"t29.75.jpg", "Царёв извиняется в эфире"),
-        (source/"solo31.75.jpg", "Утюг снимает канал гаража"),
-        (source/"t31.75.jpg", "Утюг отвечает другу"),
-        (source/"solo33.50.jpg", "В титрах остаётся одно имя"),
-        (source/"t33.50.jpg", "Двор услышит обе дорожки"),
+        (source/"solo32.75.jpg", "Царёв оставляет только своё имя"),
+        (source/"t32.75.jpg", "Царёв извиняется в эфире"),
+        (source/"solo34.75.jpg", "Утюг снимает канал гаража"),
+        (source/"t34.75.jpg", "Утюг отвечает другу"),
+        (source/"solo36.50.jpg", "В титрах остаётся одно имя"),
+        (source/"t36.50.jpg", "Двор услышит обе дорожки"),
     ], output/"Studio.jpg")
 
 
@@ -104,7 +104,7 @@ if __name__ == "__main__":
     solo = sequence(source, 2)
     rows = sequence(source, 3)
     assert all(a["cut"] == b["cut"] for a, b in zip(solo, rows))
-    assert solo[:3480] == rows[:3480]
+    assert solo[:3840] == rows[:3840]
     check_pcm(source)
     compare(source, output)
     movie(source, rows, output/"Studio.mp4", seconds=DURATION, audio_name="studio.s16", draw=caption)

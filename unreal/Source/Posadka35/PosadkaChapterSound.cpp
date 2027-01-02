@@ -1286,6 +1286,13 @@ void APosadkaMode::StudioSound()
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto& V=Motel.Studio;
+    if (V.Handling())
+    {
+        // Время отсчитывается от Tab. Предмет не удерживает часы реплики.
+        PlayChapterSignal(this,StudioNotice,PosadkaStudio::Foley::Transfer(V.TransferFrom),
+                          V.Clock-V.TransferStart,true,false);
+        return;
+    }
     if (V.Now==PosadkaStudio::Phase::Mix || (V.Now==PosadkaStudio::Phase::Listen && !V.Friend))
         LoadStoryMaster();
     const auto Track=PosadkaStudio::Dialogue::Play(V,&StoryMaster);

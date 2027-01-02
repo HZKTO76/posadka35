@@ -34,6 +34,16 @@ inline Shot Camera(const Take& V)
         if (I==2) return {{188.-16.*U,25.,146.},{7.,0.,151.},63.,301};
         return Close(false,U,I==1);
     case Phase::Desk:
+        if (V.Passing() && Handoff::Time(V)>=Take::ReachDelay)
+        {
+            // Отдельный парный план. В кадр входят амбушюры у пульта,
+            // обе кисти и лица героев, в середине движения камера приближается.
+            const double D=Handoff::Time(V);
+            const double Push=Ease((D-.29)/.97)*Ease((2.31-D)/.97);
+            const double From=Handoff::Source(V) ? 1.:-1.;
+            const double Side=From*(18.-32.*Ease(D/Take::TransferLength));
+            return {{202.-44.*Push,Side,151.+6.*Push},{14.,0.,132.+5.*Push},69.,301};
+        }
         // Вид со стороны работающих. При Tab левый и правый каналы
         // остаются на местах, под локтями видны обе рукоятки.
         return {{31.,0.,183.},{58.,0.,103.},54.,291};
@@ -138,6 +148,14 @@ inline Attention Focus(const Take& V,bool Friend)
         Look(Sheet,Ramp(D,3.28f,3.98f));
         break;
     default:break;
+    }
+    if (V.Passing())
+    {
+        const auto Center=Handoff::Center(V);
+        const float Lift=float((Center.Z-106.3)/28.7);
+        const float Clock=float(Handoff::Time(V));
+        Look({S*(.69f+.23f*Lift),-.69f+.19f*Lift,
+              {float(Center.X),float(Center.Y)-S*9.f,float(Center.Z)}},Beat(Clock,.13f,.64f,1.95f,2.56f));
     }
     // Tab возвращает от карточки к пульту. Ввод следующей команды
     // может сменить фазу раньше, чем герой успеет опустить голову.
@@ -248,6 +266,52 @@ inline float Press(const Take& V,bool Friend)
     return 0.f;
 }
 
+// К чашке идём снаружи по дуге от фактического запястья. Шарнир
+// остаётся привязан к грудной клетке при развороте к собеседнику.
+inline void Carry(const Take& V,bool Friend,float* B,float Grip)
+{
+    if (Grip<=0.f) return;
+    const float S=Friend ? 1.f:-1.f;
+    const int I=Friend ? 5:9;
+    const Vec Shoulder{S*.1803f,1.383f,-.005f},Elbow{Shoulder.X,1.093f,-.005f},Wrist{Shoulder.X,.838f,-.005f};
+    const Vec Base=Get(B,2).Point(Shoulder);
+    const auto Start=Get(B,I+2);
+    const auto C=Handoff::Center(V);
+    // Площадка на внешней крышке имеет радиус 27,4 мм. Отступ запястья
+    // подобран по подушечке у основания большого пальца на обеих P35H.
+    const Vec Contact=PosadkaFirst::Local(Where(Friend),{float(C.X),float(C.Y)+S*10.f,float(C.Z)});
+    // В верхней точке разворачиваем ладонь вокруг центра чашки,
+    // чтобы запястье не заламывалось, а манжета обходила шарнир.
+    const float Lift=0.44f*float((C.Z-106.3)/28.7);
+    const float Sn=std::sin(Lift),Cs=std::cos(Lift);
+    const auto Tilt=[&](Vec Q){return Vec{Q.X,Q.Y*Cs+Q.Z*Sn,Q.Z*Cs-Q.Y*Sn};};
+    const Vec Hold=Contact+Tilt({S*(Friend ? -0.028877f:-0.028973f),0.07580f,-0.05650f});
+    const float Arc=4.f*Grip*(1.f-Grip);
+    const Vec Goal=Start.Point(Wrist)*(1.f-Grip)+Hold*Grip+Vec{-S*.048f,.095f,0}*Arc;
+    const auto Grasp=Axes::Aim(Tilt({0.069943f*S,-0.089658f,0.993514f}),Tilt({-0.966540f,0.240312f*S,0.089731f*S}));
+    const auto Palm=Grasp.BlendFrom(Axes::Read(Start),Grip);
+    const Vec To=Goal+Base*(-1),Axis=To.Unit(),Pole{S*(.62f-1.42f*Grip),-1.f,-.59f+.64f*Grip};
+    const Vec Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
+    const float D=std::clamp(std::sqrt(To.Size2()),.0351f,.5449f);
+    const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
+    const Vec Upper=Axis*Along+Bend*std::sqrt(.29f*.29f-Along*Along);
+    const Vec Lower=Axis*D+Upper*(-1),Hinge=Cross(Lower,Upper).Unit();
+    const auto Arm=Axes::Aim(Upper,Hinge).Put(B,I,Shoulder,Base);
+    const float Roll=.48f+.21f*Grip;
+    const auto Fore=Axes::Aim(Lower,Hinge*Roll+Palm.X*(1.f-Roll)).Put(B,I+1,Elbow,Arm.Point(Elbow));
+    const auto Hand=Palm.Put(B,I+2,Wrist,Fore.Point(Wrist));
+    const Vec Root{S*.1783f,.723f,-.0027f},End{S*.1673f,.6914f,-.0081f},Thumb{S*.1463f,.7826f,.0413f};
+    const auto Curl=[&](float A)
+    {
+        const float Cos=std::cos(A),Sin=S*std::sin(A);
+        return Axes{Palm.X*Cos+Palm.Y*(-Sin),Palm.Y*Cos+Palm.X*Sin,Palm.Z};
+    };
+    const auto Mid=Curl(.119429f+0.110571f*Grip).Put(B,I+3,Root,Hand.Point(Root));
+    Curl(.244979f+0.595021f*Grip).Put(B,Friend ? 21:22,End,Mid.Point(End));
+    const float K=S*std::sin(0.680f*Grip),L=std::cos(0.680f*Grip);
+    Axes{Palm.X*L+Palm.Z*(-K),Palm.Y,Palm.Z*L+Palm.X*K}.Put(B,Friend ? 23:24,Thumb,Hand.Point(Thumb));
+}
+
 inline void Hand(const Take& V,bool Friend,float* B,float Pressed)
 {
     const Vec Target{Friend ? .32f:-.32f,1.038f,.47f+.14f*float(V.Fader(Friend))};
@@ -262,6 +326,7 @@ inline void Hand(const Take& V,bool Friend,float* B,float Pressed)
     const float Reset=V.Now==Phase::Review ? PosadkaFace::Beat(float(V.T),2.74f,3.25f,3.42f,3.98f):0.f;
     const float Withdraw=Hurt ? 1.f-(1.f-Speak)*(1.f-Reset):0.f;
     PosadkaBenchHand::Hand(Friend,B,Pressed,Target,T,Speak,Withdraw);
+    Carry(V,Friend,B,Handoff::Grip(V,Friend));
 }
 
 }

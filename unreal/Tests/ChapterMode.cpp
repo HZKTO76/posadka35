@@ -45,6 +45,7 @@
 #include "OpenAirReview.h"
 #include "AdvanceReview.h"
 #include "StudioReview.h"
+#include "PosadkaStudioProps.h"
 #include "WindowReview.h"
 #include "ContractReview.h"
 #include "PosadkaDeliveryRun.h"
@@ -665,6 +666,9 @@ struct APosadkaMode
     bool TickChapterProbe();
     int EncoreProbeCuts=0;
     bool TickEncoreProbe();
+    int StudioProbeFrame=-1;
+    bool TickStudioProbe();
+    bool StudioSetReady() const {return Camera && Stage && Motel.Number==51 && Motel.Studio.Active();}
     bool UpdateCafe()
     {
         FirstCut=PosadkaCafe::Camera(Cafe).Cut;

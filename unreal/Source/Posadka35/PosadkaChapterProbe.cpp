@@ -2,6 +2,7 @@
 #include "PosadkaCar.h"
 #include "PosadkaHero.h"
 #include "PosadkaFirstCamera.h"
+#include "PosadkaStudioProps.h"
 #include "Camera/CameraActor.h"
 #include "GameFramework/PlayerController.h"
 
@@ -10,6 +11,7 @@
 // not a drive to the cafe. TickCafe's completion code also handles this take.
 bool APosadkaMode::TickChapterProbe()
 {
+    if (StudioProbeFrame>=0) return TickStudioProbe();
     if (ChapterProbeCuts==63 && !Cafe.Open && Chapters.Book.Page==1) return TickEncoreProbe();
     const auto Fail=[this](const TCHAR* Message)
     {
@@ -101,5 +103,57 @@ bool APosadkaMode::TickEncoreProbe()
         !Car->IsActorTickEnabled() || !Car->DriverVisible() || !ChapterDisk.empty() || Chapters.Book.Page!=1)
         return Fail(TEXT("Не подтверждены звон или возврат к Царёву после записи"));
     UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_ENCORE_OK cuts=7 bell=1 page=1"));
+    StudioProbeFrame=0;
+    return false;
+}
+
+// Isolated #51 rehearsal on the actual set, still on page one. Never routes
+// through TickStudio, so no writes to StudioOrder or the player's profile.
+bool APosadkaMode::TickStudioProbe()
+{
+    namespace X=PosadkaStudio;
+    const auto Fail=[this](const TCHAR* Message)
+    {
+        if (Motel.Number==51 && Motel.Active()) StopStarlet();
+        Error=Message;
+        return true;
+    };
+    if (!bChapterProbe || !bChapters || !bStoryRehearsal || Chapters.Book.Page!=1 || !ChapterDisk.empty() ||
+        !ChapterWarning.IsEmpty() || Chapters.Open || StudioOrder.Active() || Story.Lead!=PosadkaStory::Hero::Tsarev ||
+        Driver->GetPawn()!=Car || Walker || !IsValid(Car->Pilot) || !Car->Pilot->HasRole(false))
+        return Fail(TEXT("Изменилось состояние кампании при проверке радиорубки"));
+    auto& V=Motel.Studio;
+    if (!StudioProbeFrame)
+    {
+        if (Motel.Active() || Driver->GetViewTarget()!=Car || !Car->IsActorTickEnabled())
+            return Fail(TEXT("Камера не вернулась к Читырке перед радиорубкой"));
+        Motel={};Motel.Number=51;Motel.Now=PosadkaStarlet::Step::Bed;
+        V.Heard=1;V.Cut(X::Phase::Desk);
+        if (!StartStarlet()) return Fail(TEXT("Не загрузилась радиорубка ДК"));
+    }
+    if (Motel.Number!=51 || V.Now!=X::Phase::Desk || V.Heard!=1 || !StudioSetReady())
+        return Fail(TEXT("Потеря плана, актёра или наушников в радиорубке"));
+    // Press E at the highest point. The second track may only start on landing.
+    V.Advance(1./60.,0,StudioProbeFrame==78,StudioProbeFrame==0);
+    Motel.Clock=V.Clock;Motel.T=V.T;
+    ++StudioProbeFrame;
+    if (!UpdateStarlet() || !StudioSetReady() || !V.Friend)
+        return Fail(TEXT("Не обновилась передача наушников Утюгу"));
+    if (StudioProbeFrame==78 && (X::Handoff::Grip(V,false)!=1.f || X::Handoff::Grip(V,true)!=1.f ||
+        X::Place(V,X::Phones).Z<134.99))
+        return Fail(TEXT("Нет совместного захвата наушников"));
+    if (StudioProbeFrame<156)
+    {
+        if (!V.Passing() || V.Now!=X::Phase::Desk || (StudioProbeFrame>78 && V.NextChannel!=X::Phase::Listen))
+            return Fail(TEXT("Канал включился до конца передачи или потеряна команда"));
+        return false;
+    }
+    if (V.Now!=X::Phase::Listen || V.Passing() || V.T!=0. || V.Heard!=1)
+        return Fail(TEXT("Канал Утюга не включился на пульте"));
+    StopStarlet();
+    if (Motel.Active() || Driver->GetViewTarget()!=Car || !Car->IsActorTickEnabled() || !Car->DriverVisible() ||
+        !ChapterDisk.empty() || StudioOrder.Active() || Chapters.Book.Page!=1)
+        return Fail(TEXT("Не подтверждён возврат из радиорубки"));
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_STUDIO_OK frames=156 grip=2 page=1"));
     return true;
 }

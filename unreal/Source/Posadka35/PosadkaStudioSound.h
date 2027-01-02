@@ -148,6 +148,39 @@ inline void Signal(Pcm& Out)
 }
 }
 
+// Шорох рукавов, хват за чашку, люфт скобы, мягкая посадка на пульт.
+// Нулевая метка совпадает с началом жеста. Стороны заданы по парному плану.
+inline std::vector<int16_t> Transfer(bool FromFriend)
+{
+    using namespace Detail;
+    Pcm Out(2*Ms*int(Take::TransferLength*1000.+.5));
+    const double From=FromFriend ? -.52:.52;
+    const auto Brush=[&](int At,int Span,double Side,double Gain)
+    {
+        PosadkaCafe::WindowSound::Place(Out,At,Span,Side,[=,Cloth=Air{},Rub=Air{}](int N) mutable
+        {
+            const double U=double(N)/(Ms*Span);
+            const double Pressure=std::sin(.5*Tau*U);
+            const double Fibers=Cloth.Band(Noise(N+At*613),.061,.27);
+            const double Fold=Rub.Band(Noise(N-At*859),.009,.049);
+            const double Drag=.81+.19*std::sin(42.*U+12.*U*U);
+            return Gain*Pressure*Pressure*Drag*(3610.*Fibers+5870.*Fold);
+        });
+    };
+    Brush(202,437,From,.73);
+    Brush(561,215,From,1.12);
+    Tap(Out,677,From,.24,173.);
+    Tap(Out,749,From*.73,.072,689.,true);
+    Brush(874,343,-From,.67);
+    Tap(Out,1214,-From,.21,204.);
+    Brush(1392,402,From,.61);
+    Tap(Out,1847,-From*.43,.065,582.,true);
+    Tap(Out,1894,-From*.37,.49,122.);
+    Tap(Out,1912,From*.31,.19,155.);
+    Brush(1941,428,-From,.78);
+    return Out;
+}
+
 inline std::vector<int16_t> Sound(const Take& V,const PosadkaSound::Master* Master=nullptr)
 {
     using namespace Detail;

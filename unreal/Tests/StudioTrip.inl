@@ -124,8 +124,16 @@ void ThroughStudio(APosadkaMode& M,int Path,const auto& Step,const auto& Stop,
         Step(K::Tab);assert(!V.PassPhones);DuringTail(K::Tab);assert(V.PassPhones);
         Wait([&]{return V.Now==P::Desk;});
         assert(V.Heard==First && V.Friend!=Solo && M.Story.Lead==Lead);
+        assert(V.Passing());
+        Wait([&]{return V.T>=1.25;});
+        assert(!M.StudioCues.empty() && M.StudioCues.back()==P::Desk && !M.VoiceTail.End);
+        const auto Playing=M.StudioOrder;
+        Step(K::E);
+        assert(V.Now==P::Desk && V.NextChannel==P::Listen && Playing==M.StudioOrder);
         Stop(51,"передача наушников");
-        Step(K::E);Wait([&]{return V.Now==P::Desk;});
+        Wait([&]{return V.Now==P::Listen;});
+        assert(!V.Passing() && !V.T && V.Heard==First && M.Story.Lead==Lead);
+        Wait([&]{return V.Now==P::Desk;});
         assert(V.Heard==3 && !V.Mixed);
         Step(K::One);
         if (!Tow)
@@ -143,8 +151,11 @@ void ThroughStudio(APosadkaMode& M,int Path,const auto& Step,const auto& Stop,
         if (Tow)
         {
             Step(K::Tab);assert(V.Now==P::Desk && V.Heard==3 && !V.Mixed);
+            Wait([&]{return V.T>=1.25;});
+            Step(K::One);assert(V.Passing() && V.NextChannel==P::Cue);
             Stop(51,"вернулись к пульту");
             Resume(M.StudioOrder);
+            assert(!V.Passing() && V.NextChannel==P::Idle);
             assert(V.Now==P::Desk && V.Heard==3 && !V.Mixed);
             Step(K::E);Wait([&]{return V.Now==P::Desk;});
             Step(K::One);Wait([&]{return V.InRange(V.T);});Step(K::E);
