@@ -30,7 +30,7 @@ from FaceStage.ReleaseView import Source, aim, apply, meshes, studio
 from preview import Reader, op, point, surface
 
 
-def setup(args, command):
+def setup(args, command, *, outfit=None):
     scene = studio(args.samples, False)
     scene.render.resolution_x, scene.render.resolution_y = (536, 224) if args.cuts else (434, 324)
     scene.camera.data.clip_start = .01
@@ -49,7 +49,7 @@ def setup(args, command):
         name = f'P35M_{piece}'
         prop(command, piece, name, material)
         props.append(scene.objects[name])
-    actors = [meshes(args.data), meshes(Source(args.utug, 'utug'))]
+    actors = [meshes(args.data), meshes(Source(args.utug, 'utug'), outfit)]
     return scene, props, lamps, actors
 
 

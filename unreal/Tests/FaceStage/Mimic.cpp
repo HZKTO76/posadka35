@@ -257,17 +257,17 @@ void BusStopActor(const TSharedPtr<FHeroData>& Data)
 // №37. Припаркованная Читырка снята в комнате Starlet. Актёр вне
 // машины. Проверяем, что до компонента доходят пальцы с поправкой
 // на обод, затем исходные руки у киоска без остаточного хвата.
-void WatchRim(const TSharedPtr<FHeroData>& Data)
+void WatchRim(const TSharedPtr<FHeroData>& Data,int Slot)
 {
     using namespace PosadkaRig;
     using PosadkaWarm::Phase;
     UPosadkaHero Actor;
-    Actor.ForRecording(true,0);
+    Actor.ForRecording(true,Slot);
     Actor.Pose=MakeShared<FPosadkaHeroPose>();
     auto& S=*Actor.Pose;
     S.Data=Data;
-    assert(Actor.RebuildAvatar(true));
-    const auto& Part=S.Avatar->Parts[Body];
+    assert(Actor.RebuildAvatar(true) && S.Outfit==Slot && bool(S.Garment)==(Slot!=0));
+    const auto& Part=S.Garment ? *S.Garment:S.Avatar->Parts[Body];
     const auto& Hull=Actor.Main.Parts[Body];
     const auto Vector=[](Vec P){return FVector{P.X,P.Y,P.Z};};
     for (int Hz:{30,60,120})
@@ -523,7 +523,8 @@ int main(int argc,char** argv)
         return 0;
     }
 #if !defined(P35_BEFORE_RELEASE) && !defined(P35_BEFORE_MOMENT)
-    WatchRim(Data);
+    for (int Slot=0;Slot<(FHeroData::Wardrobe ? PosadkaWardrobe::Count:1);++Slot) WatchRim(Data,Slot);
+    if (std::getenv("P35_WATCH_ONLY")) return 0;
     for (int Hz:{30,60,120}) for (bool U:{false,true}) Reveal(Data,U,Hz);
 #endif
     std::puts("actor,face_vertices,brow_vertices,teeth_vertices,face_updates,brow_updates,teeth_updates");

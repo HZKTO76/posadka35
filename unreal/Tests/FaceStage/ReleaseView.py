@@ -20,7 +20,7 @@ from DuoPoseView import Source
 from PortraitPreview import aim, hero_preview, obj
 
 
-def meshes(data):
+def meshes(data, outfit=None):
     """Постоянные UV и индексы P35H из той же модели, что у стенда."""
     result = []
     with (data/'runtime/hero.rig').open('rb') as rig:
@@ -36,8 +36,21 @@ def meshes(data):
             if name == 'Glasses':
                 result.append((None, nv))
                 continue
+            texture = data
+            if name == 'Body' and outfit:
+                folder, slot = outfit
+                with (folder/'runtime/wardrobe'/f'utug_{slot}.wear').open('rb') as body:
+                    magic, version, actor, number, nv, ni, reserved = struct.unpack('<4s6I', body.read(28))
+                    if ((magic, version, actor, number, reserved) != (b'P35W', 1, 1, slot, 0)
+                            or not 0 < nv <= 65536 or not 0 < ni <= 12*nv or ni % 3):
+                        raise ValueError('Неверный заголовок P35W')
+                    v = np.fromfile(body, hero_preview.VERTEX, nv)
+                    ix = np.fromfile(body, '<i4', ni)
+                    if len(ix) != ni or ix.min() < 0 or ix.max() >= nv or body.read(1):
+                        raise ValueError('Неверная секция одежды P35W')
+                texture = Source(folder/'wardrobe', f'utug_{slot}')
             mesh = bpy.data.meshes.new(name)
-            mesh.materials.append(hero_preview.material(data, name))
+            mesh.materials.append(hero_preview.material(texture, name))
             mesh.vertices.add(nv)
             mesh.loops.add(ni)
             mesh.loops.foreach_set('vertex_index', ix)

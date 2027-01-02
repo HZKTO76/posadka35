@@ -3,6 +3,7 @@
 // первым в путях поиска, добавить -DP35_WATCH_BASELINE.
 #include "PosadkaWarmInterior.h"
 #include "PosadkaWarmStage.h"
+#include "WarmSuit.h"
 #define P35_HALT_PAPER_LIBRARY
 #include "HaltPaperHands.cpp"
 namespace
@@ -24,12 +25,13 @@ int Digit(const Vertex& V)
 }
 int main(int argc,char** argv)
 {
-    assert(argc==3);
+    assert(argc==3 || argc==5);
     PosadkaGait::Library G;
     PosadkaRig::Model Pilot;
     Read(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Read(Pilot,std::filesystem::path(argv[2])/"runtime/utug.rig");
     assert(PosadkaUtug::IsWitness(Pilot));
+    if (argc==5) WarmSuit(Pilot,argv[3],argv[4]);
     const auto& Body=Pilot.Parts[PosadkaRig::Body];
     auto M=W::Props::WatchInterior();
     Tree Set,Hands[2];

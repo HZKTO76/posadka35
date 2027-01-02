@@ -271,7 +271,15 @@ public:
     bool HasCaptain() const{return Captain && Registered && Alive;}
     void SetWorldLocationAndRotation(FVector P,FRotator R){assert(Registered);Location=P;Rotation=R;}
     double Stamp=-1.;
-    void ForRecording(bool Partner,int Index){assert(Parent && !Registered && Index==0);Utug=Partner;}
+    static inline int Wardrobe=0;
+    static int SelectedOutfit(bool Friend){assert(Friend);return Wardrobe;}
+    int Outfit=0;
+    void ForRecording(bool Partner,int Index)
+    {
+        assert(Parent && !Registered && (Index==0 || (Partner && Index==Wardrobe)));
+        Utug=Partner;
+        Outfit=Index;
+    }
     bool HasRole(bool Partner) const{return Alive && Registered && Utug==Partner;}
     void StarletTake(const Story::Night& N){assert(Alive && Visible && N.Active());Stamp=N.Clock;}
 };

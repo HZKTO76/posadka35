@@ -495,7 +495,9 @@ bool APosadkaMode::StartStarlet()
     {
         auto* Hero=NewObject<UPosadkaHero>(StarletRoom);
         Hero->SetupAttachment(Root);
-        Hero->ForRecording(Partner,0);
+        // №37 продолжается в Читырке без смены костюма Утюга.
+        const auto Slot=Partner && Motel.Number==37 ? UPosadkaHero::SelectedOutfit(true):0;
+        Hero->ForRecording(Partner,Slot);
         Hero->RegisterComponent();
         Hero->SetVisibility(false,true);
         return Hero;

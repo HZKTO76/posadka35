@@ -471,6 +471,14 @@ bool UPosadkaHero::HasCaptain() const
         CaptainHat->IsRegistered() && CaptainJacket->IsRegistered();
 }
 
+// Снимок выбора до создания актёра сцены. Недоступные материалы и
+// сетки обрабатываются в RebuildAvatar так же, как на улице.
+int32 UPosadkaHero::SelectedOutfit(bool bUtug)
+{
+    const auto Data=FHeroData::Load();
+    return Data ? Data->Chosen[bUtug]:0;
+}
+
 void UPosadkaHero::ForRecording(bool bUtug,int32 Slot)
 {
     if (Pose.IsValid()) return;

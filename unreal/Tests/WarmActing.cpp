@@ -4,6 +4,7 @@
 #include "PosadkaStarletStage.h"
 #include "PosadkaWarmParcel.h"
 #include "PosadkaWarmSet.h"
+#include "WarmSuit.h"
 
 namespace
 {
@@ -263,7 +264,7 @@ void Run(const PosadkaGait::Library& G,const Model& M,Contact& Chin,ParcelTest& 
 }
 int main(int argc,char** argv)
 {
-    if (argc!=3) return 2;
+    if (argc!=3 && argc!=5) return 2;
     PosadkaGait::Library G;
     Model T,U;
     Read(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
@@ -271,6 +272,7 @@ int main(int argc,char** argv)
     Read(U,std::filesystem::path(argv[2])/"runtime/utug.rig");
     assert(PosadkaOral::Fit(T,false) && PosadkaOral::Fit(U,true));
     assert(!PosadkaUtug::IsWitness(T) && PosadkaUtug::IsWitness(U));
+    if (argc==5) WarmSuit(U,argv[3],argv[4]);
     Contact C(T);
     ParcelTest Q(U);
     std::puts("hz,phase,utug,frames,peak_m_s,wrist_deg,raise_m,smile,jaw,nearest_mm,held_max_mm,hits");
