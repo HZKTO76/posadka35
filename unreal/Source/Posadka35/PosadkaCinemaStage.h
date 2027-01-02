@@ -7,7 +7,8 @@
 namespace PosadkaCinema
 {
 using PosadkaFirst::Shot;
-inline PosadkaFirst::Mark Where(const Take&,bool Friend){return {0.f,Friend ? 50.f:-50.f,0.f,0.f};}
+// У пульта те же стулья и две посадочные отметки, что в №60.
+inline PosadkaFirst::Mark Where(const Take&,bool Friend){return PosadkaSuite::Where({},Friend);}
 namespace Acting
 {
 inline float Local(const Take& V){return float(std::clamp(V.T-Seconds*V.Part(),0.,Seconds));}
@@ -40,15 +41,59 @@ inline float Read(const Take& V,bool Friend,float Delay)
     if (V.Now==Phase::Found && V.Friend) return Beat(T,1.27f,2.39f,3.98f,4.61f);
     if (V.Now==Phase::Play && Friend==V.Friend)
         return Beat(T-float(V.Beat()),-1.11f,-.52f,.42f,.96f);
-    return V.Now==Phase::Desk ? .6f:0.f;
+    return 0.f;
 }
-inline float Look(const Take& V,bool Friend,float Delay)
+// Обе посадки сохраняют нейтральную ориентацию на экран в точках,
+// где игрок может остановить или повторить просмотр. Каждое движение
+// начинается из этой позы, независимо от того, какая дорожка была первой.
+using Vec=PosadkaRig::Vec;
+using Aim=PosadkaSuite::Hotel::Aim;
+inline Aim Focus(const Take& V,bool Friend)
 {
-    const float Side=Friend ? -1.f:1.f;
-    const float Close=Meet(V,Friend,Delay),Down=Read(V,Friend,Delay);
-    const float Yaw=V.Now==Phase::Found ? (Friend ? .19f:.76f):
-        V.Now==Phase::Entry ? (Friend ? -.81f:-.22f):.28f*Side;
-    return Side*(.06f+.95f*Close)+Down*Yaw;
+    using PosadkaFace::Beat;
+    const float T=float(V.T),S=Friend ? -1.f:1.f;
+    const Vec Origin{20.f,-50.f*S,128.f};
+    Aim A{.048f*S,.042f,{770.f,0.f,138.f}};
+    const auto To=[&](Aim Goal,float W)
+    {
+        if (W<=0.f) return;
+        if (W>=1.f) {A=Goal;return;}
+        A.Turn+=(Goal.Turn-A.Turn)*W;
+        A.Pitch+=(Goal.Pitch-A.Pitch)*W;
+        // Смешиваем направления с поправкой на дистанцию. Прямая
+        // интерполяция координат увела бы глаза с экрана на пульт
+        // в последние несколько кадров. Взгляд чуть опережает голову.
+        const float U=W+.52f*W*(1.f-W);
+        const float D=std::sqrt((A.Point+Origin*(-1)).Size2());
+        const float E=std::sqrt((Goal.Point+Origin*(-1)).Size2());
+        A.Point=A.Point+(Goal.Point+A.Point*(-1))*(U*D/(U*D+(1.f-U)*E));
+    };
+    if (V.Now==Phase::Entry || (V.Now==Phase::Found && V.Friend))
+    {
+        const bool Disc=V.Now==Phase::Entry;
+        const bool Near=Disc!=Friend;
+        const float Side=Disc ? -1.f:1.f;
+        const Vec Object=Disc ? Vec{54,-66,77}:Vec{55,65,75};
+        // Перед врезкой клейма Утюг дочитывает нижнюю строку глазами.
+        // Подбородок остаётся в крупном плане до склейки.
+        const float Pitch=Near ? (Disc ? -.70f:-.56f):-.28f;
+        To({Side*(Near ? .25f:.81f),Pitch,Object},Read(V,Friend,.08f));
+    }
+    if (V.Now==Phase::Play)
+    {
+        // Оператор следит за ползунком, напарник ведёт конверт или
+        // отражение перстня. При заморозке взгляд удерживает улику.
+        const auto P=V.Friend ? Emblem(V):Place(V,Packet);
+        To({.052f*S+.001f*float(P.Y),.041f,{float(P.X),float(P.Y),float(P.Z)}},
+            Beat(T,0.f,.68f,4.51f,4.8f));
+        if (Friend==V.Friend)
+        {
+            const auto L=Lever(V,Friend);
+            To({.27f*S,-.60f,{float(L.X),float(L.Y),float(L.Z+2.8)}},Read(V,Friend,.076f));
+        }
+    }
+    To({.985f*S,-.01f,{10.6f,S*36.5f,128.5f}},Meet(V,Friend,.097f));
+    return A;
 }
 }
 
@@ -105,23 +150,54 @@ inline Shot Camera(const Take& V)
     }
 }
 
-inline PosadkaFace::Cue Face(const Take& V,bool Friend)
+namespace Acting
 {
-    using namespace Acting;
+inline PosadkaFace::Cue Expression(const Take& V,bool Friend,const Aim& A)
+{
     using PosadkaFace::Beat;
-    const float D=float(V.T),T=Local(V),Down=Read(V,Friend,0.f),Side=Meet(V,Friend,0.f);
+    const float D=float(V.T),T=Local(V);
     const bool Talk=Speaking(V,Friend);
     const bool Shock=V.Now==Phase::Found || V.Now==Phase::Miss || V.Now==Phase::Export;
-    const float Stress=Beat(T,.08f,.56f,1.49f,2.33f);
-    const float Breath=V.Now==Phase::Play ? Beat(D,3.93f,4.19f,4.26f,4.76f):0.f;
+    // Не обрываем мимику, когда на плёнке кончается короткая реплика мэра.
+    const float Line=V.Now!=Phase::Play && V.Audible() ?
+        Beat(T,Talk ? .04f:.18f,Talk ? .41f:.65f,1.54f,2.31f):0.f;
+    const float Nod=Talk ? Beat(T,.63f,.92f,1.06f,1.57f):
+        Line*Beat(T,1.10f,1.40f,1.49f,1.96f);
     PosadkaFace::Cue F;
-    F.Glance=Look(V,Friend,0.f);
-    F.Pitch=-.49f*Down+.08f*Breath-.069f*(Talk ? Stress:0.f);
-    F.Squint=.17f*Down+.08f*Stress;
-    F.Brow=(Shock ? -.42f:-.17f)*Stress+.61f*Breath;
-    F.Tension=(Shock ? .51f:.23f)*Stress+.18f*Side+.38f*Breath;
+    F.Glance=A.Turn;
+    F.Pitch=A.Pitch-(Talk ? .052f:.028f)*Nod;
+    F.Squint=.13f*std::max(0.f,-A.Pitch)+.08f*Line;
+    F.Brow=(Shock ? -.34f:-.13f)*Line+.17f*Nod;
+    F.Tension=(Shock ? .38f:.20f)*Line+.14f*Meet(V,Friend,0.f);
     if (V.Now==Phase::Entry && V.Shared && V.Sale!=1)
         F.Smile=(Friend ? .12f:.19f)*Beat(D,.37f,.92f,1.34f,1.99f);
+    if (V.Now==Phase::Play)
+    {
+        const float Breath=Beat(D,3.93f,4.19f,4.26f,4.76f);
+        F.Pitch+=.04f*Breath;
+        F.Brow+=.51f*Breath;
+        F.Tension+=.28f*Breath;
+    }
+    if (V.Now==Phase::Found)
+    {
+        // Утюг отмечает деталь, Царёв узнаёт её с задержкой и
+        // только потом отвечает. На второй дорожке переводит взгляд на клеймо.
+        const float Catch=Friend ? Beat(D,.02f,.22f,.38f,.98f):Beat(D,.26f,.51f,.68f,1.28f);
+        const float Think=Beat(D,1.25f,1.77f,2.28f,2.78f);
+        F.Brow+=.58f*Catch-.18f*Think;
+        F.Pitch+=.058f*Catch;
+        F.Downturn+=.26f*Think;
+        F.Squint+=.14f*Think;
+        F.Tension+=.22f*Catch+.25f*Think;
+    }
+    if (V.Now==Phase::Miss || V.Now==Phase::Export)
+    {
+        const bool Doubt=V.Now==Phase::Miss || V.Pick!=3;
+        const float Pause=Beat(D,.29f,.80f,1.28f,2.27f);
+        F.Downturn+=(Doubt ? .32f:.09f)*Pause;
+        F.Brow+=(Doubt ? -.17f:.31f)*Pause;
+        F.Pitch-=(Doubt ? .069f:.02f)*Pause;
+    }
     if (Talk)
     {
         PosadkaFace::Say(F,V.Say().Text,T-.046f,2.29f);
@@ -129,6 +205,11 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
         if (Friend && F.Round<0.f) F.Round*=.38f;
     }
     return F;
+}
+}
+inline PosadkaFace::Cue Face(const Take& V,bool Friend)
+{
+    return Acting::Expression(V,Friend,Acting::Focus(V,Friend));
 }
 
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
@@ -138,13 +219,14 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     using namespace Acting;
     const float T=Local(V),Clock=float(std::fmod(V.Clock,2512.));
     const float Touch=Press(V,Friend),S=Friend ? -1.f:1.f;
-    const auto F=Face(V,Friend);
+    const auto AimAt=Focus(V,Friend);
+    const auto F=Expression(V,Friend,AimAt);
     auto Layer=PosadkaDuoPose::State{}.Frame(Clock,Friend,false);
     auto& P=Layer.Posture;
     P.Focus=1.f;
-    P.Turn=Look(V,Friend,.108f);
-    P.Shoulders=.36f*Look(V,Friend,.17f);
-    P.Pitch=F.Pitch+.49f*(Read(V,Friend,0.f)-Read(V,Friend,.11f));
+    P.Turn=F.Glance;
+    P.Shoulders=.36f*P.Turn;
+    P.Pitch=F.Pitch;
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
     PosadkaSuite::Sit(Bones,Friend);
     PosadkaFirst::Bow(Bones,.054f-.17f*P.Pitch+.137f*Touch);
@@ -153,14 +235,13 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     using PosadkaRig::Vec;
     const Vec Key=PosadkaFirst::Local(Where(V,Friend),{float(L.X),float(L.Y),float(L.Z)+2.8f});
     const float Speak=Speaking(V,Friend) ? PosadkaFace::Beat(T,.14f,.71f,1.06f,2.19f):0.f;
-    const Vec Rest{-S*.182f,.749f+.059f*Speak,.374f};
+    // Рабочая рука поднимается от переднего края пульта. Вторая
+    // опирается на дерево рядом с панелью, в 0,4 мм от столешницы.
+    const Vec Rest{-S*(.182f-.025f*Speak),.746f+(Friend ? .043f:.057f)*Speak,.374f};
     const Vec Goal=Rest*(1.f-Touch)+Key*Touch+Vec{0,.37f*Touch*(1.f-Touch),0};
     PosadkaBenchHand::Hand(Friend,Bones,1.f,Goal,T,0.f,0.f);
-    PosadkaBenchHand::Hand(!Friend,Bones,1.f,{S*.124f,.749f,.374f},T,0.f,0.f);
-    Layer.Clock=0.f;
-    Layer.EyeYaw=std::clamp(.44f*F.Glance+.72f*(F.Glance-P.Turn),-.245f,.245f);
-    Layer.EyePitch=.55f*F.Pitch+.6f*(F.Pitch-P.Pitch);
-    Layer.Gaze(Rig,Bones,2.f);
+    PosadkaBenchHand::Hand(!Friend,Bones,1.f,{S*.124f,.7404f,.403f},T,0.f,0.f);
+    PosadkaSuite::Hotel::Watch(AimAt.Point,{},Friend,Rig,Bones);
     return Layer.Closed;
 }
 
