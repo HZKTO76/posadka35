@@ -1,6 +1,7 @@
 // №37. Автономные проверки столешницы, кассового окна и расчистки площадки.
 // c++ -std=c++20 -O2 -Wall -Wextra -Werror -Wshadow -pedantic Tests/WarmSet.cpp -o Saved/WarmSet
 #include "../Source/Posadka35/PosadkaWarmSet.h"
+#include "../Source/Posadka35/PosadkaWarmProps.h"
 #include <cassert>
 #include <cstdio>
 
@@ -30,9 +31,9 @@ void Clear(Point A,Point B,Point C)
         assert(X0>P.X+P.Z || X1<P.X-P.Z || Y0>P.Y+P.Z || Y1<P.Y-P.Z);
 }
 
-void Check(const Mesh& M)
+void Check(const Mesh& M,const char* Name,int Part)
 {
-    constexpr auto Name="kiosk";
+    namespace W=PosadkaWarm;
     assert(!M.Vertices.empty() && !M.Indices.empty() && M.Indices.size()%3==0);
     double X0=1.e4,X1=-1.e4,Y0=1.e4,Y1=-1.e4,Z0=1.e4,Z1=-1.e4;
     double Rough=0.,Metal=0.,GroundArea=0.;
@@ -54,7 +55,22 @@ void Check(const Mesh& M)
         const auto A=At(M,I),B=At(M,I+1),C=At(M,I+2);
         const auto N=Cross(Minus(B,A),Minus(C,A));
         if (A.Z==0. && B.Z==0. && C.Z==0. && N.Z<0.) GroundArea-=.5*N.Z;
-        Clear(A,B,C);
+        if (Part==W::Kiosk) Clear(A,B,C);
+        // Два свободных канала до задней стенки. Узкая часть идёт между
+        // направляющими, широкая лицевая накладка всегда перед ними.
+        // Сдвиг корзины на 0…12 см в сторону −X эти границы сохраняет.
+        if (Part==W::Basket)
+        {
+            const double Limit=std::max({A.X,B.X,C.X})<=-12. ? 11.9:11.5;
+            for (const auto P:{A,B,C})
+                assert(P.X<=11.25 && std::abs(P.Y)<Limit && P.Z>=3.12 && P.Z<14.21);
+        }
+        if (Part==W::Fryer && std::min({A.X,B.X,C.X})<=11.25 &&
+            std::min({A.Z,B.Z,C.Z})<=14.21 && std::max({A.Z,B.Z,C.Z})>=3.12)
+        {
+            const double Limit=std::min({A.X,B.X,C.X})<=-12. ? 11.9:11.5;
+            assert(std::min({A.Y,B.Y,C.Y})>Limit || std::max({A.Y,B.Y,C.Y})<-Limit);
+        }
         double Total=0.;
         for (unsigned J=0;J<3;++J)
         {
@@ -73,7 +89,18 @@ void Check(const Mesh& M)
                 Name,M.Vertices.size(),M.Indices.size()/3,M.Vertices.size()*sizeof(M.Vertices[0])+M.Indices.size()*sizeof(Mesh::Index),
                 X0,X1,Y0,Y1,Z0,Z1,Rough,Metal);
     std::fflush(stdout);
-    assert(!Invalid && Metal>.78 && Rough>.54);
+    assert(!Invalid);
+    if (Part!=W::Kiosk)
+    {
+        if (Part==W::Interior) return;
+        assert(Z0>=0. && M.Indices.size()<=3*22000);
+        if (Part!=W::Basket) assert(Z0<.01);
+        if (Part==W::Fryer) assert(X0+2.>=-22. && X1+2.<=22. && Y0-3.>=-23. && Y1-3.<=18.);
+        if (Part==W::Mobile) assert(X0-6.>=-22. && X1-6.<=22. && Y0-30.>=-34. && Y1-30.<=-26.);
+        if (Part==W::Flowers) assert(X0>=-22. && X1<=22. && Y0-47.>=-58. && Y1-47.<=-37.);
+        return;
+    }
+    assert(Metal>.78 && Rough>.54);
     assert(M.Indices.size()<=3*110000 && X0<=-640. && X1>=220. && Y0<=-1300. && Y1>=1300. && Z0==0. && Z1>=300.);
     assert(std::abs(GroundArea-1000.*2600.)<.001);
 }
@@ -135,6 +162,10 @@ int main()
 {
     const auto S=PosadkaWarm::Set::Stage();
     std::puts("part,vertices,triangles,bytes,min_x,max_x,min_y,max_y,min_z,max_z,max_roughness,max_metal");
-    Check(S);
+    Check(S,"kiosk",PosadkaWarm::Kiosk);
     View(S);
+    const auto Objects=PosadkaWarm::Props::Objects();
+    constexpr const char* Names[]{"fryer","basket","phone","flowers","interior"};
+    for (int I=0;I<int(std::size(Names));++I)
+        Check(Objects[PosadkaWarm::Fryer-1+I],Names[I],PosadkaWarm::Fryer+I);
 }

@@ -3,6 +3,8 @@
 #include "PosadkaWarmRun.h"
 #include "PosadkaStepsPose.h"
 #include "PosadkaFirstCamera.h"
+#include "PosadkaWarmActing.h"
+#include "PosadkaDelivery.h"
 
 namespace PosadkaWarm
 {
@@ -11,16 +13,83 @@ inline PosadkaFirst::Mark Where(bool Friend)
 {
     return Friend ? PosadkaFirst::Mark{94.f,-54.f,0.f,145.f}:PosadkaFirst::Mark{0.f,-117.f,0.f,109.f};
 }
-enum Piece {Kiosk,Bronze,Bill,Marked,Wrap,Tea,Refund,Mic,Total};
+enum Piece {Kiosk,Bronze,Bill,Marked,Wrap,Tea,Refund,Mic,Fryer,Basket,Mobile,Flowers,Interior,Total};
+// Обратный план в припаркованной Читырке. Корень водительского
+// клипа на 24 см ниже таза. Все точки салона отсчитываем от него.
+inline constexpr PosadkaFirst::Mark DriverSeat{0.f,0.f,47.f,0.f};
+inline double Slide(const Take& V)
+{
+    if (V.Now!=Phase::Unbox) return 0.;
+    const float T=float(V.T);
+    return 12.*PosadkaFace::Beat(T,1.94f,2.63f,4.31f,4.95f);
+}
+inline PosadkaFirst::Shot ReelCamera(const Take& V)
+{
+    const double T=V.T;
+    const double D=PosadkaFace::Ramp(float(T),0.f,3.2f);
+    switch (V.Now)
+    {
+    case Phase::Greeting:return {{-31.,-44.,165.},{-2.,-105.,159.},76.,124};
+    case Phase::Unbox:
+        if (T<1.52) return {{-81.+7.*D,-37.,155.},{-9.,-111.,155.},54.,125};
+        if (T<2.83) return {{-71.,-22.,168.},{-7.-.4*Slide(V),-3.,118.},54.,126};
+        if (T<4.36) return {{-17.,-12.,156.},{84.,-51.,159.},45.,127};
+        return {{-69.,-23.,163.},{-7.-.4*Slide(V),-3.,117.},54.,128};
+    case Phase::Ponder:return {{-57.+4.*D,-17.-5.*D,158.},{-4.,-104.,158.},55.,129};
+    case Phase::Vow:return {{-37.,-23.+6.*D,150.},{80.,-48.,154.},51.,130};
+    case Phase::Call:
+        if (T<.89) return {{-18.,-30.,125.},{-1.62,-30.,104.},41.,131};
+        if (T<1.66) return {{-30.,-36.,151.},{70.,-49.,145.},55.,132};
+        return {{-27.,-39.,140.},{-4.,-39.,104.},65.,133};
+    case Phase::Squint:return {{53.-4.*D,-51.-4.*D,163.},{5.,-105.,165.},46.,134};
+    case Phase::Edit:return {{-330.,-25.,163.},{5.,12.,134.},64.,135};
+    case Phase::TakeOne:return {{-101.+4.*D,-48.,156.},{-12.,-109.,156.},45.,136};
+    case Phase::Watch:
+        // От пассажирской стойки. Неподвижный обод перед глазами,
+        // долгая пауза после исчезновения сообщения.
+        return {{88.-5.*D,24.-4.*D,134.},{-6.,5.,138.},55.-2.*D,137};
+    default:return {{-330.,-25.,163.},{5.,12.,134.},64.,135};
+    }
+}
+inline PosadkaFace::Cue Suspicion(const Take& V)
+{
+    using PosadkaFace::Beat;
+    const float T=float(V.T);
+    // Сообщение в чате уже исчезло. Сначала глаза уходят с дисплея,
+    // затем подбородок чуть опускается и взгляд замирает на друге.
+    const float Read=Beat(T,.12f,.46f,1.37f,1.67f);
+    const float Side=Beat(T,1.49f,1.73f,3.86f,4.28f);
+    const float Turn=Beat(T,1.60f,2.37f,3.84f,4.60f);
+    const float Doubt=Beat(T,1.17f,1.71f,3.98f,4.54f);
+    PosadkaFace::Cue F;
+    // Пассажирское место справа (+Y в UE). Сначала саккада,
+    // затем шея догоняет взгляд и глаза возвращаются ближе к центру.
+    F.DriverYaw=18.f*Turn;
+    F.DriverPitch=-6.f*Read-3.1f*Doubt;
+    F.Glance=.105f*Read+.46f*Side-.19f*Turn;
+    F.Pitch=-.27f*Read+.067f*Doubt;
+    F.Squint=.055f+.23f*Doubt;
+    F.Brow=.28f*Read-.65f*Doubt;
+    F.Tension=.22f+.58f*Doubt;
+    F.Downturn=.52f+.11f*Doubt;
+    return F;
+}
 inline bool Show(const Take& V,int I)
 {
+    if (V.Now==Phase::Watch) return I==Interior;
+    if (V.Filming())
+    {
+        if (I==Flowers) return V.Now<=Phase::Call;
+        return I==Kiosk || I==Mobile || I==Fryer || I==Basket;
+    }
     const bool Done=V.Now==Phase::Read || V.Now==Phase::Review;
     if (I==Bill || I==Marked) return Done==(I==Marked);
     if (I==Refund || I==Mic) return V.Pick==(I==Refund ? 2:3);
-    return I>=0 && I<Total;
+    return I>=0 && I<=Mic;
 }
 inline PosadkaFirst::Shot Camera(const Take& V)
 {
+    if (V.Filming()) return ReelCamera(V);
     const double T=std::clamp(V.T/3.,0.,1.),D=T*T*(3.-2.*T);
     switch (V.Now)
     {
@@ -50,6 +119,8 @@ inline PosadkaFirst::Shot Camera(const Take& V)
 }
 inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 {
+    if (V.Now==Phase::Watch && Friend) return Suspicion(V);
+    if (V.Filming()) return Acting::Face(V,Friend);
     using PosadkaFace::Beat;
     const float T=float(std::min(V.T,12.));
     const bool Say=V.Speaker()==(Friend ? Voice::Utug:Voice::Tsarev);
@@ -71,6 +142,20 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,float* Bones)
 {
     if (!Bones) return 0.f;
+    if (V.Now==Phase::Watch && Friend)
+    {
+        const float Time=float(V.T);
+        const auto Look=Suspicion(V);
+        auto Driver=PosadkaDuoPose::State{}.Frame(Time,true,false);
+        Gait.Sample(Time,0.f,0.f,0.f,0.f,0.f,0.f,Bones);
+        PosadkaFace::DriverLook(Look,Bones);
+        PosadkaFace::SeatEyes(Driver,Look,true,Time);
+        // Фоновое моргание в 1,21 с заслоняло вопрос прямо перед удалением.
+        Driver.Closed=PosadkaFace::Beat(Time,1.41f,1.48f,1.50f,1.59f);
+        Driver.Gaze(Rig,Bones,0.f);
+        return Driver.Closed;
+    }
+    if (V.Filming()) return Acting::Pose(V,Friend,Gait,Rig,Bones);
     const auto F=Face(V,Friend);
     const float Clock=float(std::fmod(V.Clock,1100.)),T=float(std::min(V.T,12.)),S=Friend ? 1.f:-1.f;
     const float Nod=PosadkaFace::Beat(T,.16f,.47f,.54f,.88f);

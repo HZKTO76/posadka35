@@ -21,20 +21,31 @@ void APosadkaHud::WarmDirection(const APosadkaMode& Mode,float Top,float W,float
     };
     if (V.Active())
     {
+        const bool Edit=V.Now==Phase::Edit;
         const bool Choose=V.Now==Phase::Choose,Wait=V.Now==Phase::Wait;
         const float X=(W-828.f)*.5f;
-        const float Y=H-(Choose && V.CanJoin() ? 177.f:Wait ? 162.f:141.f)-(Warn ? 26.f:0.f);
+        const float Y=H-((Choose || Edit) && V.CanJoin() ? 177.f:Wait ? 162.f:141.f)-(Warn ? 26.f:0.f);
         const float Footer=H-36.f-(Warn ? 26.f:0.f);
         Box(X,Y,828,H-Y-12,Ink);
         Box(X,Y,4,H-Y-12,Mint);
-        Label(Wait ? TEXT("КИОСК"):UTF8_TO_TCHAR(V.Who()),X+20,Y+25,16,Mint,110);
-        Label(UTF8_TO_TCHAR(V.Line()),X+136,Y+25,20,Paper,671);
-        if (Choose)
+        if (Wait || *V.Who()) Label(Wait ? TEXT("КИОСК"):UTF8_TO_TCHAR(V.Who()),X+20,Y+25,16,Mint,110);
+        if (*V.Line()) Label(UTF8_TO_TCHAR(V.Line()),X+136,Y+25,20,Paper,671);
+        if (Edit)
+        {
+            Label(TEXT("1    Стереть запись и позвать Каспера на чай"),X+20,Y+55,18,Mint,785);
+            Label(TEXT("2    Оставить брак для возврата и снять заказ"),X+20,Y+82,18,Mint,785);
+            if (V.CanJoin()) Label(TEXT("3    Только шумы для бита. Взять Каспера в команду"),X+20,Y+111,18,Amber,785);
+        }
+        else if (Choose)
         {
             Label(TEXT("1    Посидеть с Каспером за чаем"),X+20,Y+55,18,Mint,785);
             Label(TEXT("2    Помочь отменить заказ"),X+20,Y+82,18,Mint,785);
             if (V.CanJoin()) Label(TEXT("3    Предложить Касперу место в команде"),X+20,Y+111,18,Amber,785);
         }
+        else if (V.Filming())
+            Label(V.Now==Phase::Watch ? TEXT("Чуть позже    /    Читырка") :
+                  V.Now==Phase::Call ? TEXT("04:00    /    Аня, у клуба") :
+                  TEXT("Пробный дубль    /    Гимн аэрогриля"),X+20,Y+63,16,Dim,785);
         else if (Wait)
         {
             const auto Prompt=V.Pick==1 ? TEXT("Предложить чай"):V.Pick==2 ? TEXT("Снять заказ"):
@@ -71,6 +82,7 @@ void APosadkaHud::WarmDirection(const APosadkaMode& Mode,float Top,float W,float
                 X+20,Y+63,19,Mint,785);
         else Label(TEXT("37    /    ПОКА ТЁПЛАЯ    ·    Киоск у вокзала"),X+20,Y+63,16,Dim,785);
         Label(TEXT("R    Сначала       Backspace    К машине"),X+20,Footer,16,Dim,450);
+        if (Choose) Label(TEXT("E    Снять распаковку"),X+510,Footer,16,Amber,295);
         if (V.Pick) Label(Topic(V.Pick),X+510,Footer,16,Mint,295);
         if (Warn) Label(Mode.ChapterWarning,X+20,Footer+26,16,Amber,785);
         return;

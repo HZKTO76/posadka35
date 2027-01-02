@@ -92,7 +92,7 @@ int main(int argc,char** argv)
             }
         return 2;
     }
-    assert(Sound(Event(-1)).empty() && Sound(Event(Count)).empty());
+    assert(Sound(Event(-1)).empty() && Sound(Event(int(Event::Watch)+1)).empty());
     std::puts("event,name,duration_ms,frames,peak,rms_l,rms_r,cue1_ms,cue2_ms,r02");
     for (int I=0;I<Count;++I)
     {

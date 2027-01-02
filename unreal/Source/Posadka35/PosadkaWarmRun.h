@@ -34,15 +34,32 @@ struct Order
         return true;
     }
 };
-enum class Phase {Idle,Arrival,Debt,Choose,Wait,Miss,Reply,Sketch,Read,Review};
+enum class Phase {Idle,Arrival,Debt,Choose,Wait,Miss,Reply,Sketch,Read,Review,
+                  Greeting,Unbox,Ponder,Vow,Call,Squint,Edit,TakeOne,Watch};
 enum class Voice {None,Tsarev,Utug,Kasper};
-enum class Event {Train,Tea,Cancel,Beat,Miss,Paper,Pen,Reveal};
+enum class Event {Train,Tea,Cancel,Beat,Miss,Paper,Pen,Reveal,
+                  Greeting,Unbox,Vow,Call,Squint,TakeOne,Erase,Watch};
 struct Take
 {
     Phase Now=Phase::Idle;
     double T=0.,Clock=0.;
     int Pick=0,Hits=0,Past=0,Poster=0;
     bool Assist=false;
+    // Не записываем решение, пока не закончился просмотр. В старом
+    // слоте K37 затем останется та же задача, что при прямом выборе.
+    int Draft=0;
+    bool Filming() const {return Now>=Phase::Greeting && Now<=Phase::Watch;}
+    float SpeechTime() const
+    {
+        const double Start=Now==Phase::Unbox && T>=2.6 ? 2.6:Now==Phase::Ponder ? .55:
+            Now==Phase::Call ? 1.10:.08;
+        return float(T-Start);
+    }
+    float SpeechLength() const
+    {
+        return Now==Phase::Unbox ? 2.4f:Now==Phase::Call ? 1.98f:
+            Now==Phase::Vow ? 3.f:Now==Phase::TakeOne ? 3.52f:3.12f;
+    }
     bool Active() const {return Now!=Phase::Idle;}
     bool CanJoin() const {return Past!=2;}
     bool Ready() const {return Now==Phase::Review && T+1.e-6>=.85;}
@@ -56,11 +73,19 @@ struct Take
     }
     bool Audible() const
     {
+        if (Filming()) return Now!=Phase::Ponder && Now!=Phase::Edit;
         return Now==Phase::Arrival || Now==Phase::Wait || Now==Phase::Miss ||
             Now==Phase::Reply || Now==Phase::Sketch || Now==Phase::Read;
     }
     Event Sound() const
     {
+        if (Now==Phase::Greeting) return Event::Greeting;
+        if (Now==Phase::Unbox) return Event::Unbox;
+        if (Now==Phase::Vow) return Event::Vow;
+        if (Now==Phase::Call) return Event::Call;
+        if (Now==Phase::Squint) return Event::Squint;
+        if (Now==Phase::TakeOne) return Draft==1 ? Event::Erase:Event::TakeOne;
+        if (Now==Phase::Watch) return Event::Watch;
         if (Now==Phase::Wait) return Pick==1 ? Event::Tea:Pick==2 ? Event::Cancel:Event::Beat;
         if (Now==Phase::Miss) return Event::Miss;
         if (Now==Phase::Reply) return Event::Paper;
@@ -87,6 +112,9 @@ struct Take
     {
         switch (Now)
         {
+        case Phase::Greeting:case Phase::Ponder:case Phase::TakeOne:return Voice::Tsarev;
+        case Phase::Unbox:return T<2.6 ? Voice::Tsarev:Voice::Utug;
+        case Phase::Vow:case Phase::Call:return Voice::Utug;
         case Phase::Arrival:case Phase::Choose:return Voice::Tsarev;
         case Phase::Debt:case Phase::Reply:case Phase::Sketch:return Voice::Kasper;
         case Phase::Miss:case Phase::Read:return Voice::Utug;
@@ -97,6 +125,8 @@ struct Take
     bool KasperSpeaks() const {return Speaker()==Voice::Kasper;}
     const char* Who() const
     {
+        if (Now==Phase::Watch) return T>=.12 && T<2.9 ? "БПАН":"";
+        if (Now==Phase::Edit) return "МОНТАЖ";
         switch (Speaker())
         {
         case Voice::Tsarev:return "ЦАРЁВ";
@@ -109,6 +139,18 @@ struct Take
     {
         switch (Now)
         {
+        case Phase::Greeting:return "Охаёшечки, даттебаёшечки!";
+        case Phase::Unbox:return T<2.6 ? "Мразота моя, опять заела?" : "Я ж тебе корочку берегла…";
+        case Phase::Ponder:return "Высокая кухня. А посадка низкая.";
+        case Phase::Vow:return "За грязнульками в клуб? Никогда!";
+        case Phase::Call:return "Ань, везу ромашки!";
+        case Phase::Squint:return "";
+        case Phase::Edit:return "Звонок попал в дубль. Что оставить?";
+        case Phase::TakeOne:return Draft==1 ? "Всё стёр. Каспер, ставь чайник.":
+            Draft==2 ? "В возврат идёт только брак корзины.":
+            "Только шумы. Каспер, запишем бит?";
+        case Phase::Watch:return T<.12 ? "" : T<1.48 ? "Почём ромашки?" :
+            T<2.90 ? "Сообщение удалено" : "";
         case Phase::Arrival:return Poster==2 ? "Каспер, ты зачем на нашей афише меню написал?":
             Poster==3 ? "Ищу на фото тачку. А там ты у ларька.":
             "Бпанчик выиграл съёмку. А в кадре ты с шаурмой.";
@@ -133,9 +175,30 @@ struct Take
         default:return "";
         }
     }
+    static double Duration(Phase P)
+    {
+        switch (P)
+        {
+        case Phase::Greeting:return 3.6;
+        case Phase::Unbox:return 5.2;
+        case Phase::Ponder:case Phase::TakeOne:return 3.8;
+        case Phase::Vow:case Phase::Call:return 3.2;
+        case Phase::Squint:return 2.35;
+        case Phase::Watch:return 4.6;
+        default:return 0.;
+        }
+    }
     void Advance(double Dt,int Choice,bool E)
     {
         if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
+        if (Now==Phase::Choose && E && !Choice) {Draft=0;Cut(Phase::Greeting);return;}
+        if (Now==Phase::Edit)
+        {
+            if (!E && Choice>0 && Choice<=(CanJoin() ? 3:2))
+            {
+                Draft=Choice;Cut(Phase::TakeOne);return;
+            }
+        }
         if (Now==Phase::Choose && Choice) {Start(Choice);return;}
         if (Now==Phase::Miss || Now==Phase::Review)
         {
@@ -149,6 +212,17 @@ struct Take
         }
         const auto Step=std::min(.1,Dt);
         T+=Step;Clock+=Step;
+        if (Filming())
+        {
+            // Кнопки во время съёмки не могут пройти в следующее окно E.
+            const double Span=Duration(Now);
+            if (Span>0. && T+1.e-6>=Span)
+            {
+                if (Now==Phase::Watch) Start(Draft);
+                else Cut(Phase(int(Now)+1));
+            }
+            return;
+        }
         if (Now==Phase::Arrival && T+1.e-6>=3.2) Cut(Phase::Debt);
         else if (Now==Phase::Debt && T+1.e-6>=3.4) Cut(Phase::Choose);
         else if (Now==Phase::Wait && !Assist && T+1.e-6>=Centre()+Radius()) Cut(Phase::Miss);

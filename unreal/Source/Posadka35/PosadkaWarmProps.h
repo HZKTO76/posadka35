@@ -4,6 +4,8 @@
 #include "PosadkaBronze.h"
 #include "PosadkaStarletCraft.h"
 #include "PosadkaWarmStage.h"
+#include "PosadkaWarmParcel.h"
+#include "PosadkaWarmInterior.h"
 
 namespace PosadkaWarm::Props
 {
@@ -113,6 +115,7 @@ inline Mesh Deck()
 inline std::array<Mesh,Total-1> Objects()
 {
     return {PosadkaStarlet::Find::Statuette(),Slip(false,false),Slip(true,false),
-            Roll(),Glass(),Slip(false,true),Deck()};
+            Roll(),Glass(),Slip(false,true),Deck(),Parcel::Oven(),Parcel::Tray(Roll()),
+            Parcel::Call(),Parcel::Bouquet(),WatchInterior()};
 }
 }
