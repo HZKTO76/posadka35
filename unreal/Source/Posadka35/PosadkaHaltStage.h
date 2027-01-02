@@ -3,14 +3,19 @@
 #pragma once
 #include "PosadkaHaltProps.h"
 #include "PosadkaSilenceStage.h"
+#include "PosadkaHaltExit.h"
 
 namespace PosadkaHalt
 {
 using PosadkaFirst::Mark;
 using PosadkaFirst::Shot;
-inline Mark Where(const Take&,bool Friend)
+inline Mark Where(const Take& V,bool Friend)
 {
-    return {-7.f,Friend ? 21.f:-41.f,0.f,Friend ? -8.f:10.f};
+    if (Friend) return {-7.f,21.f,0.f,-8.f};
+    const double T=Exit::Time(V);
+    if (T<0.) return Exit::Bed;
+    const Exit::Path R(T);
+    return R.At(R.N);
 }
 inline bool Speaking(const Take& V,bool Friend)
 {
@@ -27,6 +32,12 @@ inline Shot Camera(const Take& V)
         if (Friend) return Shot{{122.-5.*K,-11.+4.*K,136.+5.*K},{27.,18.,151.+6.*(1.-Attend(V))},46.,Cut};
         return Shot{{126.-5.*K,-7.+3.*K,139.+4.*K},{27.,-39.,151.+6.*(1.-Attend(V))},46.,Cut};
     };
+    // На щелчке уходим к ладони Антона. Последние слова Утюга
+    // проходят поверх вставки, разворот у двери остаётся за кадром.
+    const auto Palm=[](double K0)
+    {
+        return Shot{{65.+K0*6.,10.,126.},{34.,-10.,105.},54.,724};
+    };
     switch (V.Now)
     {
     case Phase::Entry:
@@ -37,11 +48,28 @@ inline Shot Camera(const Take& V)
     case Phase::Choice:return {{129.,-6.,147.},{7.,-8.,125.},61.,719};
     case Phase::Source:
         if (!I) return {{103.-3.*K,-52.,130.},{21.,-12.,114.},62.,720};
+        if (I==1 && V.Pick==1)
+        {
+            const auto M=Where(V,false);
+            const double W=Ramp(float(V.T),3.51f,5.92f);
+            return {{126.+100.*W,-7.-67.*W,139.-15.*W},
+                {M.X+29.-25.*W,M.Y+3.,153.-11.*W},46.+28.*W,721};
+        }
         if (I==1) return Close(false,721);
+        if (V.Pick==1 && V.T>Exit::ReleaseMs*.001+.04) return Palm(0.);
+        if (V.Pick==1 && V.T>=7.76)
+            return {{111.,-201.,140.},{247.,23.,123.},58.,1791};
         if (V.Pick==1) return {{117.,-51.+14.*K,117.},{21.,13.,144.},53.,722};
         return Close(true,723);
     case Phase::Listen:
-        if (V.T<2.21) return {{65.+K*6.,10.,126.},{34.,-10.,105.},54.,724};
+        if (V.T<2.21) return Palm(K);
+        if (V.Pick==1)
+        {
+            const auto M=Where(V,false);
+            const double W=1.-Ramp(float(V.T),2.21f,3.50f);
+            return {{121.,-4.-117.*W,143.-19.*W},
+                {M.X+34.-26.*W,M.Y+2.,153.7-19.*W},46.+21.*W,725};
+        }
         return Close(false,725);
     case Phase::After:
         if (!I) return Close(V.Pick==3,726);
@@ -81,6 +109,21 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     F.Tension=std::min(.99f,.67f+.14f*Attend(V)+.16f*Ache);
     if (Friend) F.Downturn=.78f+.15f*Ache+.055f*Attend(V);
     F.Brow=-.32f+.41f*Ache-.13f*Look-.19f*Attend(V);
+    const double Elapsed=Exit::Time(V);
+    if (Elapsed>=0.)
+    {
+        // Взгляд обгоняет разворот. Утюг на полсекунды провожает друга.
+        const float T0=float(Elapsed);
+        const float Lead=Friend ? Beat(T0,3.88f,4.32f,4.90f,5.56f):
+            Beat(T0,3.63f,4.01f,4.42f,4.97f)-Beat(T0,4.81f,5.07f,5.59f,6.33f)
+            +Beat(T0,8.35f,8.72f,9.04f,9.42f);
+        F.Glance+=(Friend ? .34f:.43f)*Lead;
+        if (!Friend)
+        {
+            F.Pitch+=.19f*Exit::Abroad(Elapsed)-.15f*Beat(T0,7.20f,7.64f,8.19f,8.70f);
+            F.Tension+=.06f*Exit::Abroad(Elapsed);
+        }
+    }
     if (Speaking(V,Friend))
     {
         PosadkaFace::Say(F,V.Say().Text,A-.075f,2.83f);
@@ -138,9 +181,15 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     auto& P=Layer.Posture;
     P.Focus=1.f;P.Turn=.86f*F.Glance;P.Pitch=F.Pitch;P.Shoulders=.12f*F.Glance;
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
-    PosadkaFirst::Bow(Bones,.073f+.32f*Attend(V));
+    const double Time=Friend ? -1.:Exit::Time(V);
+    const float Away=Exit::Abroad(Time);
+    const Exit::Path Trip(Time);
+    PosadkaFirst::Bow(Bones,(.073f+.32f*Attend(V))*(1.f-.70f*Away));
+    if (Away>0.f) Exit::Legs(Trip,Away,Bones);
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
-    const float Hold=V.Now==Phase::Entry ? Ramp(T,.5f,3.2f):
+    const bool Leaves=!Friend && V.Pick==1;
+    const float Hold=Leaves && V.Now==Phase::After ? 0.f:
+        Time>=3.11 ? 1.f-Ramp(float(Time),3.11f,4.04f):V.Now==Phase::Entry ? Ramp(T,.5f,3.2f):
         V.Now==Phase::After ? 1.f-Ramp(T,1.55f,3.f):V.Now==Phase::Review ? 0.f:
         Ramp(float(V.Clock-V.ReturnAt),.09f,1.78f);
     auto Target=Friend ? Contact(V):Shoulder(V,47.,-16.,13.);
@@ -156,6 +205,22 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     Reach(Bones,S,{.182f*S,1.06f,.24f},{.18f*S,-.62f,.77f},{1.f,.15f,.11f},.93f,-.48f);
     if (Hold<1.f)
         Reach(Bones,-S,{-.215f*S,.862f,.091f},{-.14f*S,-.97f,.1f},{1.f,0.f,0.f},1.f-Hold,-.61f);
+    if (Away>0.f)
+    {
+        const float Wave=Trip.Moving()*std::cos(float(Trip.N)*std::numbers::pi_v<float>);
+        for (float Side:{-1.f,1.f})
+        {
+            const float Swing=Wave*Side;
+            Reach(Bones,Side,{Side*.246f,.915f+.035f*Swing*Swing,.071f+.201f*Swing},
+                {-.10f*Side,-.89f,.34f+.29f*Swing},{1.f,.11f*Side,.16f*Side},Away,-.51f);
+        }
+        const float Handle=Exit::Latch(Time);
+        if (Handle>0.f)
+        {
+            const auto At=PosadkaFirst::Local(Where(V,false),{284.f,22.f,102.5f});
+            Cradle(Bones,true,At,Handle);
+        }
+    }
     Layer.Clock=0.f;Layer.EyeYaw=.21f*F.Glance;Layer.EyePitch=.17f*F.Pitch;
     Layer.Gaze(Rig,Bones,2.f);
     return Layer.Closed;

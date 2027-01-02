@@ -109,6 +109,7 @@ static unsigned long long Run(int Plan,int Hz)
     }
     assert(N.Halt.Ready() && N.Halt.Pick==HaltReview::Choice(Plan) && N.Halt.Caught==Hit);
     assert(Gap==(Hit ? Hz/5+1:7*Hz/10) && Lift>0);
+    assert(bool(Seen&(1ull<<16))==(Plan<=2));
     assert(Shown>=12*Hz && Marked==(Hit ? Shown:0) && Taps==(Plan>=5 ? 2:0));
     std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%06llx\n",Hz,Plan,HaltReview::Length*Hz,M.User.Cuts,
         Gap,Lift,Taps,Shown,Marked,Seen);
@@ -129,7 +130,7 @@ static int HaltCases()
     {
         unsigned long long Seen=0;
         for (int Plan:{1,2,3,4,5,6}) Seen|=HaltWorld::Run(Plan,Hz);
-        assert(Seen==(1ull<<16)-1);
+        assert(Seen==(1ull<<17)-1);
     }
     return 0;
 }

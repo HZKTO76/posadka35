@@ -727,7 +727,16 @@ static unsigned long long Verify(APosadkaMode& M)
     if (N.Number==83) {assert(View.Cut>=771 && View.Cut<=787);return 1ull<<(View.Cut-771);}
     if (N.Number==82) {assert(View.Cut>=751 && View.Cut<=765);return 1ull<<(View.Cut-751);}
     if (N.Number==80) {assert(View.Cut>=731 && View.Cut<=747);return 1ull<<(View.Cut-731);}
-    if (N.Number==79) {assert(View.Cut>=715 && View.Cut<=730);return 1ull<<(View.Cut-715);}
+    if (N.Number==79)
+    {
+        if (View.Cut==1791)
+        {
+            assert(N.Halt.Pick==1 && N.Halt.Now==PosadkaHalt::Phase::Source && N.Halt.T>=7.76);
+            return 1ull<<16;
+        }
+        assert(View.Cut>=715 && View.Cut<=730);
+        return 1ull<<(View.Cut-715);
+    }
     if (N.Number==78) {assert(View.Cut>=699 && View.Cut<=714);return 1ull<<(View.Cut-699);}
     if (N.Number==77) {assert(View.Cut>=679 && View.Cut<=698);return 1ull<<(View.Cut-679);}
     if (N.Number==76) {assert(View.Cut>=662 && View.Cut<=678);return 1ull<<(View.Cut-662);}

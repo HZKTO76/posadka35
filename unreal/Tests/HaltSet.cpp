@@ -157,7 +157,19 @@ void RigChecks(const StarletReview::Cast& R)
         {
             const auto& V=N.Halt;
             const auto Shot=X::Camera(V);
-            assert(Shot.Cut>=715 && Shot.Cut<=730);
+            assert((Shot.Cut>=715 && Shot.Cut<=730) || Shot.Cut==1791);
+            if (Shot.Cut==1791)
+            {
+                assert(V.Pick==1 && V.Now==X::Phase::Source);
+                assert(Frame(Shot,{294.,22.,98.})<.86);
+            }
+            if (V.Pick==1 && V.Now==X::Phase::Source && V.T>=8.37)
+                assert(Shot.Cut==724 && X::Speaking(V,true));
+            if (Shot.Cut==724)
+            {
+                const auto FocusPoint=X::Contact(V);
+                assert(Frame(Shot,{FocusPoint.X,FocusPoint.Y,FocusPoint.Z})<.90);
+            }
             if (Shot.Cut==727)
             {
                 const auto P=X::Place(V,X::Ticket);
@@ -177,7 +189,7 @@ void RigChecks(const StarletReview::Cast& R)
                 assert(Cue.Smile==0.f && Cue.Downturn>=0.f && Cue.Downturn<=1.f);
                 assert(Friend ? Cue.Downturn>=.78f:Cue.Downturn==0.f);
                 MaxDrop=std::max(MaxDrop,Cue.Downturn);
-                if ((X::Speaking(V,Friend) && Shot.Cut!=720 && Shot.Cut!=727) || Shot.Cut==730 || (Shot.Cut==725 && !Friend))
+                if ((X::Speaking(V,Friend) && Shot.Cut!=720 && Shot.Cut!=727 && Shot.Cut!=1791 && Shot.Cut!=724) || Shot.Cut==730 || (Shot.Cut==725 && !Friend))
                     for (const auto P:Rig.Centers)
                     {
                         const auto Eye=Get(B.data(),4).Point(P).UE(100);
@@ -206,6 +218,11 @@ void RigChecks(const StarletReview::Cast& R)
                         Gap=std::min(Gap,G*10.);
                     }
                     if (Friend) {Low=std::min(Low,G);High=std::max(High,G);++Probes;}
+                    else if (V.Now==X::Phase::Listen && V.Pick==1)
+                    {
+                        // За врачом ушёл Царёв. Утюг продолжает поддерживать Антона.
+                        assert(G>1.);
+                    }
                     else {Back=std::min(Back,G);Far=std::max(Far,G);}
                 }
             }

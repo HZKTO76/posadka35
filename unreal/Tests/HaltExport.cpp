@@ -2,6 +2,7 @@
 #include "StarletCast.h"
 #include "HaltReview.h"
 #include "PosadkaHaltBody.h"
+#include <string_view>
 
 int main(int argc,char** argv)
 {
@@ -10,15 +11,19 @@ int main(int argc,char** argv)
     namespace X=PosadkaHalt;
     const fs::path Out=argv[3];
     const int Plan=std::atoi(argv[4]);
-    const double T=std::atof(argv[5]);
+    const bool CutsOnly=std::string_view(argv[5])=="--cuts";
+    const double T=CutsOnly ? -1.:std::atof(argv[5]);
     if (Plan<1 || Plan>6 || !std::isfinite(T) || T>HaltReview::Length) return 2;
     if (T<0.)
     {
         auto N=HaltReview::Start(Plan);
         assert(S::PartCount(N)==X::Total);
-        for (int I=0;I<X::Total;++I)
-            Prop(X::Part(N.Halt,I),Out/("halt"+std::to_string(Plan)+"_"+std::to_string(I)+".p35"));
-        std::ofstream(Out/"parts79.txt")<<X::Total<<'\n';
+        if (!CutsOnly)
+        {
+            for (int I=0;I<X::Total;++I)
+                Prop(X::Part(N.Halt,I),Out/("halt"+std::to_string(Plan)+"_"+std::to_string(I)+".p35"));
+            std::ofstream(Out/"parts79.txt")<<X::Total<<'\n';
+        }
         std::puts("tick,phase,elapsed,cut,called,done,caught,hit,window,pick,speaker,line");
         for (int I=0;I<HaltReview::Length*120;++I)
         {

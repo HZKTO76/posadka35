@@ -70,15 +70,35 @@ void Invalid(const Audio& Bed,const Dialogue::Line& L)
 }
 
 
-// В обеих ветках без сигнала ладони до конца паузы остаётся только
-// сквозняк. В третьей сверяем каждый удар с касанием пальцев в кадре.
+// Во второй ветке остаётся сквозняк. Сравниваем с ним шаги первой
+// и два слабых касания в третьей, в том числе нетронутые паузы.
 void Palm()
 {
     static_assert(Foley::FirstTapMs==1100 && Foley::SecondTapMs==1470 && Foley::ListenMs==3600);
-    Take V;V.Cut(Phase::Listen);V.Pick=1;
+    Take V;V.Cut(Phase::Listen);V.Pick=2;
     const auto Air=Foley::Sound(V);
-    V.Pick=2;
-    assert(Foley::Sound(V)==Air);
+    Take ExitCue=V;
+    ExitCue.Cut(Phase::Source);
+    const auto Silent=Foley::Sound(ExitCue);
+    ExitCue.Pick=1;
+    const auto Moving=Foley::Sound(ExitCue);
+    const auto Changed=[&](int At)
+    {
+        return !std::equal(Silent.begin()+At*96,Silent.begin()+(At+31)*96,Moving.begin()+At*96);
+    };
+    for (int I=1;I<=Exit::OutCount;++I) assert(Changed(Exit::Land(false,I)));
+    assert(Changed(Exit::GripMs) && Changed(Exit::ReleaseMs) && Changed(Exit::Land(true,1)));
+    V.Pick=1;
+    const auto Feet=Foley::Sound(V);
+    int Edge=0;
+    for (int I=2;I<=Exit::BackCount;++I)
+    {
+        const int At=Exit::Land(true,I)-3*Slot;
+        assert(std::equal(Air.begin()+Edge*96,Air.begin()+At*96,Feet.begin()+Edge*96));
+        assert(Rms(Feet,0,At,At+50)>1.15*Rms(Air,0,At,At+50));
+        Edge=At+103;
+    }
+    assert(std::equal(Air.begin()+Edge*96,Air.end(),Feet.begin()+Edge*96));
     V.Pick=3;V.Called=true;
     const auto Hands=Foley::Sound(V);
     V.Caught=true;
@@ -248,8 +268,20 @@ void Windows()
 }
 }
 
-int main()
+int main(int argc,char** argv)
 {
+    if (argc==2 && std::string_view(argv[1])=="--steps")
+    {
+        Take V;V.Done=V.Caught=true;V.Pick=1;
+        for (auto P:{Phase::Source,Phase::Listen})
+        {
+            V.Cut(P);
+            const auto Samples=Foley::Sound(V);
+            if (std::fwrite(Samples.data(),sizeof(int16_t),Samples.size(),stdout)!=Samples.size()) return 1;
+        }
+        return 0;
+    }
+    if (argc!=1) return 2;
     Palm();
     Actions();
     Windows();
