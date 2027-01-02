@@ -192,7 +192,10 @@ void Run(int Hz,const Case& Plan,int Item,int Pick,int Width,int Height)
             Step(Gain);Draw("Проба");assert(V.Gain==Gain);
             if (Gain==Plan.Need) continue;
             Step(0,true);Wait(Phase::Trial,2);Draw(Gain<Plan.Need ? "тонет":"Хрипит");
-            Wait(Phase::Trial,2);assert(!V.Tuned);Draw("Проба");
+            Draw("Выбрать вход");Step(Plan.Need);Draw("Следующая проба");
+            assert(V.NextGain==Plan.Need && V.Gain==Gain && M.AdvanceOrder.Gain==Gain);
+            for (int I=1;I<2*Hz;++I){assert(V.Now==Phase::Trial);Draw(V.Line());Step();}
+            assert(!V.Tuned && V.Gain==Plan.Need && !V.NextGain);Draw("Проба");
         }
         Step(Plan.Need);Resume(Phase::Tune,"Проверь эфир");Draw("Проба");
         assert(V.Gain==Plan.Need && V.Peak()==-6);
@@ -205,6 +208,10 @@ void Run(int Hz,const Case& Plan,int Item,int Pick,int Width,int Height)
     }
     Wait(Phase::Review,4);Draw("E    Подтвердить");assert(V.Pick==Pick);
     Step(1);Draw(V.Place());assert(!V.Tuned && V.Gain==2 && !V.Pick);
+    Step(1);Wait(Phase::Answer,6);Step(1);Draw("Вернёмся к выбору");
+    assert(V.Now==Phase::Review && V.Reconsider && M.AdvanceOrder.Pick==1);
+    for (int I=1;I<4*Hz;++I){assert(V.Now==Phase::Review);Step();}
+    Draw(V.Place());assert(!V.Reconsider && !M.AdvanceOrder.Pick);
     assert(B.Record(Pick,true) && B.Page==53);OtherPage();
     std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",Hz,int(Plan.Source),Plan.Names,Item,Pick,
         Width,Height,Pins,Bearings,Frames,Marked,Signals);

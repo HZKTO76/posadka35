@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -8,8 +9,10 @@ bool APosadkaMode::TickBusStop(float Dt)
     auto& V=Motel.BusStop;
     auto& B=Chapters.Book;
     const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Switching=Hit(EKeys::Tab);
-    const bool Act=!Switching && Hit(EKeys::E),Back=Hit(EKeys::BackSpace);
+    const bool Back=Hit(EKeys::BackSpace);
+    const PosadkaChapters::EarlyChoice Controls(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter) || Back,{.Tab=Hit(EKeys::Tab)});
+    const bool Switching=Controls.Transfer,Act=Controls.Use;
     if (B.Page!=54 || Walker || !IsValid(Car) || Variant!=PosadkaLineup::Torp ||
         Pursuit.Stars || Car->TyreState().Overturned || Hit(EKeys::F) || Hit(EKeys::G) ||
         Hit(EKeys::M) || Hit(EKeys::F6) || Hit(EKeys::PageDown) || Hit(EKeys::I))
@@ -19,7 +22,8 @@ bool APosadkaMode::TickBusStop(float Dt)
     }
     if (!V.Active())
     {
-        if (Back && BusStopOrder.Active() && CanPassKey()) {BusStopOrder={};SaveChapters();return true;}
+        if (Controls.Conflict && CanPassKey()) return true;
+        if (Back && !Hit(EKeys::Enter) && BusStopOrder.Active() && CanPassKey()) {BusStopOrder={};SaveChapters();return true;}
         if (Switching)
         {
             if (!Hit(EKeys::R) && CanPassKey()) PassKey();
@@ -35,10 +39,10 @@ bool APosadkaMode::TickBusStop(float Dt)
         else if (V.Audible()) BusStopSound();
         return true;
     }
-    if (Back || !ChapterRole()) {StopStarlet();return true;}
+    if ((Back && !Controls.Conflict && !Hit(EKeys::Enter)) || !ChapterRole()) {StopStarlet();return true;}
     // На выборе Tab повторяет проверку, при съёмке позволяет передумать.
-    const bool Replay=!Switching && Hit(EKeys::R);
-    const int Pick=Switching ? 0:Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
+    const bool Replay=Controls.Retry;
+    const int Pick=Controls.Pick;
     const bool Accept=V.Ready() && Act && !Pick && !Replay;
     const auto Was=V.Now;
     if (Replay) {StopBusStopSound();V.Begin(B,{});}

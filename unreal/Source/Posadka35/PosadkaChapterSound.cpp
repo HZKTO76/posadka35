@@ -1172,11 +1172,12 @@ void APosadkaMode::BankYardSound(PosadkaBankYard::Event Cue)
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaBankYard::Dialogue::Play(Cue);
     if (Track.empty()) {StopBankYardSound();return;}
-    PlayChapterSignal(this,BankYardNotice,Track,0.,true);
+    PlayChapterSignal(this,BankYardNotice,Track,0.,true,true);
 }
 
 void APosadkaMode::StopBankYardSound()
 {
+    VoiceTail={};
     if (BankYardNotice.IsValid()) BankYardNotice->Stop();
     BankYardNotice=nullptr;
 }
@@ -1253,11 +1254,12 @@ void APosadkaMode::BusStopSound()
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     const auto Track=PosadkaBusStop::Dialogue::Play(Motel.BusStop);
     if (Track.empty()) {StopBusStopSound();return;}
-    PlayChapterSignal(this,BusStopNotice,Track,0.,true);
+    PlayChapterSignal(this,BusStopNotice,Track,0.,true,true);
 }
 
 void APosadkaMode::StopBusStopSound()
 {
+    VoiceTail={};
     if (BusStopNotice.IsValid()) BusStopNotice->Stop();
     BusStopNotice=nullptr;
 }
@@ -1271,8 +1273,7 @@ void APosadkaMode::AdvanceSound()
         LoadStoryMaster();
     const auto Track=PosadkaAdvance::Dialogue::Play(V,&StoryMaster);
     if (Track.empty()) {StopAdvanceSound();return;}
-    PlayChapterSignal(this,AdvanceNotice,Track,0.,true,
-        V.Now!=PosadkaAdvance::Phase::Trial);
+    PlayChapterSignal(this,AdvanceNotice,Track,0.,true,true);
 }
 
 void APosadkaMode::StopAdvanceSound()

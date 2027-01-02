@@ -3254,6 +3254,49 @@ int main()
         assert(!Device.Playing && !Show.ConcertNotice.IsValid() && Device.Starts==Starts+7 && Show.MasterRequests==1);
     }
     {
+        namespace Y=PosadkaBankYard;
+        APosadkaMode Show;
+        for (int I=1;I<=int(Y::Event::Arrive);++I)
+        {
+            Show.BankYardSound(Y::Event(I));
+            assert(Show.BankYardNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+            assert(Show.VoiceTail.End==.001*Y::DurationMs && Device.Wave->Queued.size()==96*Y::DurationMs);
+            Show.StopBankYardSound();
+            assert(!Show.VoiceTail.End && !Device.Playing);
+        }
+    }
+    {
+        using P=PosadkaAdvance::Phase;
+        APosadkaMode Show;
+        auto& V=Show.Motel.Fund;
+        V.Source=PosadkaAdvance::Feed::Box;V.Pick=3;
+        for (int Gain:{1,2,3})
+        {
+            V.Gain=Gain;V.Cut(P::Trial);Show.AdvanceSound();
+            assert(Show.AdvanceNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+            assert(Show.VoiceTail.End==4. && Device.Wave->Queued.size()==4*96000);
+            assert(Show.VoiceTail.Step(3.9999,1.f/60.f)<.001f && Show.VoiceTail.Held>0.);
+            Show.StopAdvanceSound();
+            assert(!Show.VoiceTail.End && !Show.VoiceTail.Held && !Device.Playing);
+        }
+    }
+    {
+        using P=PosadkaBusStop::Phase;
+        APosadkaMode Show;
+        auto& V=Show.Motel.BusStop;
+        V.Pick=2;
+        for (P Phase:{P::Entry,P::Check,P::Answer,P::Miss,P::Depart})
+        {
+            V.Cut(Phase);Show.BusStopSound();
+            assert(Show.BusStopNotice.IsValid() && Device.Playing && !Device.bIsUISound);
+            assert(Show.VoiceTail.End==V.DurationMs()*.001);
+            assert(Device.Wave->Queued.size()==size_t(V.DurationMs())*96);
+            Show.StopBusStopSound();assert(!Show.VoiceTail.End && !Device.Playing);
+        }
+        V.Cut(P::Signal);Show.BusStopSound();
+        assert(!Show.VoiceTail.End && !Show.BusStopNotice.IsValid());
+    }
+    {
         using P=PosadkaStudio::Phase;
         APosadkaMode Show;
         auto& V=Show.Motel.Studio;

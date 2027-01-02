@@ -104,17 +104,28 @@ struct Crossing
 struct Run
 {
     Crossing Gate;
-    Event Playing=Event::None,Next=Event::None;
+    Event Playing=Event::None,Next=Event::None,Reply=Event::None;
     double Time=0.;
     bool Arrived=false;
     bool Speaking() const {return Playing!=Event::None;}
-    void Say(Event E,Event Follow=Event::None){Playing=E;Next=Follow;Time=0.;}
+    void Say(Event E,Event Follow=Event::None){Playing=E;Next=Follow;Reply=Event::None;Time=0.;}
+    // Не обрываем вопрос при раннем нажатии. Сама развилка и пневма
+    // реагируют сразу. Из ещё не прозвучавших ответов годится только последний.
+    void Respond(Event E)
+    {
+        if (!Speaking()) Say(E);
+        else Reply=Playing==E ? Event::None:E;
+    }
     void Pause(){Gate.Break();Say(Event::None);Arrived=false;}
     void Tick(double Dt)
     {
         if (!Speaking() || !std::isfinite(Dt) || Dt<=0.) return;
         Time+=std::min(.1,Dt);
-        if (Time+1.e-6>=DurationMs*.001) Say(Next);
+        if (Time+1.e-6>=DurationMs*.001)
+        {
+            if (Next!=Event::None) {Playing=Next;Next=Event::None;Time=0.;}
+            else Say(Reply);
+        }
     }
     void Start(const Reading& B)
     {
@@ -125,7 +136,7 @@ struct Run
     {
         Gate={};
         O.Step=Pick==1 ? Leg::Across:Leg::Around;
-        Say(Pick==1 ? Event::Raise:Event::Bypass);
+        Respond(Pick==1 ? Event::Raise:Event::Bypass);
     }
     void Drive(Order& O,const Reading& B,const Frame& F,double Dt)
     {
@@ -134,11 +145,11 @@ struct Run
         {
             const bool Short=O.Lift();
             O.Step=Short ? Leg::Passed:Leg::Called;
-            Say(Short ? Event::Pass:B.Extra(37) ? Event::Call:Event::NoCall);
+            Respond(Short ? Event::Pass:B.Extra(37) ? Event::Call:Event::NoCall);
             Gate={};
         }
         else if (Gate.Retry!=Was && (Gate.Retry==Miss::Low || Gate.Retry==Miss::Speed))
-            Say(Gate.Retry==Miss::Low ? Event::TooLow:Event::Slow);
+            Respond(Gate.Retry==Miss::Low ? Event::TooLow:Event::Slow);
     }
 
     Point Target(const Order& O) const

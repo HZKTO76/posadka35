@@ -72,6 +72,9 @@ struct Take : Order
     double T=0.,Clock=0.;
     Feed Source=Feed::None;
     bool Sorry=false,Solo=false;
+    // Пока Виктория говорит, не меняем проверяемый вход, субтитр и A52.
+    int NextGain=0;
+    bool Reconsider=false;
     bool Active() const {return Now!=Phase::Idle;}
     bool Ready() const {return Now==Phase::Review && T+1.e-6>=4.;}
     bool Audible() const {return Active() && Now!=Phase::Bench && Now!=Phase::Choose && Now!=Phase::Tune;}
@@ -79,7 +82,7 @@ struct Take : Order
     int Peak() const {return -6+(Gain-Need())*8;}
     int Part() const {return std::min(2,int((std::min(6.,T)+1.e-6)*.5));}
     Order Progress() const {return Seen ? static_cast<const Order&>(*this):Order{};}
-    void Cut(Phase P){Now=P;T=0.;}
+    void Cut(Phase P){Now=P;T=0.;NextGain=0;Reconsider=false;}
     void Begin(const Reading& B,const Order& Saved)
     {
         *this={};
@@ -165,9 +168,9 @@ struct Take : Order
         default:return "";
         }
     }
-    void Advance(double Dt,int KeyNumber,bool E,bool Switch=false)
+    void Advance(double Dt,int KeyNumber,bool E,bool Switch=false,bool AudioHold=false)
     {
-        if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
+        if (!Active() || !std::isfinite(Dt) || Dt<0. || (Dt==0. && !AudioHold)) return;
         if (Now==Phase::Bench || Now==Phase::Choose || Now==Phase::Tune) Clock+=std::min(.1,Dt);
         if (Now==Phase::Bench)
         {
@@ -190,10 +193,9 @@ struct Take : Order
             else if (E) Cut(Phase::Trial);
             return;
         }
-        if (Now==Phase::Review && KeyNumber==1)
-        {
-            Gain=2;Pick=0;Tuned=false;Cut(Phase::Choose);return;
-        }
+        if (Now==Phase::Trial && Gain!=Need() && T>=2.-1.e-6 && KeyNumber>=1 && KeyNumber<=3)
+            NextGain=KeyNumber;
+        if (Now==Phase::Review && KeyNumber==1) Reconsider=true;
         const double Step=std::min(.1,Dt);
         Clock+=Step;T+=Step;
         const double At=T+1.e-6;
@@ -204,7 +206,16 @@ struct Take : Order
             if (Seen!=3) Item=3-Item;
             Cut(Seen==3 ? Phase::Choose:Phase::Bench);
         }
-        else if (Now==Phase::Trial && At>=4.) {Tuned=Gain==Need();Cut(Tuned ? Phase::Live:Phase::Tune);}
+        else if (Now==Phase::Trial && At>=4.)
+        {
+            Tuned=Gain==Need();
+            if (!Tuned && NextGain) Gain=NextGain;
+            Cut(Tuned ? Phase::Live:Phase::Tune);
+        }
+        else if (Ready() && Reconsider)
+        {
+            Gain=2;Pick=0;Tuned=false;Cut(Phase::Choose);
+        }
         else if ((Now==Phase::Answer || Now==Phase::Live) && At>=6.) Cut(Phase::Review);
     }
 };

@@ -162,7 +162,8 @@ if (-not $PackageOnly) {
         'POSADKA_STORY_VOICES_OK takes=653','POSADKA_STORY_CARRY_OK')
     Test-PosadkaLaunch 'PosadkaChapters' $ChapterLog @('POSADKA_CHAPTER_START_OK cuts=6 page=1',
         'POSADKA_CHAPTER_ENCORE_OK cuts=7 bell=1 page=1',
-        'POSADKA_CHAPTER_STUDIO_OK frames=156 grip=2 page=1')
+        'POSADKA_CHAPTER_STUDIO_OK frames=156 grip=2 page=1',
+        'POSADKA_CHAPTER_ADVANCE_OK frames=360 slip=1 page=1')
     if (-not $ZipAfterSmoke) {
         Write-Host "Win64 Development ready: $Exe"
         Write-Host "Keep the entire Windows folder: $Root"

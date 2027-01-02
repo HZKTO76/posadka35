@@ -14,11 +14,12 @@ cp "$w/chapters/advance-runs.csv" "$w/"
 bash Tests/VoiceReview.sh "$w/voices"
 bash Tests/StarletWorld.sh "$w" --advance
 for part in Window Studio Advance; do bash Tests/DawnDirections.sh "$w" "$part" >/dev/null; done
-for part in AdvanceSet AdvanceLines AdvanceCast StudioPaths AdvanceSound; do
+for part in AdvanceSet AdvanceLines AdvanceCast AdvanceFocus AdvanceCollar AdvanceVoice StudioPaths AdvanceSound; do
     args=()
     link=()
     case "$part" in
-        AdvanceCast) args=("$data" "$utug");;
+        AdvanceVoice) link=("$src/PosadkaMaster.cpp");;
+        AdvanceCast|AdvanceFocus|AdvanceCollar) args=("$data" "$utug");;
         AdvanceLines) link=("$src/PosadkaMaster.cpp");;
         AdvanceSound) link=("$src/PosadkaMaster.cpp"); if [[ -f "$song" ]]; then args=("$song"); fi;;
     esac

@@ -871,6 +871,9 @@ public:
     int32 StudioProbeFrame=-1;
     bool TickStudioProbe();
     bool StudioSetReady() const;
+    int32 AdvanceProbeFrame=-1;
+    bool TickAdvanceProbe();
+    bool AdvanceSetReady() const;
     bool StartCafe();
     bool UpdateCafe();
     void StopCafe();

@@ -542,6 +542,29 @@ bool APosadkaMode::StudioSetReady() const
     return (Phones->GetRelativeLocation()-FVector(P.X,P.Y,P.Z)).SizeSquared()<.0001;
 }
 
+// Контроль фактических компонентов №52 при репетиции залога в упакованной игре.
+bool APosadkaMode::AdvanceSetReady() const
+{
+    namespace X=PosadkaAdvance;
+    const auto& V=Motel.Fund;
+    if (Motel.Number!=52 || V.Pick!=2 || !IsValid(StarletEye) || !IsValid(Driver) ||
+        Driver->GetViewTarget()!=StarletEye || !IsValid(Car) || Car->IsActorTickEnabled() ||
+        StarletCut!=X::Camera(V).Cut || StarletParts.Num()!=X::Total ||
+        !IsValid(StarletPatient) || !StarletPatient->HasRole(false) || !StarletPatient->IsVisible() ||
+        !IsValid(StarletFriend) || !StarletFriend->HasRole(true) || !StarletFriend->IsVisible()) return false;
+    const bool Done=V.Now==X::Phase::Review;
+    for (const auto I:{X::Woofer,X::Kit,X::Slip})
+    {
+        const auto* Part=StarletParts[I];
+        const bool Visible=I==X::Slip ? (Done || V.T>=3.86):I!=X::Kit || !Done;
+        if (!IsValid(Part) || !Part->IsRegistered() || Part->IsVisible()!=Visible) return false;
+        if (!Visible) continue;
+        const auto P=X::Place(V,I);
+        if (!((Part->GetRelativeLocation()-FVector(P.X,P.Y,P.Z)).SizeSquared()<.0001)) return false;
+    }
+    return true;
+}
+
 bool APosadkaMode::UpdateStarlet()
 {
     namespace S=PosadkaStarlet;

@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[От верстака до банка, №52–54](Docs/Handoff/AdvanceTrip.md) · [Залог инструмента, Blender со звуком](Docs/Handoff/AdvanceTrip/pawn.mp4) · [1 047 сверок журнала](Docs/Handoff/AdvanceTrip/advance-trip.csv)
+
 [№51, передача наушников и проверка Win64](Docs/Handoff/StudioHeadphones.md) · [Три секунды в Blender со звуком](Docs/Handoff/StudioHeadphones/handoff.mp4)
 
 [От договора до аванса, №49–52](Docs/Handoff/StudioTrip.md) · [8 секунд с озвучкой в Blender](Docs/Handoff/StudioTrip/contract.mp4) · [969 остановок](Docs/Handoff/StudioTrip/studio-trip.csv). Для теста с №49 в пакет добавлен `Play-Studio.cmd`. Реальный клиент Win64 ещё предстоит собрать.

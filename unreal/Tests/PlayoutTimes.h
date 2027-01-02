@@ -43,7 +43,7 @@ inline double Length(const PosadkaAdvance::Take& V)
     switch (V.Now)
     {
     case P::Entry:case P::Live:case P::Answer:return 6.;
-    case P::Inspect:case P::Review:return 4.;
+    case P::Inspect:case P::Trial:case P::Review:return 4.;
     default:return 0.;
     }
 }

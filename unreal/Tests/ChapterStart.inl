@@ -80,7 +80,7 @@ void CheckChapterStart(const fs::path& Root)
         assert(ReadChapters(After) && After==Again.ChapterDisk);
     }
     // Real packaged launch flow, simulated actors and viewport.
-    for (int Fault=0;Fault<=25;++Fault)
+    for (int Fault=0;Fault<=31;++Fault)
     {
         APosadkaMode M;
         M.bChapterProbe=M.bLeadPending=true;
@@ -114,17 +114,23 @@ void CheckChapterStart(const fs::path& Root)
             if (Calls==1666 && Fault==23) M.Motel.Studio.TransferStart=-1.;
             if (Calls==1667 && Fault==24) M.Motel.Studio.Friend=false;
             if (Calls==1716 && Fault==25) M.Car->HidePilot=true;
-            assert(Calls<=1716);
+            if (Calls==1717 && Fault==26) M.Stage=false;
+            if (Calls==1782 && Fault==27) M.Camera=false;
+            if (Calls==1888 && Fault==28) M.Motel.Fund.Pick=1;
+            if (Calls==1900 && Fault==29) M.Motel.Fund.Seen=2;
+            if (Calls==1996 && Fault==30) M.Motel.Fund.T=6.;
+            if (Calls==2076 && Fault==31) M.Car->HidePilot=true;
+            assert(Calls<=2076);
         } while (!M.TickChapterProbe());
         assert(M.Error.IsEmpty()==(Fault==0));
         assert(!M.Lives && !M.Cafe.Open && !M.Motel.Active() && M.Car->Ticking && M.ChapterDisk.empty());
         if (!Fault)
-            assert(Calls==1716 && M.StudioProbeFrame==156 && M.ChapterProbeCuts==63 && M.EncoreProbeCuts==127 && M.Chapters.Book.Page==1 &&
+            assert(Calls==2076 && M.AdvanceProbeFrame==360 && M.StudioProbeFrame==156 && M.ChapterProbeCuts==63 && M.EncoreProbeCuts==127 && M.Chapters.Book.Page==1 &&
                    M.Car->Pilot->HasRole(false) && M.User.View==M.Car);
         else if (Fault>=11) assert(M.Chapters.Book.Page==1 && !M.Remix.Open() && !M.FirstRoom);
         else assert(!M.Chapters.Book.Page);
     }
     FPaths::Root=Old;
-    std::puts("Packaged probe mock: 6 cafe and 7 garage shots, studio handoff, 25 failures, no profile writes");
+    std::puts("Packaged probe mock: 6 cafe and 7 garage shots, studio handoff, pawn receipt, 31 failures, no profile writes");
     std::printf("Prologue: %d runs, 30/60/120 Hz, driver, QTE, failed handover, replay, saves OK\n",Count);
 }
