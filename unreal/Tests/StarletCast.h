@@ -8,6 +8,7 @@
 #include "../Source/Posadka35/PosadkaUtug.h"
 #include "../Source/Posadka35/PosadkaDelivery.h"
 #include "WardExport.h"
+#include "../Source/Posadka35/PosadkaSteeringGrip.h"
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
@@ -110,7 +111,13 @@ struct Cast
         for (float F:B) assert(std::isfinite(F));
         assert(Closed>=0.f && Closed<=1.0001f && (N.Number==93 && N.Summit.LastScene() ? Cue.Smile>=0.f && Cue.Smile<=(N.Summit.AtYears() ? .88f:N.Summit.AtShore() ? .18f:.065f):N.Number==91 || N.Number==90 || N.Number==89 || N.Number==88 || N.Number==34 || N.Number==36 || N.Number==37 || N.Number==38 || N.Number==39 || N.Number==40 || N.Number==41 || N.Number==42 || N.Number==44 || N.Number==45 || N.Number==48 || N.Number==49 || N.Number==51 || N.Number==52 || N.Number==59 || N.Number==60 || N.Number==62 || N.Number==63 || N.Number==71 || N.Number==70 || N.Number==69 || N.Number==68 || N.Number==67 || N.Number==66 || N.Number==65 || N.Number==64 || N.Number==57 || N.Number==56 || N.Number==55 || N.Number==54 ? Cue.Smile>=0.f && Cue.Smile<=1.f:Cue.Smile==0.f));
         const PosadkaRailGrip::Contact Rail(N.Summit,Friend,B.data());
-        if (!Folder.empty()) WardSkin(Folder/(Friend ? "utug.bin":"hero.bin"),Rig,B,Cue,Closed,Friend,false,
+        if (N.Number==37 && Friend && N.Warm.Now==PosadkaWarm::Phase::Watch && !Folder.empty())
+        {
+            const PosadkaSteeringGrip::Grip Hold(B.data(),0.f);
+            WardSkin(Folder/"utug.bin",Rig,B,Cue,Closed,true,false,
+                [&](const auto& V,auto& P,auto& Normal){Hold.Apply(V,P,&Normal);});
+        }
+        else if (!Folder.empty()) WardSkin(Folder/(Friend ? "utug.bin":"hero.bin"),Rig,B,Cue,Closed,Friend,false,
             [&](const auto& V,auto& P,auto& Normal)
             {
                 if (N.Number==93 && Rail.Active) Rail.Apply(V,P,&Normal);

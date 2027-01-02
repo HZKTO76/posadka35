@@ -58,18 +58,23 @@ inline PosadkaStory::Handset::Mesh WatchInterior()
     }
     Plaque(M,{-19.,24.,119.},147.,147.,5.,5.,Cloth,8,Axis::Top);
     // Профиль наружной кожи и шов на внутренней окружности.
-    const auto Hoop=[&](double Radius,double Width,Finish F)
+    const auto Hoop=[&](bool Seam,Finish F)
     {
         Drapery(M,112,20,[=](double U,double V)
         {
             const double A=2.*Pi*U,B=2.*Pi*V;
+            // Восемь приливов по тому же профилю, что и у хвата.
+            // Стежок утоплен в кожу на 0,2 мм у внутренней кромки.
+            const double Leather=1.53+.105*Wheel::Ramp(float(std::abs(std::cos(4.*A))),.65f,1.f);
+            const double Radius=Wheel::Radius-(Seam ? Leather-.02:0.);
+            const double Width=Seam ? .052:Leather;
             const double R=Radius+Width*std::cos(B),Z=R*std::cos(A),X=Width*std::sin(B);
             return Point{Wheel::Centre.X+Z*Wheel::Up.X+X*Wheel::Axis.X,R*std::sin(A),
                          Wheel::Centre.Z+Z*Wheel::Up.Z+X*Wheel::Axis.Z};
         },[=](double U,double V){return Shade(F,.93+.043*std::cos(U*91.)+.052*std::sin(2.*Pi*V));});
     };
-    Hoop(Wheel::Radius,1.61,Vinyl);
-    Hoop(Wheel::Radius-1.6,.087,Stitch);
+    Hoop(false,Vinyl);
+    Hoop(true,Stitch);
     Plaque(M,{42.,0.,63.},35.,4.,3.,1.8,Vinyl,9);
     Plaque(M,{41.,0.,63.},15.,11.,6.,3.4,Pad,10);
     Plaque(M,{35.2,0.,63.},13.,9.,1.,2.7,Vinyl,10);
