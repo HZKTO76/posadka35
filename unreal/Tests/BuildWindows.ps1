@@ -60,6 +60,11 @@ if ($Chapters -eq $Story -or $Arguments -notmatch '\B-PosadkaSmoke\b' -or
 if (-not $Arguments.Contains('-abslog="' + $Log + '"') -or (Test-Path -LiteralPath $Log)) {
     throw 'Every launch must use a fresh log'
 }
+$Folder = if ($Story) { 'Windows' } else { 'Windows/Posadka35/Binaries/Win64' }
+$Relative = $WorkingDirectory.Replace('\','/')
+if (-not $Relative.EndsWith('/'+$Folder) -or $Binary -cne (Join-Path $WorkingDirectory 'Posadka35.exe')) {
+    throw "Incorrect packaged entry point for $Arguments"
+}
 $Runs.Add($Story)
 if ($Chapters) {
     if ($Fault -eq 'chapterLaunch') { return 9 }
