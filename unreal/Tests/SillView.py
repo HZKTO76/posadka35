@@ -29,7 +29,7 @@ VIEWS = {
 
 def render(args):
     scene = studio(args.samples, False)
-    parts = meshes(Source(args.utug, 'utug') if args.actor == 'utug' else args.data)
+    parts = meshes(Source(args.utug, 'utug') if args.actor == 'utug' else args.data, glasses=args.glasses)
     size = 4 + 24*sum(count for _, count in parts)
     if args.insert:
         scene.render.resolution_x, scene.render.resolution_y = args.width, 9*args.width//16
@@ -79,6 +79,8 @@ def render(args):
             door.rotation_euler.z = -math.radians(yaw)
             if args.insert:
                 t = int(key)/20 - inside
+                if args.glasses:
+                    bpy.data.objects['Glasses'].hide_render = t < 0
                 if t >= 0:
                     lens = subprocess.check_output([args.exe.resolve(), '--lens', str(0 if args.lock else t), str(args.steer)])
                     values = list(map(float, lens.split()))
@@ -110,8 +112,11 @@ if __name__ == '__main__':
     cli.add_argument('--frames', required=True, help='comma-separated frame indices')
     cli.add_argument('--view', choices=VIEWS, default='side')
     cli.add_argument('--samples', type=int, default=5)
+    cli.add_argument('--glasses', action='store_true', help='show driving glasses from the cabin cut')
     options = cli.parse_args()
     indices = options.frames.split(',')
     if not all(i.isascii() and i.isdecimal() for i in indices) or len(set(map(int, indices))) != len(indices):
         cli.error('--frames requires distinct nonnegative integers, e.g. 0,1,2')
+    if options.glasses and (not options.insert or options.actor != 'tsarev' or options.before):
+        cli.error('--glasses requires the Tsarev driver shot with --insert')
     render(options)

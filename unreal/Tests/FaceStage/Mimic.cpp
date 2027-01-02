@@ -105,7 +105,7 @@ struct FRotationMatrix
 class UProceduralMeshComponent
 {
 public:
-    struct Section{TArray<FVector> P;int Updates=0;UMaterialInterface* Material=nullptr;};
+    struct Section{TArray<FVector> P;int Updates=0;UMaterialInterface* Material=nullptr;bool Visible=true;};
     Section Parts[6];
     int Count=0;
     FVector Forward{},Up{},Origin{};
@@ -115,6 +115,16 @@ public:
     void SetRelativeLocationAndRotation(FVector P,FRotationMatrix R){Forward=R.X;Up=R.Z;Origin=P;}
     void SetMaterial(int I,UMaterialInterface* M){Parts[I].Material=M;}
     UMaterialInterface* GetMaterial(int I)const{return Parts[I].Material;}
+    bool IsMeshSectionVisible(int I) const
+    {
+        assert(I>=0 && I<Count && !Parts[I].P.empty());
+        return Parts[I].Visible;
+    }
+    void SetMeshSectionVisible(int I,bool Show)
+    {
+        assert(IsMeshSectionVisible(I)!=Show);
+        Parts[I].Visible=Show;
+    }
     void ClearAllMeshSections(){*this={};}
     void CreateMeshSection(int I,const TArray<FVector>& P,const TArray<int32>& Idx,const TArray<FVector>& N,
         const TArray<FVector2D>& UV,const TArray<FColor>& Tint,const TArray<FProcMeshTangent>& T,bool)

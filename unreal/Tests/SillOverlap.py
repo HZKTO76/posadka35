@@ -1,6 +1,7 @@
 """Check either front 2114 entry with SillView's panel + WALK stream, no render.
 
 Default: exterior only. Add --insert to measure the separate cockpit shot.
+Use --glasses with --insert for Tsarev in the left seat.
 Only leg, pelvis and trunk support in the seat zone is expected in the insert.
 --strict still fails on glass, hands, rim, pillars, doors or loss of seat contact.
 The driver's head and hands must stay in frame and the passenger outside.
@@ -61,7 +62,7 @@ def panel(path):
         return np.vstack(parts)
 
 
-def rig(path):
+def rig(path, glasses=False):
     with path.open('rb') as stream:
         if struct.unpack('<4sII', stream.read(12)) != (b'P35H', 2, 7):
             raise ValueError(path)
@@ -73,7 +74,7 @@ def rig(path):
             v = np.fromfile(stream, RIG, nv)
             f = faces(stream, nv, ni)
             stream.seek(keys*28, 1)
-            if layer != 6:  # Glasses hidden in SillView.
+            if layer != 6 or glasses:  # WALK always includes the glasses layer.
                 fs.append(f + total)
                 j = v['joint'][:, 0] if not layer else np.full(nv, 4, dtype=int)
                 joints.append(j[f[:, 0]])
@@ -228,7 +229,7 @@ def passenger_clearance(points, scale, triangles):
 
 def check(args):
     path = args.utug/'runtime/utug.rig' if args.actor == 'utug' else args.data/'runtime/hero.rig'
-    nv, triangles, joints = rig(path)
+    nv, triangles, joints = rig(path, args.glasses)
     right = args.side == 'right'
     origin = ORIGIN * [1, -1 if right else 1, 1]
     meshes = list(car(args.data, args.panels, right, args.exe, args.steer))
@@ -310,7 +311,10 @@ if __name__ == '__main__':
     cli.add_argument('--verify', action='store_true', help='compare to a second pass using all actor triangles')
     cli.add_argument('--strict', action='store_true', help='fail on unexpected contacts within this shot')
     cli.add_argument('--insert', action='store_true', help='test seated shot, requiring support of the hips')
+    cli.add_argument('--glasses', action='store_true', help='include glasses in head framing and collision checks')
     args = cli.parse_args()
+    if args.glasses and (not args.insert or args.actor != 'tsarev' or args.side != 'left'):
+        cli.error('--glasses requires --insert --actor tsarev --side left')
     cut, end = map(float, subprocess.check_output([args.exe.resolve(), '--clock']).split())
     args.cut = cut
     first, stop = (round(cut*args.hz), round(end*args.hz)+1) if args.insert else (0, round(cut*args.hz))
