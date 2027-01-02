@@ -24,6 +24,8 @@ for name in Set Sound Cast Brake; do
     fi
     "$w/Spot$name" "${args[@]}" > "$w/spot-${name,,}.csv"
 done
+"${cc[@]}" Tests/SpotMotion.cpp -o "$w/SpotMotion"
+"$w/SpotMotion" "$data" "$w/spot-motion.csv" "$utug" > "$w/spot-motion.txt"
 python3 -B Tests/SpotRoad.py "$data" "$w" --ground "$out/river/base/TrafficGround"
 python3 -B Tests/SpotRates.py "$w"
 if [[ ${CLIPS:-0} == 1 ]]; then
