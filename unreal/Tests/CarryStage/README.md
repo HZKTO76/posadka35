@@ -7,6 +7,9 @@
 ```sh
 base=Saved/Carry.XXXXXXXX # подставить каталог предыдущего прогона
 bash Tests/CarryStage/run.sh "$base" "$base/Stage"
+# С полным комплектом PCM дополнительно прогнать код PosadkaMountedStory
+bash Tests/CarryStage/run.sh "$base" "$base/Mounted" Content
+cmp "$base/Stage/stage.csv" "$base/Mounted/stage.csv"
 FLAGS='-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -no-pie' \
     bash Tests/CarryStage/run.sh "$base" "$base/StageSan"
 cmp "$base/Stage/stage.csv" "$base/StageSan/stage.csv"

@@ -255,11 +255,26 @@ bool APosadkaKros::FindStage(const APosadkaCar& Car)
     return false;
 }
 
+bool APosadkaKros::PrepareCast(FPosadkaKrosCast& Pair)
+{
+    return Pair.Witness.Prepare(Utug,true) && Pair.Friend.Prepare(Kasper,false);
+}
+
+// Отдельный скрытый актор под -PosadkaPackage. Проверяем создание секций
+// и обновление обеих поз без поиска дороги и передачи камеры.
+bool APosadkaKros::CheckPackagedCast()
+{
+    if (CastData) return false;
+    auto Pair=MakeShared<FPosadkaKrosCast>();
+    return PrepareCast(*Pair) && Pair->Witness.Show(Utug,true,1.f,false) &&
+        Pair->Friend.Show(Kasper,false,1.f+PosadkaCarry::Acting::FriendOffset,false);
+}
+
 bool APosadkaKros::Start(APosadkaCar* Car,APlayerController* Driver)
 {
     if (Driver->GetPawn()!=Car || Driver->GetViewTarget()!=Car || !FindStage(*Car)) return false;
     auto Pair=MakeShared<FPosadkaKrosCast>();
-    if (!Pair->Witness.Prepare(Utug,true) || !Pair->Friend.Prepare(Kasper,false))
+    if (!PrepareCast(*Pair))
     {
         bMissingCast=true;
         return false;

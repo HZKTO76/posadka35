@@ -24,14 +24,19 @@ if ($Fault -eq 'import') { throw 'Fixture import failed' }
 @'
 param($Binary,$WorkingDirectory,$Arguments,$Log)
 if ($Only) { throw 'Unexpected packaged game launch.' }
-if ($Arguments -notmatch '\B-PosadkaStory\b' -or $Arguments -notmatch '\B-PosadkaSmoke\b') {
+if ($Arguments -notmatch '\B-PosadkaStory\b' -or $Arguments -notmatch '\B-PosadkaSmoke\b' -or
+    $Arguments -notmatch '\B-PosadkaPackage\b') {
     throw 'Missing packaged witness check'
 }
 if ($Fault -eq 'launch') { return 7 }
 if ($Fault -eq 'silent') { return 0 }
-if ($Fault -eq 'pair') { [IO.File]::WriteAllText($Log, 'POSADKA_SMOKE_OK POSADKA_STORY_MUSIC_OK'); return 0 }
-if ($Fault -eq 'pairOnly') { [IO.File]::WriteAllText($Log, 'POSADKA_STORY_PAIR_OK POSADKA_STORY_MUSIC_OK'); return 0 }
-$Message = 'POSADKA_SMOKE_OK POSADKA_STORY_PAIR_OK'
+$Message = ''
+if ($Fault -ne 'pairOnly') { $Message += ' POSADKA_SMOKE_OK' }
+if ($Fault -ne 'pair') { $Message += ' POSADKA_STORY_PAIR_OK' }
+if ($Fault -ne 'carry') { $Message += ' POSADKA_STORY_CARRY_OK' }
+if ($Fault -eq 'shortBank') { $Message += ' POSADKA_STORY_VOICES_OK takes=652' }
+elseif ($Fault -eq 'prefix') { $Message += ' POSADKA_STORY_VOICES_OK takes=6530' }
+elseif ($Fault -ne 'voices') { $Message += ' POSADKA_STORY_VOICES_OK takes=653' }
 if ($Fault -ne 'music') { $Message += ' POSADKA_STORY_MUSIC_OK' }
 if ($Fault -eq 'conflict') { $Message += ' POSADKA_SMOKE_FAILED' }
 [IO.File]::WriteAllText($Log, $Message)
@@ -109,8 +114,11 @@ try {
     Test-Package $false pair 'smoke test failed' $true
     Test-Package $false pairOnly 'smoke test failed' $true
     Test-Package $false music 'smoke test failed' $true
+    foreach ($Issue in 'voices','carry','shortBank','prefix') {
+        Test-Package $false $Issue 'smoke test failed' $true
+    }
     Test-Package $false conflict 'smoke test failed' $true
-    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and thirteen failure paths.'
+    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and seventeen failure paths.'
 } finally {
     # Only our newly generated synthetic fixture.
     [IO.Directory]::Delete($Tmp, $true)

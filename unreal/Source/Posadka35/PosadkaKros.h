@@ -19,6 +19,7 @@ class POSADKA35_API APosadkaKros : public AActor
 
 public:
     APosadkaKros();
+    bool CheckPackagedCast();
     bool Start(APosadkaCar* Car,APlayerController* Driver);
     bool Advance(float Time,float CameraTime);
     void Stop();
@@ -27,6 +28,7 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+    bool PrepareCast(FPosadkaKrosCast& Pair);
     bool FindStage(const APosadkaCar& Car);
     void Release();
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Utug;

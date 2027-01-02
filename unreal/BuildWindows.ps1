@@ -47,12 +47,14 @@ foreach ($Leaf in $Launchers) {
 
 if (-not $PackageOnly) {
     # Launch the cooked game directly. Its log must belong to this run.
-    $LaunchArgs = '-PosadkaSmoke -PosadkaStory -dx12 -unattended -nosplash -nosound -windowed -ResX=1280 -ResY=720 -abslog="' + $Log + '"'
+    $LaunchArgs = '-PosadkaSmoke -PosadkaStory -PosadkaPackage -dx12 -unattended -nosplash -nosound -windowed -ResX=1280 -ResY=720 -abslog="' + $Log + '"'
     $ExitCode = & (Join-Path $PSScriptRoot 'Invoke-PosadkaProcess.ps1') -Binary $Binary -WorkingDirectory (Split-Path -Parent $Binary) -Arguments $LaunchArgs -Log $Log
     if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
-        -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_SMOKE_OK\b' -Quiet) -or
+        -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_SMOKE_OK\b' -Quiet) -or
         -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_STORY_PAIR_OK\b' -Quiet) -or
         -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_STORY_MUSIC_OK\b' -Quiet) -or
+        -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_STORY_VOICES_OK takes=653\b' -Quiet) -or
+        -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_STORY_CARRY_OK\b' -Quiet) -or
         (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet)) {
         throw "Win64 packaged game smoke test failed (exit $ExitCode). Inspect $Log"
     }

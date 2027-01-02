@@ -1,5 +1,6 @@
 // Харовск. Вдали выводятся кварталы, вблизи добавляются дворы, зелень и местный свет.
 #include "PosadkaMode.h"
+#include "PosadkaMountedStory.h"
 #include "Components/AudioComponent.h"
 #include "PosadkaRescueSet.h"
 #include "PosadkaNorthMap.h"
@@ -2476,6 +2477,8 @@ void APosadkaMode::CheckWorld()
             return;
         }
         UE_LOG(LogTemp,Display,TEXT("POSADKA_STORY_MUSIC_OK left=%d right=%d"),LeftPeak,RightPeak);
+        if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaPackage")) &&
+            !PosadkaMountedStory::Check(GetWorld(),Error)) return;
         if (!CheckStoryPair())
         {
             Error=TEXT("Ошибка передачи управления между Царёвым и Утюгом");
