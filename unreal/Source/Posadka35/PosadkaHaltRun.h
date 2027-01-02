@@ -1,6 +1,7 @@
 // №79. Врач с дороги, два человека поднимают Антона с пола у койки.
 #pragma once
 #include "PosadkaHaltCues.h"
+#include "PosadkaHaltCall.h"
 #include "PosadkaHaltRoad.h"
 #include "PosadkaChapters.h"
 #include <algorithm>
@@ -50,6 +51,7 @@ struct Order
 
 struct Take : Order
 {
+    SpeakerCall Speaker;
     Phase Now=Phase::Idle;
     double T=0.,Clock=0.,Hit=-1.,Early=0.;
     bool Repeated=false;

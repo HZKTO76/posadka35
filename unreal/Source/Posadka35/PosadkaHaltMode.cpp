@@ -15,6 +15,7 @@ bool APosadkaMode::TickHalt(float Dt)
         Pursuit.Stars || Car->TyreState().Overturned || Key(EKeys::I) || Key(EKeys::F) ||
         Key(EKeys::G) || Key(EKeys::M) || Key(EKeys::PageDown) || Key(EKeys::F6))
     {
+        if (V.Speaker.Active()) StopHaltSound();
         if (!V.Active()) return false;
         StopStarlet();
         return true;
@@ -28,17 +29,23 @@ bool APosadkaMode::TickHalt(float Dt)
     const bool Utyug=Story.Lead==PosadkaStory::Hero::Utyug;
     if (!V.Active())
     {
+        if (V.Speaker.Active())
+        {
+            if (!O.Called || V.Speaker.Partner!=Utyug) StopHaltSound();
+            else V.Speaker.Step(Dt,CanPassKey());
+        }
         if (Tab)
         {
             if (Pass && CanPassKey())
             {
-                PassKey();
+                if (PassKey() && V.Speaker.Active()) StopHaltSound();
                 if (O.Active()) {O.Partner=Story.Lead==PosadkaStory::Hero::Utyug;SaveChapters();}
             }
             return true;
         }
         if (Back && !E && !N && !R && O.Active() && CanPassKey())
         {
+            if (V.Speaker.Active()) StopHaltSound();
             O={};SaveChapters();return true;
         }
         const auto At=Car->GetActorLocation();
@@ -47,9 +54,13 @@ bool APosadkaMode::TickHalt(float Dt)
         if (N==3 && !Back && !R && !E && !O.Active() && B.RailMark && D>=X::CallDistance && CanPassKey())
         {
             O={true,false,false,3,Utyug};
-            SaveChapters();return true;
+            SaveChapters();
+            V.Speaker.Start(Utyug);
+            HaltSound();
+            return true;
         }
         if (Back || !Act || !CanPassKey() || !(D<=X::Radius)) return false;
+        if (V.Speaker.Active()) StopHaltSound();
         Motel={};Motel.Number=79;Motel.Now=PosadkaStarlet::Step::Bed;
         V.Begin(B,O);V.Partner=Utyug;
         bHaltMissing=!StartStarlet();

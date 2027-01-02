@@ -293,7 +293,12 @@ struct APosadkaMode
     void WharfSound(){WharfCues.push_back(Motel.Wharf.Now);}
     void GiftSound(){GiftCues.push_back(Motel.Gift.Now);}
     void ReelSound(){ReelCues.push_back(Motel.Reel.Now);}
-    void HaltSound(){HaltCues.push_back(Motel.Halt.Now);}
+    int RoadCalls=0;
+    void HaltSound()
+    {
+        if (Motel.Halt.Speaker.Active()) {assert(!Motel.Halt.Active());++RoadCalls;}
+        else HaltCues.push_back(Motel.Halt.Now);
+    }
     void SpoolSound(){SpoolCues.push_back(Motel.Spool.Now);}
     int PipeSound=0;
     void SpoolKnockSound(int Cue){assert(Cue>=1 && Cue<=4);PipeSound=Cue;}
@@ -325,7 +330,7 @@ struct APosadkaMode
     void StopWharfSound(){VoiceTail={};WharfCues.clear();}
     void StopGiftSound(){VoiceTail={};GiftCues.clear();}
     void StopReelSound(){VoiceTail={};ReelCues.clear();}
-    void StopHaltSound(){VoiceTail={};HaltCues.clear();}
+    void StopHaltSound(){Motel.Halt.Speaker={};VoiceTail={};HaltCues.clear();}
     void StopSpoolSound(){PipeSound=0;VoiceTail={};SpoolCues.clear();}
     void StopLotSound(){LotListening=false;VoiceTail={};LotCues.clear();}
     void StopSilenceSound(){VoiceTail={};SilenceCues.clear();}

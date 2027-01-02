@@ -88,6 +88,7 @@ void HaltRuns(const fs::path& Root)
                     M.Story.Lead=O.Partner ? Hero::Tsarev:Hero::Utyug;
                     Begin();
                     assert(O==Was && !M.SpoolOrder.Active() && B.Encode()==Disk && !B.SteadyLift);
+                    assert(!V.Speaker.Active());
                     assert(M.ChapterRole() && (M.Story.Lead==Hero::Utyug)==O.Partner);
                     ++Loads;
                 };
@@ -115,16 +116,31 @@ void HaltRuns(const fs::path& Root)
                     if (!Mark) Key(K::Three);
                     assert(!O.Active() && Read()==Disk && (M.Story.Lead==Hero::Utyug)==Utug);
                 }
+                assert(!M.RoadCalls && !V.Speaker.Active());
                 Park(Interrupt ? 75.:115.);
                 if (Called)
                 {
                     Key(K::Three);
                     assert(O.Called && O.Pick==3 && !O.Done && O.Partner==Utug && !V.Active());
                     assert(Read()==std::string("HT79/300")+char('0'+Utug)+"/"+Disk);
+                    assert(M.RoadCalls==1 && V.Speaker.Active() && V.Speaker.Partner==Utug);
+                    Key(K::Three);assert(M.RoadCalls==1 && !M.VoiceTail.End);
+                    if (!Interrupt)
+                    {
+                        // Вызов не забирает управление. При трогании взгляд
+                        // возвращается на дорогу и не уходит снова к консоли.
+                        Wait(Hz/3);
+                        M.Steady=false;
+                        assert(!M.TickChapters(1.f/Hz) && !V.Active());
+                        assert(V.Speaker.Departure>=0.);
+                        M.Steady=true;Wait(Hz);
+                        assert(V.Speaker.Answered());
+                        Wait(Hz);assert(!V.Speaker.Active() && O.Called && M.RoadCalls==1);
+                    }
                     if (Interrupt)
                     {
                         Reload();Key(K::BackSpace);assert(!O.Active() && Read()==Disk);
-                        Key(K::Three);Key(K::Tab);assert(O.Partner!=Utug);
+                        Key(K::Three);Key(K::Tab);assert(O.Partner!=Utug && !V.Speaker.Active());
                         Reload();Key(K::Tab);assert(O.Partner==Utug);Reload();
                     }
                 }
