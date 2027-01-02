@@ -764,8 +764,17 @@ int main(int argc,char** argv)
     {
         M.Motel.Halt=Reel;
         M.HaltSound();
-        Verify(PosadkaHalt::Dialogue::Render(Reel,Read),M.HaltNotice);
-        assert((M.VoiceTail.End>0.)==(Reel.Parts()>0));
+        auto ExpectedHalt=PosadkaHalt::Dialogue::Render(Reel,Read);
+        const bool Walk=Reel.Pick==1 && Reel.Now==PosadkaHalt::Phase::Source;
+        if (Walk)
+        {
+            auto Next=Reel;
+            Next.Cut(PosadkaHalt::Phase::Listen);
+            const auto Rest=PosadkaHalt::Foley::Sound(Next);
+            ExpectedHalt.insert(ExpectedHalt.end(),Rest.begin(),Rest.end());
+        }
+        Verify(ExpectedHalt,M.HaltNotice);
+        assert((M.VoiceTail.End>0.)==(Reel.Parts()>0 && !Walk));
     });
     M.StopHaltSound();
     assert(!M.HaltNotice.IsValid() && M.MasterRequests==BeforeHalt);

@@ -72,6 +72,7 @@ bool APosadkaMode::TickHalt(float Dt)
     // Защитная пауза в конце очереди приостанавливает часы, но не явный повтор.
     if (!Replay && (!std::isfinite(Dt) || Dt<=0.f)) return true;
     const auto Was=V.Now;
+    const bool Walking=V.WalkQueue();
     const bool Repeated=V.Repeated;
     const int Wash=V.WashCycle();
     const bool Accept=V.Ready() && Act;
@@ -96,6 +97,7 @@ bool APosadkaMode::TickHalt(float Dt)
     }
     // Пишем контрольную точку до запуска следующей очереди звука.
     if ((V.Progress().Active() || O.Active()) && V.Progress()!=O) {O=V.Progress().Active() ? V.Progress():X::Order{};SaveChapters();}
+    if (Walking && V.Now==X::Phase::Listen) return true;
     if ((V.Now!=Was || Replay || V.Repeated!=Repeated || V.WashCycle()!=Wash) && V.HasSound())
         HaltSound();
     return true;

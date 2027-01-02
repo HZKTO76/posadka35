@@ -81,6 +81,8 @@ struct Take : Order
     Word Say() const {return Say(Part());}
     bool Audible() const {return !Say().Silent;}
     bool HasSound() const {return Active();}
+    // Выход продолжается через смену субтитров без перезапуска шагов.
+    bool WalkQueue() const {return Pick==1 && Now==Phase::Source;}
     Order Progress() const {return {Called,Done,Done && Caught,Pick,Partner};}
     void Cut(Phase P){Now=P;T=0.;}
     void Begin(const Reading& B,const Order& O)
@@ -127,7 +129,13 @@ struct Take : Order
         {
         case Phase::Entry:Cut(Phase::Lift);break;
         case Phase::Lift:Done=true;Cut(Called ? Phase::Source:Phase::Choice);break;
-        case Phase::Source:Cut(Phase::Listen);break;
+        case Phase::Source:
+        {
+            const double Over=WalkQueue() ? std::max(0.,T-Seconds*Parts()):0.;
+            Cut(Phase::Listen);
+            T=Over;
+            break;
+        }
         case Phase::Listen:Cut(Phase::After);break;
         case Phase::After:Cut(Phase::Review);break;
         default:break;

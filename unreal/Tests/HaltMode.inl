@@ -210,7 +210,10 @@ void HaltRuns(const fs::path& Root)
                 }
                 assert(V.Now==P::Source && O.Pick==Pick && V.Progress()==O && Read()==O.Save(B,""));
                 assert(std::string_view(V.Say().Id)==(Caught ? "m79_hold":"m79_catch"));
+                const auto Queues=M.HaltCues.size();
                 Wait(9*Hz);assert(V.Now==P::Listen && !V.Audible());
+                assert(M.HaltCues.size()==Queues+(Pick!=1));
+                assert(M.HaltCues.back()==(Pick==1 ? P::Source:P::Listen));
                 if (Interrupt)
                 {
                     Wait(Hz);M.Pursuit.Stars=1;Key(K::E);M.Pursuit.Stars=0;
