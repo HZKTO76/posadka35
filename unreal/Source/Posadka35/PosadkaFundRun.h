@@ -58,6 +58,8 @@ struct Take : Order
     double T=0.,Clock=0.;
     int Yard=0;
     bool LeftAnton=false,BagLost=false,BusPaid=false;
+    // До конца реплики в журнале остаётся прежний план.
+    bool Reconsider=false;
     int Amount(int Plan) const
     {
         return Reading::BankShare(Plan,BusPaid,BagLost,LeftAnton);
@@ -74,7 +76,7 @@ struct Take : Order
     bool Audible() const {return Parts()>0 && T+1.e-6<Parts()*2.4;}
     bool Ready() const {return Now==Phase::Review && !Audible();}
     Order Progress() const {return Seen || Rally ? static_cast<const Order&>(*this):Order{};}
-    void Cut(Phase P){Now=P;T=0.;}
+    void Cut(Phase P){Now=P;T=0.;Reconsider=false;}
     void Begin(const Reading& B,const Order& Saved)
     {
         *this={};
@@ -97,9 +99,9 @@ struct Take : Order
         return {Voice::None,"",""};
     }
     Word Say() const {return Say(Audible() ? Part():-1);}
-    void Advance(double Dt,int KeyNumber,bool E,bool Switch=false)
+    void Advance(double Dt,int KeyNumber,bool E,bool Switch=false,bool AudioHold=false)
     {
-        if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
+        if (!Active() || !std::isfinite(Dt) || Dt<0. || (Dt==0. && !AudioHold)) return;
         const double Step=std::min(.1,Dt);
         Clock+=Step;
         if (Now==Phase::Bench)
@@ -116,9 +118,10 @@ struct Take : Order
                 {Pick=KeyNumber;Cut(Phase::Answer);}
             return;
         }
-        if (Now==Phase::Review && KeyNumber==1) {Pick=0;Cut(Phase::Choose);return;}
+        if (Now==Phase::Review && KeyNumber==1) Reconsider=true;
         T=std::min(T+Step,Parts()*2.4);
         if (Audible()) return;
+        if (Ready() && Reconsider) {Pick=0;Cut(Phase::Choose);return;}
         if (Now==Phase::Entry) Cut(Phase::Bench);
         else if (Now==Phase::Inspect)
         {
@@ -152,7 +155,7 @@ struct Signal
             return false;
         }
         const int N=O.Signals;
-        Time+=std::min(Dt,.1);
+        // Оцениваем уже показанный кадр индикатора, затем рисуем следующий.
         if (Number==Button(N) && OnBeat(N))
         {
             *this={};
@@ -160,6 +163,7 @@ struct Signal
             else Live=true;
             return true;
         }
+        Time+=std::min(Dt,.1);
         if (Number || Time>Beat(N)+Window+1.e-6) {Live=false;Miss=true;Time=0.;}
         return false;
     }

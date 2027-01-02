@@ -50,7 +50,7 @@ void AnswerSignal(Order& O,Signal& S,int Hz)
     const int Index=O.Signals;
     assert(S.Live && Index>=0 && Index<3);
     const int Frames=int(std::lround(Signal::Beat(Index)*Hz));
-    for (int N=1;N<Frames;++N) S.Step(O,1./Hz,0,false);
+    for (int N=0;N<Frames;++N) S.Step(O,1./Hz,0,false);
     if (!S.Step(O,1./Hz,Signal::Button(Index),false)) std::abort();
 }
 
@@ -68,12 +68,13 @@ void CheckSignals()
         const int Button=Signal::Button(Index);
         assert(!S.Step(O,Dt,Button,false) && !S.Live);
         assert(!S.Step(O,Dt,0,true) && S.Live);
-        S.Time=Signal::Beat(Index)+Side*(Signal::Window+Margin)-Dt;
+        S.Time=Signal::Beat(Index)+Side*(Signal::Window+Margin);
         const auto Time=S.Time;
         for (double Invalid:{0.,-1.,std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::infinity()})
             assert(!S.Step(O,Invalid,Button,false) && S.Time==Time && O==Before);
+        const bool Shown=S.OnBeat(Index);
         const bool Hit=S.Step(O,Dt,Button,false);
-        assert(Hit==(Margin<=0.) && S.Miss!=Hit);
+        assert(Hit==Shown && Hit==(Margin<=0.) && S.Miss!=Hit);
         if (!Hit)
         {
             assert(!S.Live && O==Before);

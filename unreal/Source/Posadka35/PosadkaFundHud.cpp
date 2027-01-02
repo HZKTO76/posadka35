@@ -53,6 +53,7 @@ void APosadkaHud::FundDirection(const APosadkaMode& Mode,float Top,float W,float
                 Label(UTF8_TO_TCHAR(Cue.Text),Left+145,Y+22,19,Paper,660);
             }
             Label(V.Ready() ? TEXT("E    Подтвердить       1    Передумать"):
+                V.Reconsider ? TEXT("К выбору после ответа"):
                 V.Now==X::Phase::Review ? TEXT("1    Передумать"):TEXT("59    /    ОБЩАК"),
                 Left+20,Y+59,17,V.Now==X::Phase::Review ? Mint:Dim,785);
         }
