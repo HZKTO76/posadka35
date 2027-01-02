@@ -1,7 +1,7 @@
 // №87. На тренировочной площадке Утюг один. Голоса друзей идут по громкой связи.
 #pragma once
 #include "PosadkaRoccoRun.h"
-#include "PosadkaRoccoDogPose.h"
+#include "PosadkaRoccoPaws.h"
 #include "PosadkaStepsPose.h"
 #include "PosadkaPassenger.h"
 #include "PosadkaFirstCamera.h"
@@ -26,14 +26,24 @@ inline float Flare(const Take& V)
         A+=PosadkaFace::Beat(float(V.T)-Start,-.09f,-.03f,.02f,.29f);
     return A;
 }
+inline float Startle(double Time,bool Matched)
+{
+    using PosadkaFace::Beat;
+    const float T=float(Time);
+    return .18f+.51f*Beat(T,.24f,.39f,.57f,1.09f)+.82f*Beat(T,1.31f,1.55f,1.68f,2.29f)
+        +(Matched ? .22f:.78f)*Beat(T,4.84f,5.01f,5.34f,6.57f);
+}
+inline float RetryWeight(const Take& V)
+{
+    return V.RetryAt>=0. && V.Now==Phase::Listen ? 1.f-Ease(V.T,0.f,.24f):0.f;
+}
 inline float Fear(const Take& V)
 {
     using PosadkaFace::Beat;
     if (V.Now==Phase::Listen)
     {
-        const float T=float(V.T);
-        return .18f+.51f*Beat(T,.24f,.39f,.57f,1.09f)+.82f*Beat(T,1.31f,1.55f,1.68f,2.29f)
-            +(V.Matched ? .22f:.78f)*Beat(T,4.84f,5.01f,5.34f,6.57f);
+        const float F=Startle(V.T,V.Matched);
+        return F+RetryWeight(V)*(Startle(V.RetryAt,false)-F);
     }
     if (V.Now>=Phase::After)
     {
@@ -41,6 +51,12 @@ inline float Fear(const Take& V)
         return .18f*(1.f-Ease(Since(V),0.f,1.5f))+Z*Beat(float(6.+Since(V)),4.84f,5.01f,5.34f,6.57f);
     }
     return .18f+.08f*float(V.Now==Phase::Entry)*Beat(float(V.T),5.81f,6.29f,7.91f,9.31f);
+}
+// После одиночного свистка пёс ещё ждёт второй, затем теряет интерес.
+inline double Attention(double T,double Hit,bool Waiting)
+{
+    if (Hit<0.) return 0.;
+    return .67*Ease(T-Hit,0.f,.17f)*(Waiting ? 1.-Ease(T,4.10f,4.62f):1.);
 }
 struct Track
 {
@@ -53,21 +69,45 @@ inline Track Path(const Take& V)
     const bool Out=Leaving(V);
     const double U=Ease(T,0.f,Out ? 3.9f:2.85f);
     const double D=(Out ? 512.:121.5)*U;
-    const double A=Out ? Ease(D,0.f,145.f):0.;
-    const double Y=21.+A*57.;
-    const double Slope=Out && D<145. ? 57.*6.*D/145.*(1.-D/145.)/145.:0.;
+    const auto Ground=Dog::Ground(D,Out);
     const double Pace=4.*U*(1.-U);
-    double Focus=V.Now==Phase::Listen && V.Hit>=0. ? .67*Ease(V.T-V.Hit,0.f,.17f):0.;
-    if (V.Now>=Phase::After) Focus=V.Matched ? .67-.58*Ease(T,1.3f,2.83f):0.;
-    const double Look=V.Now==Phase::Listen ? -18.*Fear(V)+Focus*5.:
-        V.Now>=Phase::After ? (Out ? 4.:-1.) : 15.*std::sin(.87*V.Clock);
-    return {234.-D,Y,180.-std::atan(Slope)*57.2957795,D+16.*A,
+    double Focus=0.,Look=15.*std::sin(.87*V.Clock);
+    const double Heading=Out ? 4.:-1.;
+    if (V.Now==Phase::Source)
+    {
+        // Услышав голос, поворачивается до первого залпа, независимо от
+        // того, сколько игрок ждал у ограды перед выбором.
+        Look+=(-18.*Fear(V)-Look)*Ease(V.T,8.12f,8.96f);
+    }
+    if (V.Now==Phase::Listen)
+    {
+        Focus=Attention(V.T,V.Hit,V.Pair() && !V.Matched);
+        const double Before=Attention(V.RetryAt,V.RetryHit,V.Pair());
+        Focus+=RetryWeight(V)*(Before-Focus);
+        Look=-18.*Fear(V)+Focus*5.;
+        Look+=(Heading-Look)*Ease(V.T,5.38f,6.f);
+        // Повтор может начаться прямо во время третьего залпа.
+        const double Last=-18.*Startle(V.RetryAt,false)+Before*5.;
+        Look+=RetryWeight(V)*(4.-Last)*Ease(V.RetryAt,5.38f,6.f);
+    }
+    if (V.Now>=Phase::After)
+    {
+        Focus=V.Matched ? .67-.58*Ease(T,1.3f,2.83f):0.;
+        Look=Heading;
+    }
+    return {Ground.X,Ground.Y,Ground.Turn,Ground.Distance,
             std::min(1.,Pace*4.),Focus,Look};
 }
 template<class Prop> inline Prop Motion(const Take& V,int I)
 {
     if (I<DogBase) return {};
     const auto P=Path(V);
+    if (I>=DogBase+Dog::ArmL && I<Total)
+    {
+        const auto Leg=Dog::Planted(I-DogBase,V.Clock,Since(V),Leaving(V),Fear(V),
+            P.X,P.Y,P.Turn,P.Distance,P.Walk);
+        return {Leg.At,Leg.Yaw,Leg.Pitch};
+    }
     const auto R=Dog::Pose(I-DogBase,V.Clock,P.Distance,P.Walk,Fear(V),P.Focus,P.Look);
     const double W=P.Turn*Dog::Motion::Degree,C=std::cos(W),S=std::sin(W);
     return {{P.X+C*R.At.X-S*R.At.Y,P.Y+S*R.At.X+C*R.At.Y,R.At.Z},P.Turn+R.Yaw,R.Pitch};
@@ -98,7 +138,9 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     const bool Follows=V.Now>=Phase::After && Leaving(V);
     const float Away=Follows ? Ease(Since(V),.61f,2.55f):0.f;
     const float Relief=V.Matched && V.Now>=Phase::After ? Ease(Since(V),.9f,2.25f):0.f;
-    const float Blink=V.Now==Phase::Listen ? Fear(V):0.f;
+    const float Blink=V.Now==Phase::Listen ? Fear(V):
+        V.Now==Phase::Source ? Fear(V)*Ease(V.T,8.72f,9.f):
+        V.Now==Phase::After ? Fear(V)*(1.f-Ease(T,0.f,.55f)):0.f;
     F.Glance=-.1f-.76f*Away+.035f*std::sin(float(V.Clock)*1.84f);
     F.Pitch=-.31f+.19f*Crouch(V)+.14f*Away;
     F.Squint=.15f+.53f*Blink;
@@ -139,7 +181,7 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     PosadkaFirst::Bow(Bones,.046f+.64f*Duck);
     using PosadkaReunion::Gesture::Reach;
-    const float Hold=V.Now==Phase::Listen ? Ease(V.T,.41f,1.85f):
+    const float Hold=V.Now==Phase::Listen ? Ease(std::max(V.T,V.RetryAt),.41f,1.85f):
         V.Now>=Phase::After ? (Leaving(V) ? 1.f-Ease(Since(V),.21f,1.02f):1.f):0.f;
     if (Duck>0.f)
     {
@@ -168,7 +210,9 @@ inline Shot Camera(const Take& V)
     const auto P=Path(V);
     const auto DogEye=[&](int Cut)
     {
-        return Shot{{P.X-122.+K*5.,P.Y-68.,74.},{P.X-40.,P.Y,68.-15.*Fear(V)},51.,Cut};
+        // 858 → 859 продолжают одно движение. Повтор не отбрасывает камеру.
+        const double Push=V.Now==Phase::Listen ? 1.:K;
+        return Shot{{P.X-122.+Push*5.,P.Y-68.,74.},{P.X-40.,P.Y,68.-15.*Fear(V)},51.,Cut};
     };
     const auto Portrait=[&](int Cut)
     {

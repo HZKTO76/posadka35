@@ -24,13 +24,15 @@ fi
 bash Tests/StarletWorld.sh "$w" --rocco
 bash Tests/DawnDirections.sh "$w" Rocco
 python3 -B Tests/RoccoRoad.py "$data" "$w"
-for part in Lines Sound Dog Rig; do
+for part in Lines Sound Dog Rig Continuity Paws; do
     "${cc[@]}" "Tests/Rocco$part.cpp" -o "$w/Rocco$part"
 done
 "$w/RoccoLines" "$w/lines87.json" > "$w/rocco-lines.csv"
 "$w/RoccoSound" > "$w/rocco-sound.csv"
 "$w/RoccoSound" --peaks > "$w/rocco-peaks.csv"
 "$w/RoccoDog"
+"$w/RoccoContinuity" > "$w/rocco-continuity.csv"
+"$w/RoccoPaws" > "$w/rocco-paws.csv"
 "$w/RoccoRig" "$data" "$utug" > "$w/rocco-rig.csv"
 for file in rocco-lines.csv lines87.json; do cmp "$w/$file" "Docs/Handoff/Rocco/$file"; done
 bash Tests/ChapterUnity.sh

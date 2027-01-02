@@ -174,7 +174,8 @@ bool APosadkaMode::TickChapters(float Dt)
     const int Page=Chapters.Book.Page;
     // Дать автоматическому стыку те же 80 мс, что и звуковой очереди.
     // Отмена, выход и повтор по-прежнему обрабатываются в этом кадре.
-    if (Motel.Active() && Page==Motel.Number && ((Page>=49 && Page<=63) || (Page>=74 && Page<=80) || Page==82 || Page==83 || Page==84 || (Page>=85 && Page<=91)))
+    // В №87 TickRocco отдельно ведёт движение и время очереди речи.
+    if (Page!=87 && Motel.Active() && Page==Motel.Number && ((Page>=49 && Page<=63) || (Page>=74 && Page<=80) || Page==82 || Page==83 || Page==84 || (Page>=85 && Page<=91)))
         Dt=VoiceTail.Step(Motel.T,Dt);
     if (Page==93 && Chapters.Open && Driver->WasInputKeyJustPressed(EKeys::Tab) &&
         (Driver->WasInputKeyJustPressed(EKeys::M) || Driver->WasInputKeyJustPressed(EKeys::G))) return true;

@@ -1,6 +1,8 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
-[№79 · Проход за порог](Docs/Handoff/HaltDoor.md) · [Монтаж, 249 КиБ](Docs/Handoff/HaltDoor/Scene.mp4) · [До и после, 491 КиБ](Docs/Handoff/HaltDoor/HaltExit.mp4). Поворот за стеной, подвижная дверь, шаги и речь в одной очереди. Стенды C++ и Blender вне UE. Дальше проверить стык планов с Рокко в №87 и клиент Win64.
+[№87 · Опора лап и реакция на голос](Docs/Handoff/RoccoLook.md) · [До и после, 363 КиБ](Docs/Handoff/RoccoLook/Rocco.mp4). Пёс продолжает движение на стыке реплик. Выдержка перед салютом, повтор двойного свистка и 72 прохода по площадке проверены вне UE. Дальше проверить тени контакта и реальное время кадра в Win64.
+
+[№79 · Проход за порог](Docs/Handoff/HaltDoor.md) · [Монтаж, 249 КиБ](Docs/Handoff/HaltDoor/Scene.mp4) · [До и после, 491 КиБ](Docs/Handoff/HaltDoor/HaltExit.mp4). Поворот за стеной, подвижная дверь, шаги и речь в одной очереди. Стенды C++ и Blender вне UE. Стык в №87 проверен следующим этапом. Клиент Win64 остаётся на проверку.
 
 [№79 · Звонок и путь к двери](Docs/Handoff/HaltRescue.md) · [Монтаж, 382 КиБ](Docs/Handoff/HaltRescue/Scene.mp4) · [До и после, 442 КиБ](Docs/Handoff/HaltRescue/HaltExit.mp4) · [Водители](Docs/Handoff/HaltRescue/HaltCall.jpg). Сетки и позы проекта в Blender 4.3 вне UE. В этой версии дверь ещё статична. Продолжение в разделе про проход за порог.
 
