@@ -60,12 +60,14 @@ void BraceRuns(const fs::path& Root)
                     Order={};Book={};M.BeginChapters();
                     assert(Book.Encode()==Original && Order==Saved && !M.CourtesyOrder.Active());
                     Key(K::I);assert(!M.Chapters.Open);
+                    if (Phase==P::Review) BankChords(M,Hz,V,Order);
                     Key(K::Tab);Key(K::E);assert(!V.Active() && Order==Saved);Key(K::Tab);
                     Key(K::E);assert(V.Now==Phase && V.T==0. && V.Progress()==Order && Read()==Disk);
                     ++Restarts;
                 };
                 assert(Book.Page==56 && M.Story.Lead==Hero::Utyug);
                 M.Auto.At={X::Venue.X*100.,X::Venue.Y*100.,0.};
+                BankChords(M,Hz,V,Order);
                 Key(K::Tab);Key(K::E);assert(!V.Active() && !M.ChapterRole());Key(K::Tab);
                 M.Steady=false;Key(K::E);M.Steady=true;assert(!V.Active());
                 M.Auto.At.X+=401.;Key(K::E);assert(!V.Active());M.Auto.At.X-=401.;
@@ -74,11 +76,14 @@ void BraceRuns(const fs::path& Root)
                 M.Stage=false;Key(K::E);M.Stage=true;assert(!V.Active() && M.bBraceMissing);
                 Key(K::E);assert(V.Now==P::Entry && V.Buddy==(Friend==1) && V.GuardHelp==(Guard==1));
                 Wait(6*Hz);Resume(K::G,P::Ready);Wait(Hz);assert(!V.Pick);
+                BankChords(M,Hz,V,Order);
                 Key(K::E);Wait(Hz/3);Resume(K::M,P::Ready);Key(K::E);
                 const int Open=int(std::ceil(.55*Hz)),Close=int(std::floor(1.65*Hz));
                 const int Frame=Input==0 ? Open-1:Input==1 ? Open:Input==2 ? Close:Input==3 ? Close+1:2*Hz;
                 const bool Caught=Input==1 || Input==2;
-                Wait(Frame);assert(V.Focus()==Caught);
+                const int Check=std::min(Frame-1,Hz);
+                Wait(Check);BankChord(M,Hz,V,Order,K::E,K::One);Wait(Frame-Check-1);
+                assert(V.Focus()==Caught);
                 if (Input!=4) Key(K::E);
                 assert(V.Pick==(Caught ? 1:2) && V.Now==P::Fall);
                 const bool Help=!Caught && Friend==1,Drop=!Caught && Friend==2;
@@ -96,6 +101,8 @@ void BraceRuns(const fs::path& Root)
                 {
                     ++Lost;
                     assert(V.Now==P::Lift);
+                    M.User.HoldingE=true;BankChords(M,Hz,V,Order);M.User.HoldingE=false;
+                    assert(V.Held==0. && M.Clicks.empty());
                     for (int J=1;J<=3;++J)
                     {
                         M.User.HoldingE=true;Wait(Hz/2);M.User.HoldingE=false;
@@ -108,6 +115,7 @@ void BraceRuns(const fs::path& Root)
                 else assert(M.Clicks.empty());
                 assert(V.Now==P::Choose && V.Height()==(Help ? 170.:185.));
                 Resume(K::G,P::Choose);Key(K::Three);assert(!V.Priority);
+                BankChords(M,Hz,V,Order);
                 Key(Priority==1 ? K::One:K::Two);
                 assert(V.Now==P::First && V.Senior()==(Priority==2));
                 Wait(Hz);Resume(K::F,P::First);Wait(4*Hz);
@@ -116,6 +124,7 @@ void BraceRuns(const fs::path& Root)
                 Wait(Hz);Resume(K::BackSpace,P::Second);Wait(4*Hz);Resume(K::I,P::Exit);
                 Wait(4*Hz-1);Key(K::E);assert(V.Ready() && Book.Page==56);
                 Resume(K::G,P::Review);
+                BankChords(M,Hz,V,Order);
                 const auto Locked=Read();
                 if (Input==0)
                 {

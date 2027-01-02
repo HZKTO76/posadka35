@@ -62,6 +62,7 @@ void CourtesyRuns(const fs::path& Root)
                     Order={};Book={};M.BeginChapters();
                     assert(Book.Encode()==Original && Order==Saved && !M.BusStopOrder.Active());
                     Key(K::I);assert(!M.Chapters.Open);
+                    if (Phase==P::Review) BankChords(M,Hz,V,Order);
                     assert(Friend()==X::Partner(Phase));
                     Key(K::Tab);Key(K::E);assert(!V.Active() && Order==Saved);Key(K::Tab);
                     Key(K::E);assert(V.Now==Phase && V.T==0. && V.Progress()==Order && Read()==Disk);
@@ -69,6 +70,7 @@ void CourtesyRuns(const fs::path& Root)
                 };
                 assert(Book.Page==55 && !Friend());
                 M.Auto.At={X::Venue.X*100.,X::Venue.Y*100.,0.};
+                BankChords(M,Hz,V,Order);
                 Key(K::Tab);Key(K::E);assert(!V.Active() && Friend());Key(K::Tab);
                 M.Steady=false;Key(K::E);M.Steady=true;assert(!V.Active());
                 M.Auto.At.X+=401.;Key(K::E);assert(!V.Active());M.Auto.At.X-=401.;
@@ -78,6 +80,7 @@ void CourtesyRuns(const fs::path& Root)
                 Key(K::E);assert(V.Now==P::Entry && V.Whole==Whole);
                 Key(K::Tab);Wait(6*Hz-1);assert(V.Now==P::Blackout && !Friend());
                 Wait(Hz);Resume(K::G,P::Blackout);Wait(4*Hz);Resume(K::BackSpace,P::Switch);
+                BankChords(M,Hz,V,Order);
                 const auto Frozen=Read();
                 if (!Rethink && !Mistakes)
                 {
@@ -99,6 +102,7 @@ void CourtesyRuns(const fs::path& Root)
                 Key(K::Tab);assert(V.Now==P::Listen && Friend() && M.Auto.DriverSeat.Partner);
                 Wait(Hz);Resume(K::I,P::Listen);Wait(4*Hz);Resume(K::M,P::Choose);
                 Key(K::Three);assert(!V.Pick && V.Now==P::Choose);
+                BankChords(M,Hz,V,Order);
                 if (Pick==1 || Rethink)
                 {
                     Key(K::One);assert(V.Now==P::Grip && !V.Focus());
@@ -118,7 +122,12 @@ void CourtesyRuns(const fs::path& Root)
                         Resume(K::BackSpace,P::Choose);
                         if (Pick==1) Key(K::One);
                     }
-                    if (Pick==1) {Wait(Hz);assert(V.Focus());Key(K::E);}
+                    if (Pick==1)
+                    {
+                        Wait(Hz-1);assert(V.Focus());
+                        BankChord(M,Hz,V,Order,K::E,K::Tab);
+                        assert(V.Focus());Key(K::E);
+                    }
                 }
                 if (Pick==2) Key(K::Two);
                 const auto Branch=Pick==1 ? P::Help:P::Leave;
@@ -126,6 +135,7 @@ void CourtesyRuns(const fs::path& Root)
                 Wait(3*Hz);Resume(K::G,Branch);Wait(8*Hz-1);
                 assert(!V.Ready());Key(K::E);assert(V.Ready() && Book.Page==55);
                 Resume(K::BackSpace,P::Review);assert(M.CourtesyCues.empty());
+                BankChords(M,Hz,V,Order);
                 if (!Mistakes && Pick==2 && !Rethink)
                 {
                     M.Auto.DriverSeat.Ready=false;Key(K::R);M.Auto.DriverSeat.Ready=true;
