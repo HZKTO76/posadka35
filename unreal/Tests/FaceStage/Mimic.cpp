@@ -254,6 +254,56 @@ void BusStopActor(const TSharedPtr<FHeroData>& Data)
     assert(Live.size()==Neutral.size() && !std::memcmp(Live.data(),Neutral.data(),Live.size()*sizeof(Live[0])));
 }
 
+// №37. Припаркованная Читырка снята в комнате Starlet. Актёр вне
+// машины. Проверяем, что до компонента доходят пальцы с поправкой
+// на обод, затем исходные руки у киоска без остаточного хвата.
+void WatchRim(const TSharedPtr<FHeroData>& Data)
+{
+    using namespace PosadkaRig;
+    using PosadkaWarm::Phase;
+    UPosadkaHero Actor;
+    Actor.ForRecording(true,0);
+    Actor.Pose=MakeShared<FPosadkaHeroPose>();
+    auto& S=*Actor.Pose;
+    S.Data=Data;
+    assert(Actor.RebuildAvatar(true));
+    const auto& Part=S.Avatar->Parts[Body];
+    const auto& Hull=Actor.Main.Parts[Body];
+    const auto Vector=[](Vec P){return FVector{P.X,P.Y,P.Z};};
+    for (int Hz:{30,60,120})
+    {
+        PosadkaStarlet::Night Shot;
+        Shot.Number=37;Shot.Now=PosadkaStarlet::Step::Bed;
+        auto& V=Shot.Warm;
+        V.Draft=3;V.Cut(Phase::Watch);
+        const int Last=46*Hz/10;
+        for (int I=0;I<=Last;++I)
+        {
+            if (I) V.Advance(1./Hz,0,false);
+            if (I && I!=3*Hz/2 && I!=5*Hz/2 && I<Last-1) continue;
+            Shot.T=V.T;Shot.Clock=V.Clock;
+            assert(V.Now==(I==Last ? Phase::Wait:Phase::Watch));
+            Actor.UpdatePose(0,2.f,false,nullptr,nullptr,nullptr,nullptr,&Shot);
+            assert(!S.bSeated && !S.bRim && Hull.P.size()==Part.Rest.size());
+            float Bones[27*12]{};
+            PosadkaWarm::Pose(V,true,Data->Clips,*S.Avatar,Bones);
+            std::optional<PosadkaSteeringGrip::Grip> Rim;
+            if (I<Last) Rim.emplace(Bones,0.f);
+            int Changed[2]{};
+            Skin(Part,Bones,0,[&](size_t J,Vec P,Vec N,Vec T)
+            {
+                const auto& Vertex0=Part.Rest[J];
+                const auto Raw=P;
+                if (Rim) Rim->Apply(Vertex0,P,&N,&T);
+                if ((P+Raw*(-1)).Size2()>1.e-6f) ++Changed[Vertex0.P.X<0];
+                assert(Hull.P[J]==Vector(P) && S.Dynamic[0].N[J]==Vector(N));
+                assert(S.Dynamic[0].Tangents[J].V==Vector(T));
+            });
+            for (int Count:Changed) assert(Rim ? Count>100:Count==0);
+        }
+    }
+}
+
 // Вершины из UpdatePose и Streams должны дойти до секции на компоненте.
 // При перемотке к началу и выходе из дубля общая модель остаётся исходной.
 void BridgeActor(const TSharedPtr<FHeroData>& Data,bool U)
@@ -473,6 +523,7 @@ int main(int argc,char** argv)
         return 0;
     }
 #if !defined(P35_BEFORE_RELEASE) && !defined(P35_BEFORE_MOMENT)
+    WatchRim(Data);
     for (int Hz:{30,60,120}) for (bool U:{false,true}) Reveal(Data,U,Hz);
 #endif
     std::puts("actor,face_vertices,brow_vertices,teeth_vertices,face_updates,brow_updates,teeth_updates");

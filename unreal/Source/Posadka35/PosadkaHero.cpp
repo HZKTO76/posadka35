@@ -35,6 +35,7 @@
 #include "PosadkaBridgeSoles.h"
 #include "PosadkaRailGrip.h"
 #include "PosadkaTransfer.h"
+#include "PosadkaSteeringGrip.h"
 #include "PosadkaCaptain.h"
 #include "PosadkaTermsPose.h"
 #include "PosadkaWardPush.h"
@@ -753,6 +754,17 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         else if (bRim)
         {
             const PosadkaTransfer::Pose Hold(Matrices,bPartner,S.LastColumn,BrakeReach,BrakeLift,S.LastHands);
+            S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
+                [&](const auto& V,auto& P,auto& N,auto& Tangent)
+                {
+                    Hold.Apply(V,P,&N,&Tangent);
+                });
+        }
+        else if (Motel && Motel->Number==37 && bPartner && Motel->Warm.Now==PosadkaWarm::Phase::Watch)
+        {
+            // Крупный план в припаркованной Читырке. Актёр и руль
+            // стоят на одной отметке, владельца-машины здесь нет.
+            const PosadkaSteeringGrip::Grip Hold(Matrices,0.f);
             S.Dynamic[0].SendOriented(Skin,0,BodyPart,Matrices,0,bCreate,
                 [&](const auto& V,auto& P,auto& N,auto& Tangent)
                 {
