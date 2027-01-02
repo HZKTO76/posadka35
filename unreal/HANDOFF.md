@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[№37 · Брюки Утюга](Docs/Handoff/UtugSeam.md) · [До и после, 66 КиБ](Docs/Handoff/UtugSeam/Compare.jpg) · [Замеры](Docs/Handoff/UtugSeam/Checks.csv). В 9 408 позах нет инверсий брюк. Дальше устранить пробои пиджака бёдрами и проверить в Win64.
+
 [№37 · Плечи и ворот Утюга](Docs/Handoff/WatchCollar.md) · [Крупные планы до и после, 133 КиБ](Docs/Handoff/WatchCollar/Collar.jpg) · [Замеры](Docs/Handoff/WatchCollar/Counts.csv). Дальше проверить швы брюк в движении и одежду в UE 5.6 Win64.
 
 [№37 · Выбор одежды Утюга](Docs/Handoff/WatchWardrobe.md) · [Четыре комплекта с одной камеры, 90 КиБ](Docs/Handoff/WatchSeat/Outfits.jpg). C++ и Blender 4.3 вне UE. Проверены 3 864 положения в Читырке, 12 съёмок, 60 обновлений компонента. Дальше проверить крупно ворот и плечо у шеи при звонке, затем костюмы и звук на Win64.
