@@ -160,12 +160,13 @@ void Run(int Hz,int Mom,int Gate,int Route,int Pick,int Width,int Height)
             Signals+=V.Window();Step();
         }
         assert(Signals==Hz*4/10 && V.Now==Phase::Miss);
-        Draw("Повторить");Step(0,true);Step(0,true);Draw("Доверить");
-        if (Route==1) Step(1);
+        Draw("Повторить");Step(0,true);Draw("[E");assert(Wait(Phase::Miss)==2*Hz-1);
+        Step(0,true);Draw("Доверить");
+        if (Route==1) {Step(1);Draw("[1");assert(Wait(Phase::Miss)==2*Hz-1);}
         else
         {
             const bool Auto=Route==2;
-            Step(Auto ? 2:0,!Auto);
+            Step(Auto ? 2:0,!Auto);Draw(Auto ? "[2":"[E");assert(Wait(Phase::Miss)==2*Hz-1);
             for (int I=0;I<Hz*4;++I)
             {
                 assert(V.Now==Phase::Roll);

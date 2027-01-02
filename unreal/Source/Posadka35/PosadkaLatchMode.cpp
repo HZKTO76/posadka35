@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -7,8 +8,10 @@ bool APosadkaMode::TickLatch(float Dt)
 {
     auto& V=Motel.Knock;
     auto& B=Chapters.Book;
-    const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Act=Hit(EKeys::E),Back=Hit(EKeys::BackSpace);
+    const auto Hit=[this](const FKey& K){return Driver && Driver->WasInputKeyJustPressed(K);};
+    const PosadkaChapters::EarlyChoice Decision(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter),{.Tab=Hit(EKeys::Tab)});
+    const bool Act=Decision.Use,Back=Hit(EKeys::BackSpace);
     if (B.Page!=44 || Walker || !IsValid(Car) || Variant!=PosadkaLineup::Torp ||
         Pursuit.Stars || Car->TyreState().Overturned || Hit(EKeys::F) || Hit(EKeys::G) ||
         Hit(EKeys::M) || Hit(EKeys::F6) || Hit(EKeys::PageDown) || Hit(EKeys::I))
@@ -19,13 +22,14 @@ bool APosadkaMode::TickLatch(float Dt)
     if (!V.Active())
     {
         if (Back && LatchOrder.Active()) {LatchOrder={};SaveChapters();return true;}
-        if (Hit(EKeys::Tab))
+        if (Decision.Transfer)
         {
-            if (!Hit(EKeys::R) && CanPassKey()) PassKey();
+            if (CanPassKey()) PassKey();
             return true;
         }
         const auto BayPose=Car->GetActorLocation();
-        if (!Act || !ChapterRole() || Hit(EKeys::R) || !CanPassKey() ||
+        if (!Act) return Decision.Conflict && CanPassKey();
+        if (!ChapterRole() || !CanPassKey() ||
             !(PosadkaLatch::Distance(.01*BayPose.X,.01*BayPose.Y)<=PosadkaLatch::Road::Radius)) return false;
         Motel={};Motel.Number=44;Motel.Now=PosadkaStarlet::Step::Bed;
         V.Begin(B,LatchOrder);
@@ -35,9 +39,9 @@ bool APosadkaMode::TickLatch(float Dt)
         return true;
     }
     if (Back || !ChapterRole()) {StopStarlet();return true;}
-    const bool Replay=Hit(EKeys::R);
-    const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
-    const bool Accept=V.Ready() && Act && !Pick && !Replay;
+    const bool Replay=Decision.Retry;
+    const int Pick=Decision.Pick;
+    const bool Accept=V.Ready() && Act;
     const auto Was=V.Now;
     if (Replay) {StopWallSound();StopLatchSound();V.Begin(B,{});}
     else if (!Accept) V.Advance(Dt,Pick,Act);

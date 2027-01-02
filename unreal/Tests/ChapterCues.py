@@ -33,7 +33,7 @@ def check(csv_file, voices):
     for key, events in windows.items():
         if key in ("m43_protection", "m43_paid"):
             at = 0 if key == "m43_protection" else 2000
-            assert events == {(43, "Voices", at, at), (44, "Replay", at, at),
+            assert events == {(43, "Voices", at, at), (43, "Preview", at, at), (44, "Replay", at, at),
                               (46, "Preview", at, 0), (46, "Play", at, 0)}, (key, events)
         else:
             (scene, _, at, start), = events

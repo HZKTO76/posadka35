@@ -107,7 +107,7 @@ Reading Reader(const Reading& Prior,int Pick)
     Rehearsal R;
     for (int Hz:{30,60,120})
     {
-        R={Prior,true};
+        R={};R.Book=Prior;R.Open=true;
         const auto Press=[&](bool Role,int K)
         {
             return R.Step(1./Hz,true,false,false,K==0,false,K,false,Role);

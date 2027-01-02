@@ -74,6 +74,7 @@ void Visit(F Callback)
             for (int Pick:{1,2})
             {
                 V.Pick=Pick;
+                V.Cut(P::Preview);Callback(V);
                 V.Cut(P::Copy);Callback(V);
                 V.Cut(P::Walk);Callback(V);
             }

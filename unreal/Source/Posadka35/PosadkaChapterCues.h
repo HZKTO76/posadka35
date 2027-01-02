@@ -138,6 +138,7 @@ inline std::vector<Cue> Lines(const PosadkaWall::Take& V)
     case P::Arrival:return Sequence(V,43,1900,{V.Fire && V.Read ? "m43_van":V.Truth ? "m43_pipe":"m43_shift","m43_wall"});
     case P::Miss:return Sequence(V,43,1900,{"m43_retry"});
     case P::Voices:return Sequence(V,43,1900,{"m43_protection","m43_paid","m43_recognise","m43_mother"});
+    case P::Preview:return Sequence(V,43,1900,{"m43_protection",V.Pick==2 ? nullptr:"m43_paid"});
     case P::Copy:
         if (V.Pick==1) return Sequence(V,43,1900,{"m43_original","m43_ask"});
         return Sequence(V,43,1900,{"m43_edit","m43_pause"});

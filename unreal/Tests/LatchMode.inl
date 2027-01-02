@@ -148,6 +148,8 @@ void LatchRuns(const fs::path& Root)
                         assert(V.Now==P::Miss && !V.Called && !Order.Called && Read()==Pending);
                         Cue(Event::Miss);++Misses;
                         Key(Method==2 ? K::Two:K::E);
+                        Wait(2*Hz-2);assert(V.Now==P::Miss && Read()==Pending);Cue(Event::Miss);
+                        Wait(1);
                         assert(V.Now==P::Wait && V.Assist==(Method==2));Quiet();
                     }
                     if (Method==2) Wait(15*Hz);

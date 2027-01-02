@@ -49,6 +49,10 @@ inline Shot Camera(const Take& V)
         if (!V.Part()) return {{23.,-11.,154.},{44.,-11.,101.},58.,209};
         if (V.Part()==1) return {{123.,-3.,170.},{-50.,-4.,182.},36.,211};
         return Head(V.Part()==3,T-2.*V.Part());
+    // Сначала динамик телефона Утюга, затем его реакция на ответ или паузу.
+    case Phase::Preview:
+        if (!V.Part()) return {{29.,8.,149.},{44.,6.,101.},53.,214};
+        return Head(true,T-2.);
     case Phase::Copy:return Head(V.Part()==1,T-2.*V.Part());
     case Phase::Walk:return Head(!V.Part(),V.Part() ? T-1.6:T+2.);
     case Phase::Review:return {{265.,92.,193.},{-17.,-7.,137.},65.,213};
@@ -61,8 +65,8 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     using PosadkaFace::Beat;
     PosadkaFace::Cue F;
     const float T=LocalTime(V);
-    const bool Focus=V.Listening() || V.Now==Phase::Select || (V.Now==Phase::Voices && V.Part()<2);
-    const bool Recognise=V.Now==Phase::Voices && V.Part()>=1;
+    const bool Focus=(V.Now==Phase::Preview && !V.Part()) || V.Listening() || V.Now==Phase::Select || (V.Now==Phase::Voices && V.Part()<2);
+    const bool Recognise=(V.Now==Phase::Voices || (V.Now==Phase::Preview && V.Pick==1)) && V.Part()>=1;
     const float React=Beat(T,.07f,.41f,1.11f,1.86f);
     F.Glance=(Friend ? -.48f:.45f)*(Focus ? .24f:.68f+.28f*React);
     F.Pitch=Focus ? -.45f+.06f*React:-.023f-.049f*React;

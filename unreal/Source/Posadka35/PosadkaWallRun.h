@@ -9,7 +9,7 @@ using PosadkaChapters::Reading;
 using Foley::Event;
 namespace Road=PosadkaMothersYard::Road;
 using PosadkaMothersYard::Distance;
-enum class Phase {Idle,Arrival,Select,Listen,Miss,Voices,Choose,Copy,Walk,Review};
+enum class Phase {Idle,Arrival,Select,Listen,Miss,Voices,Choose,Copy,Walk,Preview,Review};
 enum class Voice {None,Tsarev,Utug,Viper,Dyusha};
 struct Order
 {
@@ -45,6 +45,7 @@ struct Order
 struct Take : Order
 {
     Phase Now=Phase::Idle;
+    PosadkaChapters::RetryLine Retry;
     int Channel=0;
     double T=0.,Clock=0.,Pressed=0.;
     bool Hit=false,Assist=false,Fire=false,Read=false,Truth=false;
@@ -60,7 +61,7 @@ struct Take : Order
         case Phase::Listen:return Channel==3 ? Event::Difference:Channel==2 ? Event::Pipe:Event::Wall;
         case Phase::Miss:return Event::Miss;
         case Phase::Voices:return Event::Voices;
-        case Phase::Copy:return Pick==2 ? Event::Edit:Event::Full;
+        case Phase::Preview:case Phase::Copy:return Pick==2 ? Event::Edit:Event::Full;
         case Phase::Walk:return Event::Walk;
         default:return Event::Arrival;
         }
@@ -84,7 +85,7 @@ struct Take : Order
     int Part() const
     {
         if (Now==Phase::Voices) return std::min(3,int((T+1.e-6)/2.));
-        if (Now==Phase::Arrival || Now==Phase::Copy) return T+1.e-6>=2.;
+        if (Now==Phase::Arrival || Now==Phase::Copy || Now==Phase::Preview) return T+1.e-6>=2.;
         if (Now==Phase::Walk) return T+1.e-6>=1.6;
         return 0;
     }
@@ -96,6 +97,7 @@ struct Take : Order
         case Phase::Voices:return Part()==0 ? Voice::Viper:Part()==1 ? Voice::Dyusha:
             Part()==2 ? Voice::Tsarev:Voice::Utug;
         case Phase::Miss:return Voice::Utug;
+        case Phase::Preview:return !Part() ? Voice::Viper:Pick==2 ? Voice::None:Voice::Dyusha;
         case Phase::Copy:return Part() ? Voice::Utug:Voice::Tsarev;
         case Phase::Walk:return Part() ? Voice::Tsarev:Voice::Utug;
         default:return Voice::None;
@@ -123,14 +125,21 @@ struct Take : Order
             !Mask ? "Найди спад компрессора на обеих записях.":
             Mask==1 ? "Стена готова. Найди тот же спад у трубы.":"Труба готова. Найди тот же спад у стены.";
         case Phase::Listen:
-            if (Hit && Channel==3) return T<3.34 ? "Мотор стих. Слушай.":
-                T<4.22 ? "Справа звякнули ключи.":"Слева ответили железом.";
+            // В режиме помощи звук идёт по часам дорожки даже до нажатия E.
+            if (Channel==3 && (Assist || Hit) && T+1.e-6>=CueTime())
+            {
+                if (T+1.e-6>=5.) return Hit ? "Спад отмечен.":"Оба звука на записи. Подтверди метку.";
+                if (T+1.e-6<3.34) return "Мотор стих. Слушай.";
+                return T+1.e-6<4.22 ? "Справа звякнули ключи.":"Слева ответили железом.";
+            }
             return Hit ? "Спад отмечен." :
             Channel==3 ? "Приглуши мотор перед звоном ключей.":"Поставь метку, когда стихнет компрессор.";
         case Phase::Miss:return "Давай придержу. Слушай, как он сдувается.";
         case Phase::Voices:return Part()==0 ? "С неё за охрану. Потом ворота открою.":
             Part()==1 ? "Вайпер, я за свой бокс уже отдал.":Part()==2 ?
             "Стой. Второй — Дюша. Тоже платит.":"Маме дать послушать? Она его знает.";
+        case Phase::Preview:return !Part() ? "С неё за охрану. Потом ворота открою.":
+            Pick==2 ? "В копии на месте второго голоса пауза.":"Вайпер, я за свой бокс уже отдал.";
         case Phase::Choose:return "Оригинал останется у Царёва. Что передать Утюгу?";
         case Phase::Copy:return Pick==1 ? (Part() ? "Сначала спрошу Дюшу.":"Держи весь дубль. Не выкладывай.") :
             (Part() ? "Оставь паузу. Сам доскажет.":"Тут только Вайпер. Дюшу вырезал.");
@@ -153,11 +162,14 @@ struct Take : Order
         }
         if (Now==Phase::Miss)
         {
-            if (Key==1) {Cut(Phase::Select);return;}
-            if (Key==2 || E) {Assist=Key==2;Cut(Phase::Listen);return;}
+            using Line=PosadkaChapters::RetryLine;
+            const auto Next=Retry.Read(T+std::min(.1,Dt),Key,E,true,Line::WorkshopMs);
+            if (Next==Line::Action::Change) {Assist=false;Cut(Phase::Select);return;}
+            if (Next!=Line::Action::None) {Assist=Next==Line::Action::Assist;Cut(Phase::Listen);return;}
         }
         if (Now==Phase::Choose && Key==3) {Cut(Phase::Voices);return;}
         if (Now==Phase::Choose && (Key==1 || Key==2)) {Pick=Key;Cut(Phase::Copy);return;}
+        if (Now==Phase::Review && Key==2) {Cut(Phase::Preview);return;}
         if (Now==Phase::Review && Key==1) {Pick=0;Cut(Phase::Choose);return;}
         const double Step=std::min(.1,Dt);
         T+=Step;Clock+=Step;
@@ -174,6 +186,7 @@ struct Take : Order
         else if (Now==Phase::Voices && At>=8.) Cut(Phase::Choose);
         else if (Now==Phase::Copy && At>=4.) Cut(Phase::Walk);
         else if (Now==Phase::Walk && At>=3.2) Cut(Phase::Review);
+        else if (Now==Phase::Preview && At>=4.) Cut(Phase::Review);
     }
 };
 }

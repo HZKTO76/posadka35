@@ -84,7 +84,7 @@ Reading Choose(const Reading& Before,int Pick)
     const bool Single=Before.OptionsNow().Count()==1;
     for (int Hz:{30,60,120})
     {
-        Rehearsal Game{Before,true};
+        Rehearsal Game;Game.Book=Before;Game.Open=true;
         const auto Press=[&](int Key,bool RightHero)
         {
             return Game.Step(1./Hz,true,false,false,Single && Key==1,false,Key,false,RightHero);
@@ -214,7 +214,7 @@ void Play(const Reading& Start,int Key,bool Take)
         for (int Sound:{1,2,3})
         {
             const auto Stage=Choose(C,Sound);
-            if (Take) assert(Text(Stage.Recall()).find("пятака")!=Text::npos);
+            if (Take) assert(Text(Stage.Recall()).find(Sound==3 ? "пятаком":"пятака")!=Text::npos);
             for (int Pick=1;Pick<=1+int(Take);++Pick) Concert(Stage,Start,Pick);
         }
     }

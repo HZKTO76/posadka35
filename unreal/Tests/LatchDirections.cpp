@@ -121,7 +121,7 @@ void Run(int Hz,int Mom,int Home,bool Edited,int Pick,int Width,int Height)
             Draw(V.Line());assert(H.Has("СЕЙЧАС")==V.Window());Signals+=V.Window();Step();
         }
         assert(Signals==Hz*4/10);
-        Draw("Помощь");Step(2);
+        Draw("Помощь");Step(2);Draw("[2");Wait(Phase::Miss);
         for (;Help<6*Hz;++Help) {Draw("Стукнуть с Царёвым");Step();}
         Step(0,true);Wait(Phase::First);Wait(Phase::Second);
     }

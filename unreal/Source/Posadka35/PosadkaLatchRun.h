@@ -47,6 +47,7 @@ struct Order
 struct Take : Order
 {
     Phase Now=Phase::Idle;
+    PosadkaChapters::RetryLine Retry;
     double T=0.,Clock=0.;
     bool Early=false,Assist=false,Fire=false,Neighbour=false,Edited=false,Honest=false;
     Order Progress() const {return *this;}
@@ -159,10 +160,16 @@ struct Take : Order
             if (Key==3 && Evidence()) {Pick=3;Cut(Phase::Answer);return;}
             if (!Key && E) {Cut(Phase::Replay);return;}
         }
-        if ((Now==Phase::Warn || Now==Phase::Miss || Now==Phase::Wait || Now==Phase::Review) && Key==1)
+        if ((Now==Phase::Warn || Now==Phase::Wait || Now==Phase::Review) && Key==1)
             {Choose();return;}
         if (Now==Phase::Warn && !Key && E && T+1.e-6>=.8) {Pick=2;Cut(Phase::Answer);return;}
-        if (Now==Phase::Miss && (Key==2 || (!Key && E))) {Assist=Key==2;Cut(Phase::Wait);return;}
+        if (Now==Phase::Miss)
+        {
+            using Line=PosadkaChapters::RetryLine;
+            const auto Next=Retry.Read(T+std::min(.1,Dt),Key,E,true,Line::WorkshopMs);
+            if (Next==Line::Action::Change) {Choose();return;}
+            if (Next!=Line::Action::None) {Assist=Next==Line::Action::Assist;Cut(Phase::Wait);return;}
+        }
         if (Now==Phase::Wait && !Key && E) {Cut(Phase::First);return;}
         if (Now==Phase::First && !Assist && E && !Early)
         {

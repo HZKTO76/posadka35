@@ -49,6 +49,7 @@ struct Order
 struct Take : Order
 {
     Phase Now=Phase::Idle;
+    PosadkaChapters::RetryLine Retry;
     double T=0.,Clock=0.;
     bool Assist=false,Marked=false,Jammed=false,Share=false,Wrong=false;
     Order Progress() const {return *this;}
@@ -160,13 +161,19 @@ struct Take : Order
                 Item=0;Step=1;Cut(Phase::Return);return;
             }
         }
-        if (Now==Phase::Offer || Now==Phase::Miss)
+        if (Now==Phase::Offer)
         {
-            const bool Retry=Now==Phase::Miss;
-            if (Key==(Retry ? 1:2)) {Step=3;Cut(Phase::Choose);return;}
-            if (Retry ? Key==2 || (!Key && E):Key==1)
+            if (Key==2) {Step=3;Cut(Phase::Choose);return;}
+            if (Key==1) {Assist=Marked=false;Cut(Phase::Roll);return;}
+        }
+        if (Now==Phase::Miss)
+        {
+            using Line=PosadkaChapters::RetryLine;
+            const auto Next=Retry.Read(T+std::min(.1,Dt),Key,E,true,Line::WorkshopMs);
+            if (Next==Line::Action::Change) {Step=3;Cut(Phase::Choose);return;}
+            if (Next!=Line::Action::None)
             {
-                Assist=Retry && Key==2;Marked=false;Cut(Phase::Roll);return;
+                Assist=Next==Line::Action::Assist;Marked=false;Cut(Phase::Roll);return;
             }
         }
         if (Now==Phase::Roll && !Marked && !Assist && !Key && E)

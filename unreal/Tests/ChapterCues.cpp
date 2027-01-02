@@ -106,7 +106,7 @@ void Check(const PosadkaMothersYard::Take& V)
 }
 void Check(const PosadkaWall::Take& V)
 {
-    const char* Names[]{"Idle","Arrival","Select","Listen","Miss","Voices","Choose","Copy","Walk","Review"};
+    const char* Names[]{"Idle","Arrival","Select","Listen","Miss","Voices","Choose","Copy","Walk","Preview","Review"};
     Verify(V,43,Duration(V.Sound()),Names);
 }
 void Check(const PosadkaLatch::Take& V)
