@@ -36,7 +36,7 @@ constexpr Limits Cases[]={
     {"slope",     {2.55f,2.75f},{1.f,.2f}},
     {"gone",      {.01f,.01f}, {.01f,.05f}},
     {"lost_edge", {.05f,.01f}, {.5f,.15f}},
-    {"miss",      {5.45f,1.5f},{.65f,.75f}}
+    {"miss",      {5.45f,.20f},{.65f,.75f}}
 };
 static_assert(std::size(Cases)==Count);
 

@@ -204,6 +204,12 @@ void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Ro
             assert(T.Deep<1.f && T.High<1.5f && T.Contacts>0);
             assert(T.Slip<625.f && T.Knee<825.f);
         }
+        if (Road.Kind==Miss)
+        {
+            assert(T.Deep<(J ? .20f:5.45f) && T.High<.75f);
+            assert(T.Knee<520 && T.Slip<475);
+        }
+        if (Road.Kind==Lost) assert(T.Deep<.01f && T.High<(J ? .45f:6.25f));
 #endif
         std::printf("%d,%d,%d,%s,%d,%.2f,%.2f,%.1f,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d\n",
             int(Friend),Hz,Spin,Names[Road.Kind],Road.Side,100*Road.Height,100*Road.Shift,100*Road.Grade,

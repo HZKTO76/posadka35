@@ -74,6 +74,7 @@ class Feet
         // пополам. Второй луч всегда проверяет противоположную площадку.
         Floor Banks[2]{};
         int Upper=0;
+        float Uncertain=-1,Recovery=1;
         float Left=0,Right=0;
 
         template<class Trace>
@@ -124,6 +125,12 @@ class Feet
         Patch Read(const State& S,const Vec* Goal,const Floor* F,bool Travel,float Gap,
                    const Axes* Boot,float Transfer)
         {
+            const bool Missing=!F[0].Hit || !F[1].Hit;
+            if ((!Travel && (Missing || Uncertain>=0.f)) || (!F[0].Hit && !F[1].Hit))
+            {
+                *this=Curb{};
+                return {};
+            }
             // На короткой остановке у кромки сохраняем затухание.
             // Новый образец берём только после полной остановки.
             if (S.Air>0.f || S.Current==Mode::Pivot) {Life=0;return {};}
@@ -137,7 +144,7 @@ class Feet
             if (!Travel && S.Current==Mode::Rest && !Keep)
             {
                 const bool Refine=Life==Duration && S.Distance==0 && S.YawStep==0;
-                Life=0;
+                Life=0; Uncertain=-1; Recovery=1.f;
                 const Vec D{Goal[0].X-Goal[1].X,0,Goal[0].Z-Goal[1].Z};
                 const float Rise=F[0].Height-F[1].Height;
                 const int H=Rise<0;
@@ -184,13 +191,28 @@ class Feet
             Surface.Axis=Rotate(Side,-Angle);
             Surface.N=Rotate(Normal,-Angle)*(1.f/Normal.Y);
             Surface.Top=float(Z-S.At.Z)*.01f+Base.Dot(Normal)/Normal.Y;
+            bool Confirmed=false;
             for(int I:{0,1})
             {
+                if (!F[I].Hit) continue;
                 const Vec P{Goal[I].X,0,Goal[I].Z};
                 const float D=P.Dot(Surface.Axis)-Base.Dot(Side);
                 const float Below=Surface.Top+Gap-P.Dot(Surface.N)-F[I].Height;
+                if (D+Half>0.f && std::abs(Below)<.012f) Confirmed=true;
                 if (Below>.03f && D+Half>.03f) {Life=0; return {};}
             }
+            // При промахе не достраиваем пол за пределом тротуара.
+            // Возвращаем опору только по новому попаданию в ту же верхнюю
+            // плоскость. Иначе через 75 мс окончательно забываем край.
+            if (Confirmed) Uncertain=-1;
+            else if (Missing || Uncertain>=0.f)
+            {
+                Recovery=0;
+                Uncertain=std::max(0.f,Uncertain)+S.Dt;
+                if (Uncertain>.075f) Life=0;
+                return {};
+            }
+            Recovery=std::min(1.f,Recovery+S.Dt/.05f);
             Surface.Offset=-Base.Dot(Side)+Half;
             // Вдоль бордюра следуем площадке ещё часть шага. Когда
             // уходим поперёк, быстрее переходим к текущим пробам.
@@ -198,10 +220,10 @@ class Feet
             const float Across=Smooth((std::abs(Surface.Offset)-.08f)/.18f);
             const float Fade=.24f-.12f*Across;
             const float Weight=Smooth((Life-RollTime-.12f*Across)/Fade);
-            Surface.Weight=Weight*Smooth((.80f-.22f*Across-Distance)/.20f);
+            Surface.Weight=Recovery*Weight*Smooth((.80f-.22f*Across-Distance)/.20f);
             // Подошва может пересечь край на 18 см раньше лодыжки.
             // Вдоль подтверждённой грани отдельно учитываем носок и пятку.
-            const float Along=Smooth((.09f-std::abs(Surface.Offset))/.04f)*Smooth(Life/.15f)
+            const float Along=Recovery*Smooth((.09f-std::abs(Surface.Offset))/.04f)*Smooth(Life/.15f)
                 *Smooth((1.f-Distance)/.20f);
             const float Age=Duration-Life;
             const float Start=Smooth(Age/.035f)*Smooth((.14f-Age)/.065f);
@@ -355,7 +377,6 @@ public:
             Pivot=std::fmod(std::min(std::ceil(Pivot),Pivot+5.f*Dt),2.f);
 
         Floor Surface[2];
-        bool ValidFloor=true;
         Vec Goal[2];
         float Planted[2],Inside[2],Raised[2],HeelLift[2];
         Axes Boot[2];
@@ -502,8 +523,7 @@ public:
             HeelLift[I]=SwingFoot(S,I,Goal[I]);
             Pair[I].Gap=1.f;
         }
-        Floor Hits[2];
-        Edge.Probe(S,Goal,Hits,Sample);
+        Edge.Probe(S,Goal,Surface,Sample);
         // На первом видимом кадре стоящего героя нет предыдущей
         // опоры для интерполяции. Начинаем сразу с измеренного пола.
         // При движении и приземлении сохраняем обычную инерцию.
@@ -514,10 +534,13 @@ public:
         {
             const Vec A=Goal[I];
             auto& P=Pair[I];
-            const Floor F=Hits[I];
+            const Floor F=Surface[I];
             const bool Safe=F.Hit && std::abs(F.Height)<=.185f && F.Normal.Y>=.75f && F.Normal.Valid(1.01f);
-            if (Safe) Surface[I]=F;
-            else ValidFloor=false;
+            if (!Safe)
+            {
+                Surface[I].Hit=false;
+                if (F.Hit) Edge={};
+            }
             P.Height+=Response*((Safe ? F.Height:0.f)-P.Height);
             P.Normal=(P.Normal*(1.f-Response)+(Safe ? F.Normal:Vec{0,1,0})*Response).Unit();
             const float Ground=Contact*(1.f-Smooth((A.Y-.11f)/.13f));
@@ -530,9 +553,8 @@ public:
             FloorRise[I]=P.Height*Ground;
         }
         const float Gap=.01f*std::clamp(GapCm,0.f,4.f);
-        if (!ValidFloor) Edge={};
         const float Transfer=Travel ? 1.f:1.f-Smooth(StopTime/.16f);
-        const auto Patch=ValidFloor ? Edge.Read(S,Goal,Surface,Travel,Gap,Boot,Transfer):Curb::Patch{};
+        const auto Patch=Edge.Read(S,Goal,Surface,Travel,Gap,Boot,Transfer);
         for(int I:{0,1})
         {
             Vec& A=Goal[I];
