@@ -74,18 +74,23 @@ inline bool Visible(const Take& V,int I)
 }
 template<class Lamp> inline constexpr auto Lights()
 {
-    return std::array<Lamp,7>{{
+    return std::array<Lamp,8>{{
         {{-119.,17.,176.},.28f,.56f,1.f,416.f,398.f,false},
         {{92.,116.,209.},1.f,.56f,.26f,396.f,350.f,false},
         {{94.,-62.,185.},.86f,.73f,.59f,91.f,311.f,false},
         {{-35.,201.,179.},1.f,.42f,.16f,137.f,229.f,false},
         {{-109.,-168.,48.},1.f,.26f,.08f,95.f,132.f,false},
         {{-98.,-119.,149.},.18f,.39f,1.f,268.f,353.f,false},
-        {{19.,41.,86.},1.f,.82f,.63f,6.f,45.f,false}
+        {{19.,41.,86.},1.f,.82f,.63f,6.f,45.f,false},
+        {{268.,-5.,126.},.66f,.83f,1.f,29.f,87.f,false}
     }};
 }
 inline float Dimmer(const Take& V,int I)
 {
+    // Скользящий свет проходящего состава на латуни. Следующий
+    // отблеск у окна приходит уже после склейки на ладонь.
+    if (I==7) return V.Now==Phase::Source && V.Pick==1 ?
+        PosadkaFace::Beat(float(V.T),7.48f,7.98f,8.30f,8.76f):0.f;
     if (I==6) return V.Now==Phase::After ? .82f:.08f;
     if (I==4) return .78f+.06f*float(std::sin(9.2*V.Clock));
     if (I==5) return V.Now==Phase::Listen ? .1f+.7f*PosadkaFace::Beat(float(V.T),.1f,.8f,1.03f,2.5f):.1f;

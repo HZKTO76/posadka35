@@ -55,7 +55,7 @@ static unsigned long long Run(int Plan,int Hz)
     const auto Parts=M.StarletParts;
     const auto Lights=M.StarletLights;
     const auto* Eye=M.StarletEye;
-    assert(Parts.Num()==X::Total && Lights.Num()==7 && M.Stage.Guests.empty() && !M.SpotCars.Num());
+    assert(Parts.Num()==X::Total && Lights.Num()==8 && M.Stage.Guests.empty() && !M.SpotCars.Num());
     unsigned long long Seen=0;
     int Gap=0,Lift=0,Shown=0,Marked=0,Taps=0;
     bool Closed=false;
@@ -83,6 +83,10 @@ static unsigned long long Run(int Plan,int Hz)
                 assert(Parts[X::TearOff]->Rotation.Pitch==Card->Rotation.Pitch);
             }
         }
+        const auto Glint=X::Dimmer(V,7);
+        assert(Glint>=0.f && Glint<=1.f);
+        if (V.Pick!=1 || V.Now!=X::Phase::Source) assert(Glint==0.f);
+        else if (V.T>=8.1 && V.T<=8.3) assert(Glint>.99f);
         Gap+=V.Window();
         Shown+=Paper;
         Marked+=Parts[X::TearOff]->Visible;

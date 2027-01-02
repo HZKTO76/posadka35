@@ -58,7 +58,7 @@ inline Shot Camera(const Take& V)
         if (I==1) return Close(false,721);
         if (V.Pick==1 && V.T>Exit::ReleaseMs*.001+.04) return Palm(0.);
         if (V.Pick==1 && V.T>=7.76)
-            return {{111.,-201.,140.},{247.,23.,123.},58.,1791};
+            return {{229.,-45.,121.},{282.,22.,101.},45.,1791};
         if (V.Pick==1) return {{117.,-51.+14.*K,117.},{21.,13.,144.},53.,722};
         return Close(true,723);
     case Phase::Listen:

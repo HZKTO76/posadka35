@@ -26,7 +26,7 @@ def render(args):
     for obj in list(scene.objects):
         if obj.type == 'LIGHT':
             bpy.data.objects.remove(obj, do_unlink=True)
-    lamps = [op('Свет', bpy.data.lights.new('Лампа', 'POINT')) for _ in range(7)]
+    lamps = []
     commands = [[exe.resolve(), args.data] for exe in (args.before, args.after)]
     parts = meshes(args.data)
     size = 4 + 24*sum(n for _, n in parts)
@@ -36,10 +36,15 @@ def render(args):
         for frame in range(3):
             for side, src in enumerate((old, new)):
                 row = list(map(float, src.readline().split()))
-                if len(row) != 4+7*len(lamps):
+                count, extra = divmod(len(row)-4, 7)
+                if extra or count < 1:
                     raise ValueError('Неверный кадр №79')
                 i = 4
-                for lamp in lamps:
+                while len(lamps) < count:
+                    lamps.append(op('Свет', bpy.data.lights.new('Лампа', 'POINT')))
+                for lamp in lamps[count:]:
+                    lamp.data.energy = 0.
+                for lamp in lamps[:count]:
                     lamp.location = point(row[i:i+3])
                     lamp.data.color = row[i+3:i+6]
                     lamp.data.energy, lamp.data.shadow_soft_size = row[i+6]/9., .07
