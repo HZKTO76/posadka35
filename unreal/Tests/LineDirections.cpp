@@ -62,6 +62,11 @@ int main()
             if (Pick==1)
             {
                 Draw(Flag ? "До перекрытия":"30 км/ч");V.Elapsed=X::Deadline;Draw("30 км/ч");
+                if (Flag)
+                {
+                    V.Turned=false;O.Closed=true;Draw("Пост закрыт");
+                    V.Turned=true;Draw("в укрытии");O.Closed=false;
+                }
                 O.Result=X::Pass::Layby;M.Pursuit.Stars=2;M.Pursuit.InSight=true;Draw("видят");
                 M.Pursuit.InSight=false;M.Pursuit.Lost=1.98;Draw("две секунды");
                 M.Pursuit.Lost=2.;Draw("Сменить");M.Pursuit={};

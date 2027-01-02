@@ -5,7 +5,7 @@
 
 namespace PosadkaLine
 {
-enum class Beat {None,Start,Highway,Yard,Garage,Lost,Call};
+enum class Beat {None,Start,Highway,Yard,Garage,Lost,Call,Detour};
 enum class Voice {None,Tsarev,Utug,Batya};
 struct Word {Voice Actor; const char* Id; const char* Text; bool Silent=false;};
 inline constexpr double SlotSeconds=3.;
@@ -30,7 +30,7 @@ inline constexpr Word Sheet[]={
 };
 inline constexpr int Parts(Beat Part)
 {
-    return Part==Beat::Call ? 4:Part>=Beat::Start && Part<=Beat::Lost ? 1:0;
+    return Part==Beat::Call ? 4:((Part>=Beat::Start && Part<=Beat::Lost) || Part==Beat::Detour) ? 1:0;
 }
 inline Word Cue(Beat Part,int Slot,const PosadkaChapters::Reading& B,int Pick)
 {
@@ -39,6 +39,7 @@ inline Word Cue(Beat Part,int Slot,const PosadkaChapters::Reading& B,int Pick)
     {
     case Beat::Start:return Sheet[0];
     case Beat::Highway:return Sheet[B.ExitOrder ? 1:2];
+    case Beat::Detour:return Sheet[2];
     case Beat::Yard:return Sheet[B.LetterIntact ? 3:B.First(53) ? 4:5];
     case Beat::Garage:return Sheet[B.FatherRow() ? 6:B.Extra(45) ? 7:8];
     case Beat::Lost:return Sheet[9];

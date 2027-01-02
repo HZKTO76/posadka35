@@ -76,8 +76,14 @@ bool APosadkaMode::TickLine(float Dt,bool Map)
         if (Heat && !Pursuit.Stars && !Pursuit.StartBank(Heat,false,At.X,At.Y)) return false;
         // При самостоятельном нарушении игрока до развилки не сбрасываем контакт.
         if (Pursuit.Stars<Heat) Pursuit.SetStars(Heat);
-        O.Started=true;V.Turned=true;V.Elapsed=0.;
-        if (!Overlay) V.Offer(O.Pick==1 ? Beat::Highway:O.Pick==2 ? Beat::Yard:Beat::Garage);
+        O.Started=true;V.Turned=true;V.Elapsed=O.Closed ? X::Deadline:0.;
+        if (!Overlay) V.Offer(O.Closed ? Beat::Detour:O.Pick==1 ? Beat::Highway:O.Pick==2 ? Beat::Yard:Beat::Garage);
+    }
+    // Сохраняем только переход, даже когда игрок открыл карту или пережидает погоню.
+    if (V.Turned && !O.Past() && O.Pick==1 && B.ExitOrder && !O.Closed && !V.Shortcut(B))
+    {
+        O.Closed=true;
+        if (!Overlay) V.Offer(Beat::Detour);
     }
     if (V.Turned || O.Past()) O.Stars=Pursuit.Stars;
     const bool Free=X::Clear(Pursuit.Stars,Pursuit.InSight,Pursuit.Lost);
@@ -89,6 +95,7 @@ bool APosadkaMode::TickLine(float Dt,bool Map)
             // На открытой дороге нет укрытия. Обмен допустим и дальше,
             // когда сами нашли место, где патруль потерял машину.
             O.Result=V.Shortcut(B) ? Pass::Early:Pass::Layby;
+            O.Closed=false;
         }
         else if (O.Pick==2 && Car->ContactPatch[0] && Car->ContactPatch[1] &&
                  Car->ContactPatch[2] && Car->ContactPatch[3])

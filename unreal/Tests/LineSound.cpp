@@ -35,6 +35,15 @@ double Rms(const Audio& A,int Ch,int Start,int End)
 // перехода шума фуры с левой стороны дороги на правую.
 void Cues()
 {
+    PosadkaChapters::Reading Book;
+    Book.ExitOrder=true;
+    bool Heard=false;
+    const auto Detour=Dialogue::Render(Beat::Detour,Book,1,[&](const Audio&,const Dialogue::Line& L)
+    {
+        assert(!Heard && L.StartMs==0 && L.Part.Actor==Voice::Tsarev);
+        assert(std::string_view(L.Part.Id)=="m81_swap");Heard=true;
+    });
+    assert(Heard && Detour.size()==3*96000 && Peak(Detour)>0);
     const auto Phone=Foley::Sound(Beat::Call);
     assert(Phone.size()==12*96000);
     assert(Rms(Phone,1,58,232)>750. && Rms(Phone,0,4350,4900)>Rms(Phone,1,4350,4900));
