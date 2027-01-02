@@ -1,0 +1,3 @@
+ZIP64 roundtrip: 4294967313 bytes, 18742032 compressed, SHA256 645839065625193D45085297A7A046E5438CE031ADF77B03B255D3CBADA4688B
+ZIP64 offset: entry at 4294967296, total 4294967841 bytes
+Win64 fixture passed: 3 package modes, 126 failure paths and 2 host diagnostics.
