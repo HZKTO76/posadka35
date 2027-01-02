@@ -7,6 +7,7 @@
 #include "CollisionQueryParams.h"
 #include "CollisionShape.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -47,6 +48,53 @@ unsigned APosadkaMode::DoorTargets(bool FromSeat,bool Both) const
             Mask|=1u<<(Mark.Leaf()-8);
     }
     return Mask;
+}
+
+// The visible rig, not the pawn capsule, moves through the doorway.
+// Reserve the occupied side including the step back and the entire arc
+// before committing. Recheck every tick for traffic or a moving character.
+bool APosadkaMode::SillClear(unsigned Mask) const
+{
+    const bool Pair=IsValid(Companion);
+    if (Mask!=(Pair ? 3u:1u) || !IsValid(Walker) || !Walker->ThirdPerson() ||
+        Car->VersionIndex()!=PosadkaLineup::Torp || Car->IsDamaged()) return false;
+    const auto& Body=Car->Body->GetComponentTransform();
+    if (Body.TransformVectorNoScale(FVector(0,0,1)).Z<.9995) return false;
+    for (int I=0;I<(Pair ? 2:1);++I)
+    {
+        const auto* Person=I ? Companion:Walker;
+        const int Sign=I ? 1:-1;
+        const auto P=Body.InverseTransformPosition(Person->GetActorLocation());
+        if ((DoorTravel[I] && !DoorWide[I]) || !Person->HasHero() || !IsValid(Car->Skin[8+I]) ||
+            std::abs(P.X-8.)>5. || std::abs(P.Y*Sign-148.5)>5. || std::abs(P.Z-91.)>4. ||
+            Body.InverseTransformVectorNoScale(Person->GetActorForwardVector()).X<.94) return false;
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(PosadkaSill),false,Car);
+        Query.AddIgnoredActor(Person);
+        const auto Blocked=[&](FVector Centre,FVector Extent)
+        {
+            return GetWorld()->OverlapBlockingTestByChannel(Body.TransformPosition(Centre),Body.GetRotation(),ECC_Pawn,
+                FCollisionShape::MakeBox(Extent),Query);
+        };
+        if (Blocked(FVector(-3.,Sign*132.,97.),FVector(62.,55.,89.))) return false;
+        // Neither landing may hang over a ditch or be on top of a kerb.
+        for (double Out:{142.,164.})
+        {
+            const auto Ground=Body.TransformPosition(FVector(-28.,Sign*Out,0));
+            FHitResult Hit;
+            if (!GetWorld()->LineTraceSingleByChannel(Hit,Ground+FVector(0,0,12),Ground-FVector(0,0,12),
+                    ECC_Pawn,Query) || Hit.bStartPenetrating || Hit.ImpactNormal.Z<.98 ||
+                std::abs(Hit.ImpactPoint.Z-Ground.Z)>2.) return false;
+        }
+        auto H=PosadkaDoorway::TorpAxis(8+I);
+        H.Wide=true;
+        for (bool Mirror:{false,true})
+        {
+            const auto Box=H.Sweep(1.,Mirror);
+            const FVector A(Box.Min.X,Box.Min.Y,Box.Min.Z),B(Box.Max.X,Box.Max.Y,Box.Max.Z);
+            if (Blocked((A+B)*.5,(B-A)*.5)) return false;
+        }
+    }
+    return true;
 }
 
 void APosadkaMode::TickDoorExit(float Dt,PosadkaDoorway::Action Previous,bool Pressed,bool Both)
@@ -104,13 +152,16 @@ void APosadkaMode::UpdateDoorPanels(float Dt,bool ResetNow)
         // A released leaf is already in the solver's frame. Never reset
         // a swinging or free panel to the local origin.
         if (Rack.Get(Id,{}).Mode!=0) {Last=0.; continue;}
-        const double Step=Dt/PosadkaDoorway::Action::Swing;
+        if (!Last) DoorWide[I]=Requested && Boarding.Through;
+        const double Step=Dt/(DoorWide[I] ? .78:PosadkaDoorway::Action::Swing);
         const double Goal=Requested ? Boarding.Stroke():0.;
         double T=Reset || Rack.Broken(Id) ? 0.:std::clamp(Goal,Last-Step,Last+Step);
         if (!T && !Last) continue;
-        const auto Axis=PosadkaDoorway::TorpAxis(Id);
+        auto Axis=PosadkaDoorway::TorpAxis(Id);
+        Axis.Wide=DoorWide[I];
         const auto& Body=Car->Body->GetComponentTransform();
-        const FCollisionQueryParams Query(SCENE_QUERY_STAT(PosadkaDoorSwing),false,Car);
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(PosadkaDoorSwing),false,Car);
+        if (Axis.Wide && IsValid(I ? Companion:Walker)) Query.AddIgnoredActor(I ? Companion:Walker);
         const auto Blocked=[&](const PosadkaDoorway::Bounds& B)
         {
             const FVector Low(B.Min.X,B.Min.Y,B.Min.Z),High(B.Max.X,B.Max.Y,B.Max.Z);
@@ -119,7 +170,8 @@ void APosadkaMode::UpdateDoorPanels(float Dt,bool ResetNow)
                 FCollisionShape::MakeBox((High-Low)*.5),Query);
         };
         const double Want=PosadkaDoorway::Action::Ease(T);
-        const double Free=Axis.Free(Want,Blocked);
+        // SillClear already checked the complete arc this tick.
+        const double Free=Boarding.Through && Requested ? Want:Axis.Free(Want,Blocked);
         if (Free<Want)
         {
             // Keep the clock at the obstruction. If a pedestrian moves

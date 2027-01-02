@@ -157,6 +157,7 @@ int main()
 {
     CheckBoarding();
     CheckDoorSwing();
+    CheckSill();
     CheckRescueCancel();
     for (int side:{-1,1}) for (bool rear:{false,true})
     {

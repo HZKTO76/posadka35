@@ -19,10 +19,11 @@ struct Hinge
 {
     int Leaf;
     Point Pin;
+    bool Wide=false;
     int Side() const {return Leaf%2 ? 1:-1;}
     bool Rear() const {return Leaf>=10;}
     // A partial swing while the character still stands next to the sill.
-    double Degrees(double Fraction) const {return -Side()*(Rear() ? 21.:15.)*Fraction;}
+    double Degrees(double Fraction) const {return -Side()*(Rear() ? 21.:Wide ? 65.:15.)*Fraction;}
     static constexpr double Radians=3.14159265358979323846/180.;
     template<class Aperture> static Hinge From(int Id,const Aperture& Cut)
     {

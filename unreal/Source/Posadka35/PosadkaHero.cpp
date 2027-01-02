@@ -26,6 +26,7 @@
 #include "PosadkaWaitingPose.h"
 #include "PosadkaDitchPose.h"
 #include "PosadkaDoorwayPose.h"
+#include "PosadkaSillPose.h"
 #include "PosadkaShotRelease.h"
 #include "PosadkaWardPose.h"
 #include "PosadkaWestStage.h"
@@ -172,6 +173,7 @@ struct FPosadkaHeroPose
     PosadkaActing::Release Exit;
     PosadkaDuoPose::State Duo;
     PosadkaDoorway::Pose AtDoor;
+    PosadkaSill::Frame Crossing;
     float PreviousEyes[24]{};
     PosadkaLocomotion::State Walk;
     PosadkaLocomotion::Feet Soles;
@@ -405,13 +407,15 @@ PosadkaLocomotion::Floor UPosadkaHero::GroundAt(float ForwardCm,float RightCm) c
     return {float(Hit.ImpactPoint.Z-P.Z+Pose->FloorGapCm)*.01f,{-float(N.Y),float(N.Z),float(N.X)}};
 }
 
-float UPosadkaHero::DoorMotion(float Progress,const FVector& WorldMark,bool bAtPanel,float DeltaSeconds,const FVector& Inward)
+float UPosadkaHero::DoorMotion(float Progress,const FVector& WorldMark,bool bAtPanel,float DeltaSeconds,const FVector& Inward,
+                                const PosadkaSill::Frame& Crossing)
 {
     if (!Ready() || Pose->bSeated) return 0.f;
     const auto P=GetComponentTransform().InverseTransformPosition(WorldMark);
     const auto N=GetComponentTransform().InverseTransformVectorNoScale(Inward);
     PosadkaRig::Vec Normal{-float(N.Y),0,float(N.X)};
     if (Normal.Size2()>.25f) Normal=Normal.Unit(); else Normal={};
+    Pose->Crossing=Crossing;
     Pose->AtDoor.Track(Progress,{-.01f*float(P.Y),.01f*float(P.Z),.01f*float(P.X)},bAtPanel,DeltaSeconds,Normal);
     return Pose->AtDoor.Bend();
 }
@@ -766,7 +770,11 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         {
             return GroundAt(100.f*Point.Z,-100.f*Point.X);
         });
-    if (bAtDoor) S.AtDoor.Hand(Matrices);
+    if (bAtDoor)
+    {
+        S.AtDoor.Hand(Matrices);
+        S.Crossing.Apply(S.Data->Clips,Matrices);
+    }
     if (bTurn)
     {
         const auto& BodyPart=S.Shoes.Skin(S.Garment ? *S.Garment:Sections[PosadkaRig::Body]);

@@ -218,3 +218,54 @@ static void CheckRescueCancel()
     }
     std::printf("Ditch F: %d rescue cancellations with independent boarding OK\n",runs);
 }
+
+static void CheckSill()
+{
+    int Scenarios=0;
+    for (int Hz:{30,60,120}) for (int Case=0;Case<12;++Case)
+    {
+        Pair P(PosadkaLineup::Torp,true);
+        auto& Mode=P.Mode;
+        PanelComponent Panels[2];
+        P.First.Rotation.Yaw=P.Second.Rotation.Yaw=0.;
+        P.First.Position.X=P.Second.Position.X=8.;
+        for (int I=0;I<2;++I) P.Car.Skin[8+I]=Panels+I;
+        if (Case==1) Mode.Companion=nullptr;
+        if (Case==2) Mode.World.LeftWall=135.;
+        if (Case==3) P.First.Rotation.Yaw=120.;
+        if (Case==4) P.Car.Damaged=true;
+        if (Case==5) P.First.ToggleView();
+        if (Case==6) P.First.Position.X=17.;
+        if (Case==8) Mode.World.Floor=false;
+        if (Case==9) Mode.World.Probe.ImpactPoint.Z=8.;
+        if (Case==10) Mode.World.Probe.ImpactNormal.Z=.80;
+        if (Case==11) Mode.World.RightWall=155.;
+        const bool Long=Case<2 || Case==7;
+        P.PC.Keys=0;
+        const float Dt=1.f/Hz;
+        const int End=Long ? 31*Hz/10:Hz;
+        for (int I=0;I<=4*Hz;++I)
+        {
+            const auto Prev=Mode.Boarding;
+            Mode.Boarding={};
+            if (Mode.Walker) Mode.TickBoarding(Dt,Prev,I==0 || (Case==7 && I==2*Hz));
+            Mode.UpdateDoorPanels(Dt);
+            if (!I) assert(Mode.Boarding.Through==Long);
+            if (Long && I==2*Hz)
+            {
+                assert(std::abs(Panels[0].Pose.Turn.Yaw-65.)<.001);
+                if (Case==1) assert(!Panels[1].Changes);
+                else assert(std::abs(Panels[1].Pose.Turn.Yaw+65.)<.001);
+            }
+            if (I<End) assert(Mode.Walker);
+            if (I==End && Case!=7) assert(!Mode.Walker && P.PC.Pawn==&P.Car);
+            if (I==End && Long && Case!=7) assert(Panels[0].Pose.Turn.Yaw>64.);
+            if (Case==7 && I==3*Hz) assert(Mode.Boarding.Reversing);
+            if (!Long) assert(Panels[0].Pose.Turn.Yaw<=15.);
+        }
+        assert((Mode.Walker!=nullptr)==(Case==7));
+        if (Long) assert(!Panels[0].Pose.Turn.Yaw && !Panels[1].Pose.Turn.Yaw);
+        ++Scenarios;
+    }
+    std::printf("Sill: %d manual transfers, paired and solo, cancellation and short paths OK\n",Scenarios);
+}

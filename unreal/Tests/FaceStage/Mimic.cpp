@@ -11,6 +11,7 @@
 #include "PosadkaTermsPose.h"
 #include "PosadkaDitchPose.h"
 #include "PosadkaDoorwayPose.h"
+#include "PosadkaSillPose.h"
 #include "PosadkaShotRelease.h"
 #include "PosadkaWardPose.h"
 #include "PosadkaWestStage.h"
@@ -185,7 +186,7 @@ struct UPosadkaHero
     FVector GetComponentLocation()const{return Transform.Location;}
     PosadkaLocomotion::Root FootOrigin()const;
     PosadkaLocomotion::Floor GroundAt(float,float)const;
-    float DoorMotion(float,const FVector&,bool,float,const FVector&);
+    float DoorMotion(float,const FVector&,bool,float,const FVector&,const PosadkaSill::Frame&);
     void Advance(float,float,bool,const FVector&,float,float,bool);
     void ShowForShot();
     void SetVisibility(bool V,bool){Visible=V;}

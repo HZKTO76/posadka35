@@ -4,6 +4,7 @@
 #include "PosadkaCabin.h"
 #include "PosadkaCar.h"
 #include "PosadkaHero.h"
+#include "PosadkaSillPose.h"
 #include "PosadkaDelivery.h"
 #include "PosadkaMode.h"
 #include "Camera/CameraComponent.h"
@@ -393,6 +394,7 @@ void APosadkaWalker::Tick(float DeltaSeconds)
     // Sample each actor independently. They can stand on opposite sides,
     // or both on one side if a fence blocked the passenger exit.
     FVector DoorPoint=GetActorLocation(),Inward=FVector::ZeroVector;
+    PosadkaSill::Frame Crossing;
     bool AtPanel=false;
     float Progress=0.f;
     if (LiveMode && LiveMode->Boarding.Acting() && IsValid(LiveMode->Car) &&
@@ -406,8 +408,21 @@ void APosadkaWalker::Tick(float DeltaSeconds)
         DoorPoint=LiveMode->DoorHandle(Mark,Inward);
         AtPanel=LiveMode->FixedDoor(Mark);
         Progress=LiveMode->Boarding.Progress();
+        if (LiveMode->Boarding.Through)
+        {
+            const auto& Root=Hero->GetComponentTransform();
+            const auto Vector=[&](FVector V)
+            {
+                const auto L=Root.InverseTransformVectorNoScale(Frame.TransformVectorNoScale(V));
+                return PosadkaRig::Vec{-float(L.Y),float(L.Z),float(L.X)};
+            };
+            const auto P=Root.InverseTransformPosition(Frame.GetLocation());
+            Crossing={float(LiveMode->Boarding.Across()),this==LiveMode->Companion,
+                {-.01f*float(P.Y),.01f*float(P.Z),.01f*float(P.X)},
+                {Vector(FVector(0,-1,0)),Vector(FVector(0,0,1)),Vector(FVector(1,0,0))}};
+        }
     }
-    DoorDip=Hero->DoorMotion(Progress,DoorPoint,AtPanel,DeltaSeconds,Inward);
+    DoorDip=Hero->DoorMotion(Progress,DoorPoint,AtPanel,DeltaSeconds,Inward,Crossing);
     const bool Speaking=LiveMode && LiveMode->bStory && LiveMode->StreetTalk.Words();
     Hero->Converse(Speaking ? PosadkaFace::Passing(LiveMode->Story,
         bWaiting ? LiveMode->Story.Partner():LiveMode->Story.Lead,LiveMode->StreetTalk):PosadkaFace::Cue{});
