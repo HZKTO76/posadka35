@@ -14,9 +14,23 @@ void APosadkaHud::RiverDirection(const APosadkaMode& Mode,float Top)
     FString Place,Tip,Action;
     if (N==15)
     {
-        Place=FString::Printf(TEXT("M    Автобус   %d м      Турцентр   %d м"),
-            FMath::RoundToInt32(V.BusM),FMath::RoundToInt32(V.EndM));
-        Tip=V.BusM<36. ? TEXT("Встань сзади по ходу автобуса"):TEXT("По Ленинградской к мосту через Кубену");
+        using PosadkaRiver::Approach;
+        Place=V.BusM<0. ? FString(TEXT("M    Автобус на Ленинградской")):
+            FString::Printf(TEXT("M    К месту пуска   %d м    Турцентр   %d м"),
+                FMath::RoundToInt32(V.BusM),FMath::RoundToInt32(V.EndM));
+        Tip=TEXT("По Ленинградской к мосту через Кубену");
+        if (V.Ready)
+        {
+            switch (V.Guide)
+            {
+            case Approach::Turn: Tip=TEXT("Развернись по ходу автобуса");break;
+            case Approach::Close: Tip=TEXT("Вернись к месту за автобусом");break;
+            case Approach::Left: Tip=TEXT("Чуть левее, встань за автобусом");break;
+            case Approach::Right: Tip=TEXT("Чуть правее, встань за автобусом");break;
+            case Approach::Ahead: Tip=TEXT("Подъедь ближе к задним фонарям");break;
+            default: break;
+            }
+        }
         Action=TEXT("Помоги водителю или езжай к мосту");
         if (Mode.Walker) Action=TEXT("F    Вернись в Читырку");
         else if (V.EndM>=0. && V.EndM<=12.)
@@ -26,16 +40,17 @@ void APosadkaHud::RiverDirection(const APosadkaMode& Mode,float Top)
         }
         else if (V.Stopped && V.Ready)
         {
-            Tip=B.Extra(11) ? TEXT("3    Вызвать ребят со сходки БПАН"):TEXT("Водитель просит помочь с пуском");
+            Tip=B.Extra(11) && Mode.CanPassKey() ? TEXT("3    Вызвать ребят со сходки БПАН"):TEXT("Водитель просит помочь с пуском");
             Action=!Mode.CanPassKey() ? TEXT("Останови машину"):TEXT("E    Подать провода");
         }
-        else if (V.BusM<36. && !V.Ready) Tip=TEXT("Отъедь и вернись к автобусу");
+        else if (V.BusM>=0. && V.BusM<36. && !V.Ready) Tip=TEXT("Отъедь и вернись к автобусу");
     }
     else
     {
-        Place=N==16 ? TEXT("Турцентр    •    Красная табличка 35"):TEXT("Трап    •    Справа от ячеек");
-        Tip=FString::Printf(TEXT("M    Парковка   %d м"),FMath::RoundToInt32(V.EndM));
-        if (!Mode.ChapterRole()) Action=TEXT("Tab    Передай управление Царёву");
+        Place=N==16 ? TEXT("Турцентр    •    Красная табличка 35"):TEXT("Трап    •    Слева, если лицом к ячейкам");
+        Tip=V.EndM<0. ? FString(TEXT("M    Парковка")):FString::Printf(TEXT("M    Парковка   %d м"),FMath::RoundToInt32(V.EndM));
+        if (!Mode.ChapterRole()) Action=Mode.Walker && !Mode.CanPassKey() ? TEXT("F    К машине для смены водителя"):
+            TEXT("Tab    Передай управление Царёву");
         else if (V.EndM>32.) Action=Mode.Walker ? TEXT("Подгони Читырку ближе"):TEXT("Доедь до турцентра");
         else if (!V.Ready) Action=TEXT("Отойди на 3 м и освободи обочину");
         else if (!Mode.Walker) Action=TEXT("F    Выйди из машины у турцентра");

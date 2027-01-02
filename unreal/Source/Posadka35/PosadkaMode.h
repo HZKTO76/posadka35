@@ -800,6 +800,7 @@ public:
     bool TickRiver(float Dt);
     void RiverSound(PosadkaRiver::Cue Sound);
     void UpdateRiverWorld();
+    void PoseRiver();
     void ClearRiver();
     UPROPERTY(Transient) AActor* StrandedBus=nullptr;
     UPROPERTY(Transient) AActor* RiverStore=nullptr;

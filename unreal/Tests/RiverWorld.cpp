@@ -256,6 +256,8 @@ struct APosadkaMode
     struct {PosadkaChapters::Reading Book; bool Open=false;} Chapters;
     PosadkaRiver::Visit River;
     void UpdateRiverWorld();
+    void PoseRiver();
+    void StepRiverWorld(){UpdateRiverWorld();PoseRiver();}
     PosadkaSmoke::Yard AshYard;
     AActor* YardFence=nullptr;
     UProceduralMeshComponent *YardLeaf=nullptr,*YardGrip=nullptr;
@@ -313,10 +315,10 @@ static void Cycle(int Hz,int Pick,bool Saved)
     auto& V=S.River;
     auto& Book=S.Chapters.Book;
     S.Drive(15,-135.);
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(!S.StrandedBus && !W.Traces);
     S.Drive(15,-132.);
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     auto* BusActor=S.StrandedBus;
     CheckActor(BusActor,Bus,{408,124,131},2);
     assert(W.Traces==4 && !V.Stopped && S.RiverLamps->Visible);
@@ -329,28 +331,28 @@ static void Cycle(int Hz,int Pick,bool Saved)
     {
         W.Time=double(I)/Hz;
         bool Old=S.RiverLamps->Visible;
-        S.UpdateRiverWorld();
+        S.StepRiverWorld();
         Changes+=Old!=S.RiverLamps->Visible;
         assert(V.Stopped && V.Ready && W.Traces==4);
     }
     assert(Changes==4);
     S.Car->Location.Z+=210.;
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(!V.Ready);
     W.Time=0.;
     S.Drive(16);
     Book.Choice[15]=static_cast<unsigned char>(Pick);
     S.Car->Location=Point(Bus,-165.,-234.);
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(S.StrandedBus==BusActor && S.RiverLamps->Visible==(Pick!=1));
     S.Car->Location=Point(Bus,-176.,-234.);
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(!S.StrandedBus && !S.RiverLamps);
     S.Drive(16,-101.);
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(!S.RiverStore && !S.RiverPier);
     S.Drive(16,-99.);
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     CheckActor(S.RiverStore,Bank,{32,117,87},3);
     CheckActor(S.RiverPier,Landing,{105,70,55},2);
     assert(S.StoreDoor->Visible && S.StoreBag->Visible && S.RiverPlank->Visible);
@@ -363,7 +365,7 @@ static void Cycle(int Hz,int Pick,bool Saved)
     for (int I=0;I<=5*Hz;++I)
     {
         V.T=double(I)/Hz;
-        S.UpdateRiverWorld();
+        S.StepRiverWorld();
         assert(V.Ready && V.NearDoor && Close(V.FootM,1.38));
         assert(S.StoreDoor->Angle.Yaw<=Prev && S.StoreDoor->Angle.Yaw>=-98.);
         Prev=S.StoreDoor->Angle.Yaw;
@@ -371,10 +373,10 @@ static void Cycle(int Hz,int Pick,bool Saved)
     }
     assert(Close(Prev,-98.));
     V.Start(Beat::Street); // Отмена до подтверждения, сумка снова на месте.
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(S.StoreBag->Visible && Close(S.StoreDoor->Angle.Yaw,0.));
     V.Finish(1);
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(!S.StoreBag->Visible && Close(S.StoreDoor->Angle.Yaw,-98.));
     S.Approach(17);
     V.Start(Beat::Ramp);
@@ -383,7 +385,7 @@ static void Cycle(int Hz,int Pick,bool Saved)
     {
         V.T=double(I)/Hz;
         if (Saved && I==Hz+Hz/2) {V.Moving=true; V.FirstTap=V.T;}
-        S.UpdateRiverWorld();
+        S.StepRiverWorld();
         assert(V.AtRamp && V.Ready && !S.StoreBag->Visible && Close(S.StoreDoor->Angle.Yaw,-98.));
         Highest=std::max(Highest,S.RiverPlank->Angle.Pitch);
     }
@@ -391,17 +393,17 @@ static void Cycle(int Hz,int Pick,bool Saved)
     V.Start(Beat::Street);
     Book.Page=18;
     Book.Choice[17]=Saved ? 1:2;
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(Close(S.RiverPlank->Angle.Pitch,Saved ? 0.:22.) && !V.Ready && !S.StoreBag->Visible);
     assert(W.Traces==12 && W.Spawns==3 && W.Meshes==7);
     S.Car->Location=Point(Parking,-145.,167.);
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(W.Live()==2); // Пешеход остаётся у трапа.
     S.Drive(18,-138.);
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(W.Live()==2);
     S.Drive(18,-141.);
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(!W.Live() && !S.StoreDoor && !S.StoreBag && !S.RiverPlank);
     Clear(S);
     std::printf("%d,%d,%d,%d,%.4f,%d,%d,%d\n",Hz,Pick,Saved,Changes,Highest,W.Traces,W.Spawns,W.Meshes);
@@ -412,21 +414,21 @@ static void FootChecks()
     APosadkaMode S;
     S.Drive(16);
     S.bMap=true;
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     S.bMap=false;
     S.bGarage=true;
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     assert(!S.Scene.Traces);
     S.bGarage=false;
-    S.UpdateRiverWorld();
+    S.StepRiverWorld();
     for (int N:{16,17})
     {
         S.Approach(N);
-        S.UpdateRiverWorld();
+        S.StepRiverWorld();
         assert(S.River.Ready && (N==16 ? S.River.NearDoor:S.River.AtRamp));
         const auto Inactive=[&]()
         {
-            S.UpdateRiverWorld();
+            S.StepRiverWorld();
             assert(S.River.Ready && !S.River.OnFoot && !S.River.NearDoor && !S.River.AtRamp);
         };
         S.Player.Velocity.X=10.; Inactive(); S.Player.Velocity.X=0.;
@@ -449,9 +451,9 @@ static void Recovery()
         {
             S.Drive(N);
             auto& W=S.Scene;
-            S.UpdateRiverWorld();
+            S.StepRiverWorld();
             assert(!S.River.Ready && W.Live()==(N==15 ? 0:1));
-            S.UpdateRiverWorld();
+            S.StepRiverWorld();
             assert(S.River.Ready && W.Live()==(N==15 ? 1:2));
             Clear(S);
             ++Failed;
@@ -477,11 +479,11 @@ static void Recovery()
         const auto Goal=[&](){return N==15 ? A.StrandedBus:N==16 ? A.RiverStore:A.RiverPier;};
         for (int I=0;I<=(N==16 ? 2:1);++I)
         {
-            A.UpdateRiverWorld();
+            A.StepRiverWorld();
             auto* Old=Goal();
             if (!I) Old->Destroy();
             else (N==15 ? A.RiverLamps:N==17 ? A.RiverPlank:I==1 ? A.StoreBag:A.StoreDoor)->Alive=false;
-            A.UpdateRiverWorld();
+            A.StepRiverWorld();
             assert(!IsValid(Old) && IsValid(Goal()) && A.River.Ready);
         }
         Clear(A);
@@ -490,15 +492,15 @@ static void Recovery()
         B.Drive(N);
         const auto Here=N==15 ? Bus:N==16 ? Bank:Landing;
         B.Car->Location=Point(Here,0.,150.);
-        B.UpdateRiverWorld();
+        B.StepRiverWorld();
         assert(!B.River.Ready);
         B.Drive(N);
         B.Walker=&B.Player;
         B.Player.Location=Point(Here,0.,150.);
-        B.UpdateRiverWorld();
+        B.StepRiverWorld();
         assert(!B.River.Ready);
         B.Drive(N);
-        B.UpdateRiverWorld();
+        B.StepRiverWorld();
         assert(B.River.Ready);
         Clear(B);
     }
@@ -508,19 +510,19 @@ static void Recovery()
     {
         APosadkaMode S;
         S.Drive(N);
-        S.UpdateRiverWorld();
+        S.StepRiverWorld();
         S.Approach(N);
-        S.UpdateRiverWorld();
+        S.StepRiverWorld();
         assert(S.River.Ready);
         auto* Part=N==16 ? S.StoreDoor:S.RiverPlank;
         Part->Alive=false;
-        S.UpdateRiverWorld();
+        S.StepRiverWorld();
         assert(!S.River.Ready && !S.River.NearDoor && !S.River.AtRamp);
         S.Approach(N,3.2);
-        S.UpdateRiverWorld();
+        S.StepRiverWorld();
         assert(S.River.Ready && !(S.River.NearDoor || S.River.AtRamp));
         S.Approach(N);
-        S.UpdateRiverWorld();
+        S.StepRiverWorld();
         assert(S.River.Ready && (N==16 ? S.River.NearDoor:S.River.AtRamp));
         S.River.Start(N==16 ? Beat::Locker:Beat::Ramp);
         Clear(S);
@@ -533,10 +535,10 @@ static void Recovery()
         S.Drive(15);
         auto& Rise=Lateral ? S.Scene.Crossfall:S.Scene.Grade;
         Rise=Sign*16.;
-        S.UpdateRiverWorld();
+        S.StepRiverWorld();
         assert(!S.StrandedBus && !S.River.Ready);
         Rise=Sign*14.;
-        S.UpdateRiverWorld();
+        S.StepRiverWorld();
         assert(S.StrandedBus && S.River.Ready);
         Clear(S);
     }
@@ -554,26 +556,26 @@ static void TestWard()
         if (Bad==1) M.Scene.FailSpawn=1;
         if (Bad==2) M.Scene.FailMesh=1;
         if (Bad>=3) {M.Scene.FailRay=Bad-2;M.Scene.Error=Fault::Miss;}
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         if (Bad)
         {
             assert(!M.ClinicCart && !M.Scene.Live());
-            M.UpdateRiverWorld();
+            M.StepRiverWorld();
         }
         CheckActor(M.ClinicCart,Spot,{47,112,53},1);
         M.Chapters.Book.Page=19;
         M.Car->Location=Point(Spot,2.8,-28.);
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         assert(M.ClinicCart && M.Scene.Live()==1);
         M.Car->Location=Point(Spot,111.,-28.);
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         assert(!M.ClinicCart && !M.Scene.Live());
         M.Chapters.Book.Page=18;
         M.Car->Location=Point(Spot,0.,-28.);
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         assert(!M.ClinicCart);
         M.Car->Location=Point(Spot,4.,-28.);
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         assert(M.ClinicCart);
         Clear(M);
     }

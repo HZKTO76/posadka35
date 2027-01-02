@@ -1802,6 +1802,7 @@ void APosadkaMode::TickSession(float DeltaSeconds)
         if (IsValid(Car) && (PreviousLead!=Story.Lead || !Car->IsActorTickEnabled())) Car->RoadFace={};
         if (bStory) { TickProof(DeltaSeconds); if (!Debut.Open() && !Remix.Open()) TickPassenger(DeltaSeconds); }
         if (FairGround || FairCamera || (bChapters && Chapters.Book.Page==31)) UpdateFairWorld();
+        if (bChapters && (StrandedBus || RiverPier || RiverStore)) PoseRiver();
         if (bChapters && (BeatRide.Taken || bBeatRider)) TickBeatRider(DeltaSeconds);
         if (bChapters && (Chapters.Book.Page==22 || WestVan)) UpdateWestWorld(DeltaSeconds);
         if ((bChapters && Chapters.Book.Page==53) || YardWorks) UpdateBankYard();

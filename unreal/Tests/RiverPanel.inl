@@ -19,7 +19,23 @@ void RiverPanels(int W,int H)
             return Hud;
         };
         for (int N:{1,1,1,1,1,1,1,3,3,1,1,3,1,3,Phone}) assert(B.Record(N,true));
-        V.BusM=7.;V.EndM=200.;V.Ready=V.Stopped=true;
+        assert(!Draw().find("-1 м"));
+        const auto Stop=[&](double Ahead,double Side,int Sign=1)
+        {
+            const auto& Site=PosadkaRiver::Bus;
+            const double C=std::cos(Site.Yaw),S=std::sin(Site.Yaw);
+            V.Road(Site.X+Ahead*C-Side*S,Site.Y+Ahead*S+Side*C,Sign*C,Sign*S);
+            return Draw();
+        };
+        V.Ready=true;
+        assert(Stop(-10.,0.,-1).find("Развернись") && !V.Stopped);
+        assert(Stop(-10.,3.2).find("левее") && !V.Stopped);
+        assert(Stop(-10.,-3.2).find("правее") && !V.Stopped);
+        assert(Stop(-17.,0.).find("Подъедь") && !V.Stopped);
+        assert(Stop(-6.,0.).find("за автобусом") && !V.Stopped);
+        M.Steady=false;
+        assert(Stop(-10.,0.).find("Останови") && V.Stopped && !Draw().find("БПАН"));
+        M.Steady=true;
         assert(Draw().find("БПАН"));
         V.Start(Way==1 ? Beat::Battery:Way==2 ? Beat::Bypass:Beat::Call);
         for (int I=0;I<=2*Hz;++I)
@@ -54,7 +70,7 @@ void RiverPanels(int W,int H)
         V.Finish(Signal);
         assert(Draw().find("сумку") && B.Record(Signal,true));
         V.Start(Beat::Street);V.AtRamp=true;
-        assert(Draw().find("Помочь"));
+        assert(Draw().find("Помочь") && Draw().find("Слева"));
         V.Start(Beat::Ramp);
         for (int I=0;I<4*Hz;++I)
         {

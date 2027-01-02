@@ -6,6 +6,7 @@
 #include "PosadkaStranded.h"
 #include "PosadkaGurney.h"
 #include "Components/BoxComponent.h"
+#include "CollisionQueryParams.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -170,20 +171,9 @@ void APosadkaMode::UpdateRiverWorld()
             RiverBlock(Root,FVector(0,0,146),FVector(408,124,131));
         }
     }
-    if (IsValid(StrandedBus) && IsValid(RiverLamps))
-    {
-        const bool Running=N>15 && Chapters.Book.First(15);
-        RiverLamps->SetVisibility(!Running && std::fmod(double(World->GetTimeSeconds()),.84)<.42);
-        if (N==15) V.Ready=std::abs(C.Z-StrandedBus->GetActorLocation().Z)<180.;
-    }
-    if (!Page(N))
-    {
-        if (IsValid(RiverPlank))
-            RiverPlank->SetRelativeRotation(FRotator(N>17 && !Chapters.Book.First(17) ? 22.:0.,0.,0.));
-        if (IsValid(StoreBag)) StoreBag->SetVisibility(N<15);
-        if (IsValid(StoreDoor)) StoreDoor->SetRelativeRotation(FRotator(0.,N>17 ? -98.:0.,0.));
-        return;
-    }
+    if (N==15 && IsValid(StrandedBus) && IsValid(RiverLamps))
+        V.Ready=std::abs(C.Z-StrandedBus->GetActorLocation().Z)<180.;
+    if (!Page(N)) return;
     if (NearEnd<100.)
     {
         if (!IsValid(RiverStore) && Place(RiverStore,Bank,145.,false))
@@ -222,15 +212,6 @@ void APosadkaMode::UpdateRiverWorld()
             }
         }
     }
-    if (IsValid(StoreDoor) && IsValid(StoreBag))
-    {
-        StoreDoor->SetRelativeRotation(FRotator(0.,-98.*V.Door(N),0.));
-        const double Pull=V.LiftBag();
-        StoreBag->SetRelativeLocation(FVector(Pull*44.,0.,V.BagHeight()));
-        StoreBag->SetVisibility(V.HasBag(N));
-    }
-    if (IsValid(RiverPlank))
-        RiverPlank->SetRelativeRotation(FRotator(N==17 ? V.Tilt():0.,0.,0.));
     if (N==15) return;
     const auto* Goal=N==16 ? RiverStore:RiverPier;
     V.Ready=IsValid(Goal);
@@ -248,4 +229,37 @@ void APosadkaMode::UpdateRiverWorld()
         V.Foot(P,Q,V.Open() ? std::atan2(Mark.Y-Q,Mark.X-P):
             FMath::DegreesToRadians(double(Look.Yaw)),Still,N);
     }
+}
+
+// Сначала проверяем доступность места, затем обрабатываем ввод. Только
+// теперь ставим предметы, чтобы монтаж, стук и движение шли по одному T.
+void APosadkaMode::PoseRiver()
+{
+    using namespace PosadkaRiver;
+    if (bGarage || bMap) return;
+    const auto& V=River;
+    const int N=Chapters.Book.Page;
+    if (IsValid(StrandedBus) && IsValid(RiverLamps))
+    {
+        const bool Started=N==15 ? ((V.Now==Beat::Battery && V.Moving) ||
+            (V.Now==Beat::Review && V.Pick==1)):N>15 && Chapters.Book.First(15);
+        RiverLamps->SetVisibility(!Started && std::fmod(double(GetWorld()->GetTimeSeconds()),.84)<.42);
+    }
+    if (!Page(N))
+    {
+        if (IsValid(RiverPlank))
+            RiverPlank->SetRelativeRotation(FRotator(N>17 && !Chapters.Book.First(17) ? 22.:0.,0.,0.));
+        if (IsValid(StoreBag)) StoreBag->SetVisibility(N<15);
+        if (IsValid(StoreDoor)) StoreDoor->SetRelativeRotation(FRotator(0.,N>17 ? -98.:0.,0.));
+        return;
+    }
+    if (IsValid(StoreDoor) && IsValid(StoreBag))
+    {
+        StoreDoor->SetRelativeRotation(FRotator(0.,-98.*V.Door(N),0.));
+        const double Pull=V.LiftBag();
+        StoreBag->SetRelativeLocation(FVector(Pull*44.,0.,V.BagHeight()));
+        StoreBag->SetVisibility(V.HasBag(N));
+    }
+    if (IsValid(RiverPlank))
+        RiverPlank->SetRelativeRotation(FRotator(N==17 ? V.Tilt():0.,0.,0.));
 }
