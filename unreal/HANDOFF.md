@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[Ночь над прачечной, №23–27](Docs/Handoff/MotelNight.md) · [Клейма и камеры](Docs/Handoff/MotelNight.md#сравнение) · [Анимация](Docs/Handoff/MotelNight/Motion.svg) · [Журнал](Docs/Handoff/MotelNight/motel-journey.csv). Девять маршрутов от пролога до начала №28 и 390 загрузок журнала на стенде C++. Дальше проверить возвращение Утюга к Читырке и путь до №31. Сборка Win64 и изображение в UE пока не подтверждены.
+
 [От калитки до «Старлета»](Docs/Handoff/ClinicJourney.md) · [До](Docs/Handoff/ClinicJourney/Before.jpg) · [После](Docs/Handoff/ClinicJourney/After.jpg) · [Журнал](Docs/Handoff/ClinicJourney/clinic-journey.csv). Проверены девять путей до входа в №23, 327 загрузок и реакция Царёва на промах Утюга. Кадры получены в Blender, прогоны выполнены на C++ вне UE. Дальше собрать Win64, проверить запуск из ZIP и дорогу в игре. До проверки клиента продолжить маршруты у мотеля с учётом выбора на съезде.
 
 [От ДК до приёмного покоя](Docs/Handoff/BusRoute.md) · [Трап до и после в Blender](Docs/Handoff/BusRoute/Gangway.mp4) · [Замеры](Docs/Handoff/BusRoute/Motion.svg). Проверены 9 путей от пролога до №19 и загрузка за Утюга в №18–28. Дальше проверить камеру, пассажира и управление в клиенте Win64. На Linux проверены C++ и сценарии упаковки. Исполняемого файла нет.
