@@ -12,6 +12,8 @@ void AtDoor(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,double Steer=0
         auto& S=*Actor.Pose;
         S.Data=Data;
         assert(Actor.RebuildAvatar(Partner));
+        const int BaseSections=Actor.Head->GetNumSections();
+        assert(S.BoardingGlasses==INDEX_NONE);
         const auto& Rest=S.Avatar->Parts[PosadkaRig::Body].Rest;
         const auto& Points=Actor.Main.Parts[PosadkaRig::Body].P;
         const auto Mark=Actor.Transform.TransformPosition({-8.3,-Side*66.34,77.5});
@@ -94,17 +96,51 @@ void AtDoor(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,double Steer=0
         const FVector Anchor{-38.,-Side*112.5,22.5};
         double Jump=0.,BasisGap=0.,Travel=0.,Peak=0.;
         auto Previous=Points;
-        // The straight run already covers the full exterior. Additional
-        // lock angles start at the cut and measure every interior frame.
-        for (int I=Steer==0. ? 1:EndTick-Hz;I<=EndTick;++I)
+        // The walking avatar already owns a brow section. Its temporary
+        // glasses must be distinct from that section and match the actual
+        // driver's rigid mesh, including the final head transform.
+        double HeadGap=0.,AxisGap=0.;
+        const bool Wears=!Partner && Side<0;
+        const int Cut=int(std::lround(Hz*PosadkaDoorway::Action::Interior));
+        constexpr int DriverSlot=PosadkaRig::Glasses-PosadkaRig::Lashes;
+        assert(Ref.BoardingGlasses==INDEX_NONE);
+        const auto CheckGlasses=[&](bool Inside,bool Created)
+        {
+            assert(Actor.HasRole(Partner));
+            const bool Added=Wears && Created;
+            assert(Actor.Head->GetNumSections()==BaseSections+int(Added));
+            assert(S.BoardingGlasses==(Added ? BaseSections:INDEX_NONE));
+            if (!Added) return;
+            assert(Actor.Head->IsMeshSectionVisible(BaseSections)==Inside);
+            const auto& Original=Seated.Top.Parts[DriverSlot];
+            const auto& Temporary=Actor.Top.Parts[BaseSections];
+            assert(!Original.P.empty() && Original.P==Temporary.P);
+            assert(Temporary.Material && Temporary.Material==Original.Material);
+            assert(Temporary.Updates==0);
+        };
+        const auto Cross=[&](int I)
         {
             const float Time=float(I)/Hz;
             PosadkaSill::Frame Path{Time,Side>0,{1.485f*Side,-.02f,-.08f}};
             Path.Steer=Steer;
             Actor.DoorMotion(1.f,Mark,true,Dt,{double(Side),0.,0.},Path);
             Actor.Advance(Dt,0.f,false,{},2.f,-1.f,false);
-            if (Time>=float(PosadkaDoorway::Action::Interior))
+        };
+        // The straight run already covers the full exterior. Additional
+        // lock angles start at the cut and measure every interior frame.
+        for (int I=Steer==0. ? 1:EndTick-Hz;I<=EndTick;++I)
+        {
+            Cross(I);
+            CheckGlasses(I>=Cut,I>=Cut);
+            if (I>=Cut)
             {
+                if (Wears && I>=EndTick-1)
+                {
+                    HeadGap=std::max(HeadGap,Distance(Actor.Top.Origin-Seated.Top.Origin-Anchor));
+                    AxisGap=std::max({AxisGap,Distance(Actor.Top.Forward-Seated.Top.Forward),
+                                      Distance(Actor.Top.Up-Seated.Top.Up)});
+                    assert(HeadGap<.002 && AxisGap<.002);
+                }
                 for (size_t K=0;K<Target.size();++K)
                 {
                     if (I>EndTick-Hz)
@@ -128,9 +164,41 @@ void AtDoor(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,double Steer=0
         if (Steer==0.) std::fprintf(stderr,"cabin,%d,%d,%d,%zu,%.7f,%.7f,%.3f,%.3f\n",
             Side,Partner,Hz,Target.size(),Jump,BasisGap,Travel,Peak);
         assert(Jump<.002 && BasisGap<.002 && Travel>4. && Peak<250.);
+        if (Wears) std::fprintf(stderr,"glasses,%d,%.2f,%zu,%.8f,%.8f\n",
+            Hz,Steer,Actor.Top.Parts[BaseSections].P.size(),HeadGap,AxisGap);
         assert(Foot(false)>110. && Foot(true)>81.);
-        for (int I=0;I<Hz/5;++I) Tick(0.f);
+        // Retrace through the cut, pause on each side, then re-enter.
+        // Repeated reversals reuse one hidden section, including after abort.
+        if (Steer==0.)
+        {
+            for (int I=EndTick-1;I>=Cut-1;--I)
+            {
+                Cross(I);
+                CheckGlasses(I>=Cut,true);
+            }
+            for (int I:{Cut-1,Cut,Cut,Cut+1,Cut,Cut-1,Cut})
+            {
+                Cross(I);
+                CheckGlasses(I>=Cut,true);
+            }
+        }
+        for (int I=0;I<Hz/5;++I)
+        {
+            Tick(0.f);
+            CheckGlasses(false,true);
+        }
         assert(S.AtDoor.Gain==0 && S.AtDoor.Side==0 && Reach()<Start+6.);
+        if (Wears && Steer==0.)
+        {
+            for (bool Next:{true,false})
+            {
+                assert(Actor.RebuildAvatar(Next) && Actor.HasRole(Next));
+                assert(S.BoardingGlasses==INDEX_NONE);
+                assert(Actor.Head->GetNumSections()==S.Layers-PosadkaRig::Lashes+int(!S.BrowHair.Rest.empty()));
+            }
+            Cross(Cut);
+            CheckGlasses(true,true);
+        }
     }
     if (Steer==0.) std::fprintf(stderr,"door_motion utug=%d hz=%d reached_cm=%.4f both_sides=1\n",Partner,Hz,Worst);
 }

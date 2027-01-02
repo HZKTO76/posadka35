@@ -186,12 +186,15 @@ struct FPosadkaHeroPose
     PosadkaPassenger::Frame Grip{},PreviousGrip{};
     int32 RequestedOutfit=-1;
     int32 Layers=PosadkaRig::Glasses;
+    int32 BoardingGlasses=INDEX_NONE;
 };
 
 bool UPosadkaHero::Ready() const
 {
     return Pose.IsValid() && Pose->Avatar.IsValid() && IsValid(Head) && IsValid(Skin) &&
-        Skin->GetNumSections()==PosadkaRig::Lashes && Head->GetNumSections()==Pose->Layers-PosadkaRig::Lashes+int32(!Pose->BrowHair.Rest.empty());
+        Skin->GetNumSections()==PosadkaRig::Lashes &&
+        Head->GetNumSections()==Pose->Layers-PosadkaRig::Lashes+int32(!Pose->BrowHair.Rest.empty())+
+            int32(Pose->BoardingGlasses!=INDEX_NONE);
 }
 
 bool UPosadkaHero::HasRole(bool bUtug) const
@@ -299,6 +302,7 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
     S.Shoes={};
     bPartner=bRequested;
     S.Layers=Layers;
+    S.BoardingGlasses=INDEX_NONE;
     S.Avatar=Avatar;
     S.Expression=Avatar->Parts[PosadkaRig::Face];
     S.Cheeks.Prepare(S.Expression,bPartner);
@@ -947,6 +951,20 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         S.Teeth.SendShaped(Head,PosadkaRig::Teeth-PosadkaRig::Lashes,Sections[PosadkaRig::Teeth],nullptr,0,bCreate,
             [&](const auto& V,auto& P){PosadkaFirst::Mouth(bPartner,{Face.Jaw,Face.Round},nullptr,V,P,
                 size_t(&V-Sections[PosadkaRig::Teeth].Rest.data()),true);});
+    // The cut to the driver's seat already shows Tsarev in his driving
+    // glasses. Keep the walker's brow slot intact on cancellation. Only
+    // allocate the extra section on first entry, never for the passenger.
+    const bool bDrivingGlasses=bCabin && !bCaptain && !bPartner && !S.Crossing.Passenger;
+    if (bDrivingGlasses && S.BoardingGlasses==INDEX_NONE)
+    {
+        S.BoardingGlasses=Head->GetNumSections();
+        // Both sections use M_Detail. Reuse the loaded material.
+        Head->SetMaterial(S.BoardingGlasses,Head->GetMaterial(PosadkaRig::Teeth-PosadkaRig::Lashes));
+        PosadkaRig::Streams Static;
+        Static.Send(Head,S.BoardingGlasses,Sections[PosadkaRig::Glasses],nullptr,0,true);
+    }
+    if (S.BoardingGlasses!=INDEX_NONE && Head->IsMeshSectionVisible(S.BoardingGlasses)!=bDrivingGlasses)
+        Head->SetMeshSectionVisible(S.BoardingGlasses,bDrivingGlasses);
     S.PreviousGrip=S.Grip;
     S.Previous=Face;
     S.bWasClose=bClose;
