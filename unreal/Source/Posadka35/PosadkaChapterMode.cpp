@@ -741,6 +741,11 @@ bool APosadkaMode::TickChapters(float Dt)
     };
     const bool PipeTail=Page==92 && Chapters.Open && Chapters.Book.Answered;
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
+    // На аэродроме конфликт клавиш не передаёт руль и не выбирает
+    // исход. Часы оклика и группировки должны идти и в спорный кадр.
+    const bool MixedField=Safe && Chapters.Open && Page>=69 && Page<=76 &&
+        int(Press(EKeys::Tab))+int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
+        int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1;
     const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open &&
         ((Page>=43 && Page<=51) || (Page>=89 && Page<=93)) &&
         (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
@@ -782,7 +787,7 @@ bool APosadkaMode::TickChapters(float Dt)
         }
     }
     else if (Escape.Active()) {StopBendSound();Escape={};}
-    if (Safe && Press(EKeys::Tab) && !MixedTab)
+    if (Safe && Press(EKeys::Tab) && !MixedTab && !MixedField)
     {
         if (Page==30 && Chapters.Open) StopStepsSound();
         if (Chapters.Tape>=0.) StopTape();
@@ -843,7 +848,8 @@ bool APosadkaMode::TickChapters(float Dt)
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1);
     auto& Reply=Chapters.Reply;
     const bool Matched=AtWall && Reply.Matched();
-    const bool Changed=!MixedHall && Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),!MixedEarly && Press(EKeys::Enter),
+    const bool Changed=MixedField ? Chapters.Step(Dt,Safe,false,false,false,false,0,D>=0. && D<=45.,ChapterRole()):
+        !MixedHall && Chapters.Step(Dt,Safe,Press(EKeys::I),Press(EKeys::BackSpace),!MixedEarly && Press(EKeys::Enter),
         !MixedEarly && Press(EKeys::E),Before==67 && Pick==2 ? 0:Pick,D>=0. && D<=45.,ChapterRole());
     if (AtWall && Chapters.Open && !Changed && ChapterRole() && Chapters.Tape<0.)
     {
@@ -988,5 +994,5 @@ bool APosadkaMode::TickChapters(float Dt)
         }
         SaveChapters();
     }
-    return Chapters.Open && (MixedTab || Changed || Press(EKeys::I) || Press(EKeys::Enter) || Pick || Press(EKeys::E));
+    return MixedField || (Chapters.Open && (MixedTab || Changed || Press(EKeys::I) || Press(EKeys::Enter) || Pick || Press(EKeys::E)));
 }

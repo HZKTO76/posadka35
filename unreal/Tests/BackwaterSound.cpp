@@ -83,18 +83,20 @@ void Signals()
         const int At=Convoy ? 450:650;
         assert(Prompt.size()==96*1450);
         assert(Rms(Prompt,1,At,At+35)>2.*Rms(Prompt,1,At-45,At-10));
-        for (int Hz:{30,60,120}) for (int PressMs:{0,At,1450})
+        for (int Hz:{30,60,120})
         {
-            V={};V.Convoy=Convoy;V.Cut(Phase::Brace);
-            for (int I=1;V.Now==Phase::Brace && I<=2*Hz;++I)
+            const int First=(At*Hz+999)/1000,End=(1450*Hz+999)/1000;
+            for (int Frame:{-1,First-1,First,End-1})
             {
-                assert(Visible(V,Warning)==(!V.Braced && V.T+1.e-6>=At*.001));
-                const bool Act=I==(PressMs*Hz+999)/1000;
-                V.Advance(1./Hz,0,Act);
-            }
-            assert(V.Now==Phase::Splash && V.Pick==(PressMs ? 1:2));
-            if (PressMs)
-            {
+                V={};V.Convoy=Convoy;V.Cut(Phase::Brace);
+                for (int I=0;I<End;++I)
+                {
+                    assert(Visible(V,Warning)==(!V.Braced && V.T+1.e-6>=At*.001));
+                    V.Advance(1./Hz,0,I==Frame);
+                }
+                const bool Hit=Frame>=First;
+                assert(V.Now==Phase::Splash && V.Pick==(Hit ? 1:2));
+                if (!Hit) {assert(!V.PressAt && !V.Braced);continue;}
                 assert(V.PressAt>=At*.001-1.e-6 && V.PressAt<=Deadline);
                 const double Since=V.PressAt-Deadline+Foley::BeltMs*.001;
                 V.Cut(Since<0. ? Phase::Brace:Phase::Splash);
