@@ -1,6 +1,6 @@
 # Run against a completed --carry bake. Mutate only disposable copies.
 [CmdletBinding()]
-param([string]$InputData = (Join-Path $PSScriptRoot '../Content/PosadkaData'))
+param([string]$InputData = (Join-Path $PSScriptRoot '../Content/PosadkaData'), [switch]$SelectorOnly)
 $ErrorActionPreference = 'Stop'
 $Check = Join-Path $PSScriptRoot '../PrepareCarry.ps1'
 $Stage = Join-Path ([IO.Path]::GetTempPath()) ('Carry test ' + [guid]::NewGuid().ToString('N'))
@@ -30,18 +30,20 @@ $Selector = $Ast.Find({
 if (-not $Selector) { throw 'Missing Kasper mode selector' }
 & {
     function Initialize-PosadkaCarry([string]$Root, [string]$Data, [switch]$Required) {
-        if ($Required.IsPresent -ne $KrosCarry) { throw 'Unexpected mandatory portrait' }
+        if ($Required.IsPresent -ne ($KrosCarry -or $ForPackage)) { throw 'Unexpected mandatory portrait' }
         return $true
     }
     $Data = $InputData
     $Select = [scriptblock]::Create($Selector.Right.Extent.Text)
-    foreach ($Mode in 'Drive','Story','Wedding','Chapters') {
+    foreach ($Mode in 'Drive','Story','Wedding','Chapters','Package') {
+        $ForPackage = $Mode -eq 'Package'
         $KrosCarry = $Mode -eq 'Wedding'
         $PosadkaStory = $KrosCarry -or $Mode -eq 'Story'
         $PosadkaChapters = $Mode -eq 'Chapters'
         if ((& $Select) -ne ($Mode -ne 'Drive')) { throw "Wrong Kasper setup in $Mode" }
     }
 }
+if ($SelectorOnly) { Write-Host 'Kasper selector passed: Drive, Story, Wedding, Chapters, Package'; return }
 . ([scriptblock]::Create($Function.Extent.Text))
 $Materials = [scriptblock]::Create($Guard.Extent.Text)
 $Root = Join-Path $Stage 'unreal'

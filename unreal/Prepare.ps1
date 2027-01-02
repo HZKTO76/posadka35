@@ -3,6 +3,7 @@
 param(
     [string]$Engine = $env:UE_ROOT,
     [switch]$Smoke,
+    [switch]$ForPackage,
     [switch]$Play,
     [switch]$PosadkaStory,
     [switch]$PosadkaChapters,
@@ -166,8 +167,10 @@ function Initialize-PosadkaCarry([string]$Root, [string]$Data, [switch]$Required
     return $true
 }
 # Chapter 37 uses the standing melange rig from the existing carry pack.
-$CarryReady = ($PosadkaStory -or $PosadkaChapters) -and
-    (Initialize-PosadkaCarry -Root $PSScriptRoot -Data $Data -Required:$KrosCarry)
+# The packaged client can start chapters or the wedding without another bake.
+# Keep asset preparation separate from -Play, including on a headless build host.
+$CarryReady = ($ForPackage -or $PosadkaStory -or $PosadkaChapters) -and
+    (Initialize-PosadkaCarry -Root $PSScriptRoot -Data $Data -Required:($ForPackage -or $KrosCarry))
 foreach ($Name in $CharacterMaps) {
     [void](Get-PosadkaInputSize "$Data\hero\$Name.png")
     [void](Get-PosadkaInputSize "$Data\utug\$Name.png")
@@ -634,7 +637,7 @@ foreach ($Kind in @('Body', 'Face', 'Hair', 'Eye', 'Detail')) {
     [void](Get-PosadkaInputSize "$PSScriptRoot\Content\Posadka\Utug\M_$Kind.uasset")
 }
 if ($CarryReady) {
-    foreach ($Leaf in 'M_Face','M_Hair','M_Eye','M_Detail','Melange/M_Body') {
+    foreach ($Leaf in 'M_Body','M_Face','M_Hair','M_Eye','M_Detail','Melange/M_Body') {
         [void](Get-PosadkaInputSize "$PSScriptRoot/Content/Posadka/Kasper/$Leaf.uasset")
     }
 }

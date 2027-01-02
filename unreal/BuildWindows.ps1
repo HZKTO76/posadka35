@@ -17,7 +17,7 @@ $Archive = Join-Path $ExecutionContext.SessionState.Path.GetUnresolvedProviderPa
 $Log = Join-Path $PSScriptRoot "Saved/Logs/Posadka-Win64-$Id.log"
 
 # Commandlets still import and validate the content. Only the two DX12 game launches are optional.
-& (Join-Path $PSScriptRoot 'Prepare.ps1') -Engine $Engine -Smoke:(-not $PackageOnly)
+& (Join-Path $PSScriptRoot 'Prepare.ps1') -Engine $Engine -ForPackage -Smoke:(-not $PackageOnly)
 $Options = @('BuildCookRun', "-project=$Project", '-noP4', '-unattended', '-utf8output',
              '-platform=Win64', '-clientconfig=Development', '-build', '-cook', '-stage',
              '-pak', '-iostore', '-prereqs', '-archive', "-archivedirectory=$Archive")
@@ -39,6 +39,12 @@ foreach ($Ext in @('pak','utoc','ucas')) {
     if ($Containers.Count -eq 0) { throw "Missing .$Ext in $Paks" }
 }
 
+# Keep the same launch options in the staged directory and in the download.
+$Launchers = @('Play-RX6600.cmd','Play-Chapters.cmd')
+foreach ($Leaf in $Launchers) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $Leaf) -Destination $Root -ErrorAction Stop
+}
+
 if (-not $PackageOnly) {
     # Launch the cooked game directly. Its log must belong to this run.
     $LaunchArgs = '-PosadkaSmoke -PosadkaStory -dx12 -unattended -nosplash -nosound -windowed -ResX=1280 -ResY=720 -abslog="' + $Log + '"'
@@ -46,6 +52,7 @@ if (-not $PackageOnly) {
     if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
         -not (Select-String -LiteralPath $Log -Pattern 'POSADKA_SMOKE_OK\b' -Quiet) -or
         -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_STORY_PAIR_OK\b' -Quiet) -or
+        -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_STORY_MUSIC_OK\b' -Quiet) -or
         (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet)) {
         throw "Win64 packaged game smoke test failed (exit $ExitCode). Inspect $Log"
     }
@@ -59,11 +66,12 @@ if ($PackageOnly -or $ZipAfterSmoke) {
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $ZipPath = Join-Path $Archive "Posadka35-Win64-$Id.zip"
-    $Launcher = Join-Path $PSScriptRoot 'Play-RX6600.cmd'
     $Draft = "$ZipPath.partial"
     $Zip = [IO.Compression.ZipFile]::Open($Draft, [IO.Compression.ZipArchiveMode]::Create)
     try {
-        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($Zip, $Launcher, 'Windows/Play-RX6600.cmd')
+        foreach ($Leaf in $Launchers) {
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($Zip, (Join-Path $Root $Leaf), "Windows/$Leaf")
+        }
         $HasPrereqs = $false
         foreach ($File in Get-ChildItem -LiteralPath $Root -File -Recurse -Force) {
             $Name = $File.FullName.Substring($Root.Length + 1).Replace('\','/')
@@ -80,6 +88,10 @@ if ($PackageOnly -or $ZipAfterSmoke) {
     $Check = [IO.Compression.ZipFile]::OpenRead($Draft)
     try {
         $ExtractedBytes = ($Check.Entries | Measure-Object -Property Length -Sum).Sum
+        foreach ($Leaf in $Launchers) {
+            $Entry = $Check.GetEntry("Windows/$Leaf")
+            if (-not $Entry -or $Entry.Length -eq 0) { throw "Missing ZIP launcher: $Leaf" }
+        }
         foreach ($File in @($Exe, $Binary)) {
             $Name = $File.Substring($Root.Length + 1).Replace('\','/')
             if (-not $Check.GetEntry("Windows/$Name")) { throw "Missing ZIP entry: $Name" }
