@@ -708,7 +708,7 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         !S.bSeated || FMath::Abs(S.LastSteer-Steer)>.001f || bRim!=S.bRim ||
         (bRim && (S.Hands!=S.LastHands || FMath::Abs(S.Column-S.LastColumn)>.002f));
     const bool bBlink=bCreate || S.Closed!=Closed;
-    if (!bDirected) Layer.Gaze(Avatar,Matrices,bCabin ? 0.f:Steer);
+    if (!bDirected) Layer.Gaze(Avatar,Matrices,bCabin ? Seat.Key():Steer);
     const float* Eyes=Matrices+25*12;
     if (bCreate || FMemory::Memcmp(S.PreviousEyes,Eyes,sizeof(S.PreviousEyes))!=0)
     {

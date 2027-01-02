@@ -1,11 +1,12 @@
 // The real DoorMotion, Advance, IK, foot placement and skin upload run
 // together. Ground.inl puts the origin 2 cm above a level floor.
-void AtDoor(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz)
+void AtDoor(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,double Steer=0.)
 {
     float Worst=0.f;
     double Other=0.;
     for (int Side:{-1,1})
     {
+        if (Side>0 && Steer!=0.) continue;
         UPosadkaHero Actor;
         Actor.Pose=MakeShared<FPosadkaHeroPose>();
         auto& S=*Actor.Pose;
@@ -75,17 +76,31 @@ void AtDoor(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz)
         Seated.bPassenger=Side>0;
         if (Seated.bPassenger) Ref.Grip=PosadkaPassenger::At(Partner,0,0,0,0);
         assert(Seated.RebuildAvatar(Partner));
-        if (!Seated.bPassenger) Seated.Drive(0,0);
+        PosadkaTransfer::Feed Feed;
+        Feed.TakeWheel(Steer,Partner);
+        if (!Seated.bPassenger)
+        {
+            const auto Expected=PosadkaTransfer::Frame::AtRest(float(3.2*Steer),Partner);
+            const float Fixed[4]={Feed.Last,Feed.Last,Feed.Last,Feed.Last};
+            Feed.Batch(nullptr,0,Partner,0.f);
+            assert(Feed.Current==Expected);
+            Feed.Batch(Fixed,120/Hz,Partner,0.f);
+            assert(Feed.Current==Expected);
+            Seated.Drive(0,float(Steer/.62),nullptr,&Feed.Current);
+        }
         const auto& Target=Seated.Main.Parts[PosadkaRig::Body].P;
         assert(Target.size()==Points.size());
         const auto Distance=[](FVector V){return std::sqrt(V.X*V.X+V.Y*V.Y+V.Z*V.Z);};
         const FVector Anchor{-38.,-Side*112.5,22.5};
         double Jump=0.,BasisGap=0.,Travel=0.,Peak=0.;
         auto Previous=Points;
-        for (int I=1;I<=EndTick;++I)
+        // The straight run already covers the full exterior. Additional
+        // lock angles start at the cut and measure every interior frame.
+        for (int I=Steer==0. ? 1:EndTick-Hz;I<=EndTick;++I)
         {
             const float Time=float(I)/Hz;
-            const PosadkaSill::Frame Path{Time,Side>0,{1.485f*Side,-.02f,-.08f}};
+            PosadkaSill::Frame Path{Time,Side>0,{1.485f*Side,-.02f,-.08f}};
+            Path.Steer=Steer;
             Actor.DoorMotion(1.f,Mark,true,Dt,{double(Side),0.,0.},Path);
             Actor.Advance(Dt,0.f,false,{},2.f,-1.f,false);
             if (Time>=float(PosadkaDoorway::Action::Interior))
@@ -108,12 +123,14 @@ void AtDoor(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz)
                 assert(Foot(false)>60. && Foot(true)<10.);
             }
         }
-        std::fprintf(stderr,"cabin,%d,%d,%d,%zu,%.7f,%.7f,%.3f,%.3f\n",
+        if (Side<0) std::fprintf(stderr,"parked,%d,%d,%.2f,%.7f,%.7f,%.3f,%.3f\n",
+            Partner,Hz,Steer,Jump,BasisGap,Travel,Peak);
+        if (Steer==0.) std::fprintf(stderr,"cabin,%d,%d,%d,%zu,%.7f,%.7f,%.3f,%.3f\n",
             Side,Partner,Hz,Target.size(),Jump,BasisGap,Travel,Peak);
         assert(Jump<.002 && BasisGap<.002 && Travel>4. && Peak<250.);
         assert(Foot(false)>110. && Foot(true)>81.);
         for (int I=0;I<Hz/5;++I) Tick(0.f);
         assert(S.AtDoor.Gain==0 && S.AtDoor.Side==0 && Reach()<Start+6.);
     }
-    std::fprintf(stderr,"door_motion utug=%d hz=%d reached_cm=%.4f both_sides=1\n",Partner,Hz,Worst);
+    if (Steer==0.) std::fprintf(stderr,"door_motion utug=%d hz=%d reached_cm=%.4f both_sides=1\n",Partner,Hz,Worst);
 }

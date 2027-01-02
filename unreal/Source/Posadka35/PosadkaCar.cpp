@@ -380,15 +380,27 @@ bool APosadkaCar::DriverVisible() const
     return Pilot->Ready() && Pilot->IsVisible();
 }
 
-void APosadkaCar::SetParked(bool bNewParked)
+void APosadkaCar::SetParked(bool bNewParked,bool bOnFoot)
 {
+    // Only a walk around the same 2114 keeps its physical steering angle.
+    // Showroom turns, resets and forced returns use the normal centred start.
+    const double Steering=bOnFoot && Variant==PosadkaLineup::Torp ? Drive.Steer:0.;
     bParked = bNewParked;
     SetLeverAngle(0.f);
     RoadFace={};
     WheelHands={};
     ImpactContacts={};
     Pilot->SetVisibility(!bParked,true);
-    if (!bParked) { TurnWheel(0); Pilot->Drive(0,0); }
+    if (!bParked)
+    {
+        TurnWheel(Steering);
+        if (bOnFoot && Variant==PosadkaLineup::Torp)
+        {
+            WheelHands.TakeWheel(Steering,Pilot->HasRole(true));
+            Pilot->Drive(0,float(Steering/.62),nullptr,&WheelHands.Current);
+        }
+        else Pilot->Drive(0,0);
+    }
     bSlowImpact=false;
     if (MotorWave)
     {
@@ -411,6 +423,7 @@ void APosadkaCar::SetParked(bool bNewParked)
     const double Wetness=Drive.TargetWetness;
     const auto Tyres=Drive.Tyres;
     Drive = {};
+    Drive.Steer=Steering;
     Arches={};
     Drive.Tyres=Tyres;
     TyreAudio.Reset(Drive.Tyres);

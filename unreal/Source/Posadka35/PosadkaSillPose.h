@@ -19,6 +19,8 @@ struct Frame
     Vec Origin{};
     Axes Basis{{1,0,0},{0,1,0},{0,0,1}};
 
+    double Steer=0.; // front wheel radians in body space, not the column angle
+
     Vec Vector(Vec P) const {return Basis.X*P.X+Basis.Y*P.Y+Basis.Z*P.Z;}
     Vec World(Vec P) const {return Origin+Vector(P);}
     Vec Mark(float X,float Out,float Z) const

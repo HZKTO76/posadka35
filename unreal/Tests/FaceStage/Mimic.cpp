@@ -533,7 +533,8 @@ int main(int argc,char** argv)
 #endif
     std::puts("actor,face_vertices,brow_vertices,teeth_vertices,face_updates,brow_updates,teeth_updates");
     for (bool U:{false,true}) Check(Data,U);
-    for (bool U:{false,true}) for (int Hz:{30,60,120}) AtDoor(Data,U,Hz);
+    for (bool U:{false,true}) for (int Hz:{30,60,120})
+        for (double Steer:{0.,-.74,-.62,-.47,-.36,-.15,.15,.36,.47,.62,.74}) AtDoor(Data,U,Hz,Steer);
     for (bool U:{false,true}) for (int Hz:{30,60,120}) Walking(Data,U,Hz);
     for (bool U:{false,true}) for (int Hz:{30,60,120}) for (int Beat:{2,4}) MomentFeet(Data,U,Hz,Beat);
 #if !defined(P35_BEFORE_RELEASE) && !defined(P35_BEFORE_MOMENT) && !defined(P35_CURB_BASELINE)

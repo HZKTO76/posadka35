@@ -53,6 +53,15 @@ struct Feed
     bool Partner=false,Single=false,Returning=false;
     float LastBrake=0;
 
+    // Match the grip of the seated driver even before the first physics step.
+    void TakeWheel(double Steer,bool Utug)
+    {
+        *this={};
+        Last=float(3.2*Steer);
+        Partner=Utug;
+        Current=Frame::AtRest(Last,Utug);
+    }
+
     void SelectDriver(bool Utug)
     {
         if (Utug==Partner) return;
