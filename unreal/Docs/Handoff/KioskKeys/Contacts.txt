@@ -1,0 +1,4 @@
+Hz 30 desk 2.1708 blade 0.2000 props 3.0000 digits 3.0000 mm
+Hz 60 desk 2.1708 blade 0.2000 props 3.0000 digits 3.0000 mm
+Hz 120 desk 2.1708 blade 0.2000 props 3.0000 digits 3.0000 mm
+subframes 3150 held 790 min 0.2633 max 0.3475 desk 2.1706 blade 0.2000 props 3.0000 digits 3.0000 mm
