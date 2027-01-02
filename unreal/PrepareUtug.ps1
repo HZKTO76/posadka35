@@ -4,6 +4,8 @@
 param([Parameter(Mandatory)][string]$Data, [switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
 $Data = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Data)
+$Script = Join-Path $PSScriptRoot 'Content/Python/Utug/UtugBake.py'
+$Tailor = Join-Path $PSScriptRoot 'Content/Python/Utug/UtugTailor.py'
 
 function Test-WitnessRig([string]$Path) {
     $File = Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
@@ -43,14 +45,19 @@ function Test-WitnessRig([string]$Path) {
 function Test-WitnessData {
     if (-not (Test-WitnessRig (Join-Path $Data 'runtime/utug.rig'))) { return $false }
     $Receipt = Join-Path $Data 'utug/kros.json'
-    # The original portrait and the new one share the same P35H v2
-    # landmarks. A pre-revision receipt cannot certify the new portrait.
+    # Position and weight edits can keep both the portrait revision and
+    # P35H landmarks intact. Match the bake script as well as its outputs.
     if (-not (Test-Path -LiteralPath $Receipt -PathType Leaf)) { return $false }
     try { $Bake = Get-Content -LiteralPath $Receipt -Raw | ConvertFrom-Json }
     catch { return $false }
     if ($Bake.character -isnot [string] -or $Bake.character -cne 'kros/utug' -or
         ($Bake.portrait -isnot [int] -and $Bake.portrait -isnot [long]) -or
-        $Bake.portrait -ne 2) { return $false }
+        $Bake.portrait -ne 2 -or $Bake.baker -isnot [string] -or
+        -not (Test-Path -LiteralPath $Script -PathType Leaf) -or
+        $Bake.baker -ne (Get-FileHash -LiteralPath $Script -Algorithm SHA256).Hash -or
+        $Bake.tailor -isnot [string] -or
+        -not (Test-Path -LiteralPath $Tailor -PathType Leaf) -or
+        $Bake.tailor -ne (Get-FileHash -LiteralPath $Tailor -Algorithm SHA256).Hash) { return $false }
     foreach ($Name in 'runtime/utug.rig','utug/body.png','utug/body_n.png','utug/face.png','utug/face_n.png','utug/face_r.png') {
         $File = Get-Item -LiteralPath (Join-Path $Data $Name) -ErrorAction SilentlyContinue
         if (-not $File -or $File.PSIsContainer -or $File.Length -eq 0) { return $false }
@@ -69,7 +76,6 @@ function Test-WitnessData {
 
 if (Test-WitnessData) { return }
 if ($CheckOnly) { throw 'Invalid kros/utug data' }
-$Script = Join-Path $PSScriptRoot 'Content/Python/Utug/UtugBake.py'
 if (-not (Test-Path -LiteralPath $Script -PathType Leaf)) { throw "Missing file: $Script" }
 Write-Host 'Missing or stale witness data. Rebuilding Utug from kros.'
 foreach ($Launcher in 'python', 'py', 'python3') {

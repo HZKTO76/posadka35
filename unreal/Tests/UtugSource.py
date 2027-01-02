@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT.parent/'ppl'
 sys.path.insert(0, str(ROOT/'Content/Python/Kasper'))
 sys.path.insert(0, str(ROOT/'Content/Python/Utug'))
+import KasperBody
 import KasperHead
 import UtugLids
 import UtugPortrait
@@ -31,18 +32,18 @@ def read_layer(stream):
     return vertices, triangles, keys
 
 
-def check(out):
+def check(out, sources=SRC):
     with (out/'runtime/utug.rig').open('rb') as stream:
         np.testing.assert_equal(struct.unpack('<4sII', stream.read(12)), (b'P35H', 2, 7))
         eyes = np.fromfile(stream, '<f4', 6).reshape(2, 3)
-        body, _, _ = read_layer(stream)
+        body, panels, _ = read_layer(stream)
         face, triangles, keys = read_layer(stream)
 
     # Compare the actual render vertices, including UV splits. Independent of
     # the packer, equal topology alone must not pass for another character.
     controls = dict(smileL=.45, smileR=.45*.86, squintL=.20, squintR=.17,
                     browDnL=.10, browDnR=.11)
-    src = SRC/'utug_cine.json'
+    src = sources/'utug_cine.json'
     raw = KasperHead.decode(src, controls)
     head, lid = UtugLids.fit(raw)
     jaw = KasperHead.decode(src, dict(controls, jaw=.28))
@@ -89,17 +90,39 @@ def check(out):
     print(f'Utug portrait: max correction {distance.max():.3f} mm, '
           f'no intersections in {len(selected)} lower face triangles')
 
-    # Decode the original quantised LOD0 directly. The compacted suit must
-    # only contain positions from the witness, except for one placket sample.
-    data = json.loads((SRC/'utug.json').read_bytes())
-    grid = np.cumsum(data[1:4], axis=1).T
-    grid[8842, 1] += 1
+    # Independently unpack the original body, including the one-sample
+    # placket correction. Nothing outside the trouser panel can be tailored.
+    data = json.loads((sources/'utug.json').read_bytes())
+    data[2][8842] += 1
+    data[2][8843] -= 1
+    original = KasperBody._body(data, float(head['cut'][0]))
+    np.testing.assert_array_equal(panels, original['triangles'])
+    np.testing.assert_array_equal(body['uv'], original['uv'])
     actual = np.rint(body['p']*data[0]['ps']).astype(np.int64)
     np.testing.assert_array_equal(body['p'], (actual/data[0]['ps']).astype('<f4'))
-    if set(map(tuple, actual)).difference(map(tuple, grid)):
-        raise ValueError('Body outside the Utug source mesh')
+    p = original['positions']
+    i = np.arange(len(body))
+    pants = (i >= 5658) & (i < 6985)
+    allowed = pants & (abs(p[:, 0]) < .065) & (p[:, 1] > .45) & (p[:, 1] < .914)
+    np.testing.assert_array_equal(p[~allowed], body['p'][~allowed])
+    delta = np.linalg.norm(body['p']-p, axis=1)
+    if delta.max() > .033 or np.count_nonzero(delta) != 300:
+        raise ValueError('Unexpected inside trouser fit')
+    np.testing.assert_array_equal(actual[[6191, 6164, 6196, 6118, 5924]], [
+        [48, 6649, -37], [0, 6640, 134], [0, 6994, -752], [126, 5291, 226], [108, 5884, 205]])
+    fixed = ~pants | (p[:, 1] < .31) | (p[:, 1] >= 1.06)
+    for key in ('joints', 'weights'):
+        np.testing.assert_array_equal(body[key][fixed], original[key][fixed])
+    _, first, welded = np.unique(p[pants], axis=0, return_index=True, return_inverse=True)
+    for key in ('p', 'joints', 'weights'):
+        cloth = body[key][pants]
+        np.testing.assert_array_equal(cloth, cloth[first][welded.ravel()])
+    cloth = panels[pants[panels].all(axis=1)]
+    hits = crossings(dict(positions=body['p'], triangles=cloth))
+    if len(hits):
+        raise ValueError(f'Trouser intersections: {len(hits)}')
     for dest, suffix in [('body', 'c'), ('body_n', 'n')]:
-        with Image.open(out/'utug'/(dest+'.png')) as sheet, Image.open(SRC/('utug'+suffix+'.webp')) as src:
+        with Image.open(out/'utug'/(dest+'.png')) as sheet, Image.open(sources/('utug'+suffix+'.webp')) as src:
             np.testing.assert_array_equal(np.asarray(sheet), np.asarray(src.convert('RGB')))
     print(f'Utug sources match: {len(face)} face vertices, {len(body)} suit/body vertices, both suit maps')
 
@@ -107,4 +130,6 @@ def check(out):
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('out', type=Path, nargs='?', default=ROOT/'Content/PosadkaData')
-    check(cli.parse_args().out)
+    cli.add_argument('--src', type=Path, default=SRC)
+    args = cli.parse_args()
+    check(args.out, args.src)
