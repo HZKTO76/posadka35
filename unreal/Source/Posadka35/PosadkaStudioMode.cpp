@@ -46,6 +46,7 @@ bool APosadkaMode::TickStudio(float Dt)
     const int Pick=Controls.Pick;
     const bool Accept=V.Ready() && Act && !Pick && !Replay;
     const auto Was=V.Now;
+    const bool Handling=V.Handling();
     if (Replay) {StopStudioSound();V.Begin(B,{},Story.Lead==PosadkaStory::Hero::Utyug);}
     else if (!Accept) V.Advance(Dt,Pick,Act,Switching,VoiceTail.Held>0.);
     Motel.T=V.T;Motel.Clock=V.Clock;
@@ -60,9 +61,9 @@ bool APosadkaMode::TickStudio(float Dt)
         StudioOrder=V.Progress();
         SaveChapters();
     }
-    if (V.Now!=Was || Replay)
+    if (V.Now!=Was || Replay || V.Handling()!=Handling)
     {
-        if (V.Audible()) StudioSound();
+        if (V.Audible() || V.Handling()) StudioSound();
         else StopStudioSound();
     }
     return true;

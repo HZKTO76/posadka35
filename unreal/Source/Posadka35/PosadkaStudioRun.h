@@ -65,6 +65,10 @@ struct Take : Order
     static constexpr double ReachDelay=.12;
     Phase NextChannel=Phase::Idle;
     bool Passing() const {return TransferStart>=0. && Clock-TransferStart+1.e-6<TransferLength;}
+    bool Handling() const
+    {
+        return Now==Phase::Desk && Passing() && Clock-TransferStart+1.e-6>=ReachDelay;
+    }
     void Pass()
     {
         NextChannel=Phase::Idle;

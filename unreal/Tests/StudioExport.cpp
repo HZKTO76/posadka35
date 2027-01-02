@@ -40,16 +40,20 @@ int main(int argc,char** argv)
         const int Frames=StudioReview::Length*120;
         std::puts("tick,phase,elapsed,cut,friend,heard,left,right,pick,speaker,line");
         auto Previous=X::Phase::Idle;
+        bool Handling=false;
         std::vector<int16_t> Cue;
         size_t Offset=0;
         int16_t Silence[800]{};
         for (int I=0;I<Frames;++I)
         {
             const auto& V=N.Studio;
-            if (Sound.is_open() && Previous!=V.Now)
+            if (Sound.is_open() && (Previous!=V.Now || Handling!=V.Handling()))
             {
-                Cue=V.Audible() ? X::Foley::Sound(V,&Music):std::vector<int16_t>{};
-                Offset=0;Previous=V.Now;
+                Handling=V.Handling();
+                Cue=Handling ? X::Foley::Transfer(V.TransferFrom):
+                    V.Audible() ? X::Foley::Sound(V,&Music):std::vector<int16_t>{};
+                Offset=Handling ? 2*size_t((V.Clock-V.TransferStart)*48000):0;
+                Previous=V.Now;
             }
             if (Sound.is_open())
             {

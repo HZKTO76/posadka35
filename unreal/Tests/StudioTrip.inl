@@ -126,6 +126,7 @@ void ThroughStudio(APosadkaMode& M,int Path,const auto& Step,const auto& Stop,
         assert(V.Heard==First && V.Friend!=Solo && M.Story.Lead==Lead);
         assert(V.Passing());
         Wait([&]{return V.T>=1.25;});
+        assert(!M.StudioCues.empty() && M.StudioCues.back()==P::Desk && !M.VoiceTail.End);
         const auto Playing=M.StudioOrder;
         Step(K::E);
         assert(V.Now==P::Desk && V.NextChannel==P::Listen && Playing==M.StudioOrder);
