@@ -1,6 +1,7 @@
 // №79. Врач с дороги, два человека поднимают Антона с пола у койки.
 #pragma once
 #include "PosadkaHaltCues.h"
+#include "PosadkaHaltSteps.h"
 #include "PosadkaHaltCall.h"
 #include "PosadkaHaltRoad.h"
 #include "PosadkaChapters.h"
@@ -61,6 +62,7 @@ struct Take : Order
     static constexpr double FirstGap=1.,LastGap=1.7;
     static constexpr int WashSeconds=6;
     bool Active() const {return Now!=Phase::Idle;}
+    double Pause() const {return ListenSeconds+(Pick==1 ? Exit::ExtraMs*.001:0.);}
     bool Ready() const {return Now==Phase::Review;}
     bool Window() const {return Now==Phase::Lift && !Caught && T+1.e-6>=FirstGap && T+1.e-6<LastGap;}
     bool Waiting() const {return Now==Phase::Choice || Ready();}
@@ -120,7 +122,7 @@ struct Take : Order
             if (Tab && !Digit && !E && !Called) {ReturnAt=Clock;Pick=0;Cut(Phase::Choice);}
             return;
         }
-        if (T+1.e-6<(Now==Phase::Lift ? LiftSeconds:Now==Phase::Listen ? ListenSeconds:Seconds*Parts())) return;
+        if (T+1.e-6<(Now==Phase::Lift ? LiftSeconds:Now==Phase::Listen ? Pause():Seconds*Parts())) return;
         switch (Now)
         {
         case Phase::Entry:Cut(Phase::Lift);break;

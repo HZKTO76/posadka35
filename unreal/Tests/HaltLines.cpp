@@ -49,7 +49,9 @@ int main(int argc,char** argv)
         if (P==Phase::Lift || P==Phase::Listen)
         {
             assert(!V.Parts() && !V.Audible());
-            Row(0,Foley::SpanMs(V),Quiet,P==Phase::Lift ? "lift":V.Pick==3 ? "palm":"room");
+            const bool Porch=P==Phase::Listen && V.Pick==1;
+            assert(Foley::SpanMs(V)==(Porch ? 6500:3600));
+            Row(0,Foley::SpanMs(V),Quiet,P==Phase::Lift ? "lift":Porch ? "door_steps":V.Pick==3 ? "palm":"room");
             ++FX;
         }
         for (int I=0;I<V.Parts();++I)
@@ -66,14 +68,21 @@ int main(int argc,char** argv)
         }
         for (int Hz:{30,60,120})
         {
-            V.T=0.;
-            for (int N=0;N<std::max(1,Foley::SpanMs(V)*Hz/1000);++N)
+            V.Cut(P);
+            const int Frames=std::max(1,Foley::SpanMs(V)*Hz/1000);
+            for (int N=0;N<Frames;++N)
             {
                 const Word Expected=V.Say(N*1000/(Hz*Slot));
                 assert(Text(V.Say().Id)==Expected.Id && V.Say().Actor==Expected.Actor);
                 assert(V.Audible()==!Expected.Silent && Text(V.Say().Text)==Expected.Text);
-                V.T+=1./Hz;
+                if (P==Phase::Listen)
+                {
+                    assert(V.Now==Phase::Listen);
+                    V.Advance(1./Hz,0,false);
+                }
+                else V.T+=1./Hz;
             }
+            if (P==Phase::Listen) assert(V.Now==Phase::After && V.T==0. && V.Audible());
         }
     });
     assert(Seen.size()==Catalog.size() && Speech==36 && FX==5);

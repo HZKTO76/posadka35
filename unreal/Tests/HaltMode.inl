@@ -217,7 +217,8 @@ void HaltRuns(const fs::path& Root)
                     Key(K::Tab);assert(O.Partner!=Utug);Reload();
                     Key(K::Tab);Resume(P::Source);Wait(9*Hz);
                 }
-                Wait(Span);assert(V.Now==P::After && !B.SteadyLift);
+                const int Listen=Pick==1 ? 65*Hz/10:Span;
+                Wait(Listen);assert(V.Now==P::After && !B.SteadyLift);
                 assert(std::string_view(V.Say().Id)==(Called ? "m79_twice":Pick==1 ? "m79_return":"m79_stay"));
                 Wait(12*Hz);assert(V.Ready() && B.Encode()==Disk);
                 if (Interrupt)
@@ -227,9 +228,9 @@ void HaltRuns(const fs::path& Root)
                     else
                     {
                         assert(V.Now==P::Choice && O.Done && O.Caught==Caught && !O.Pick);
-                        Key(Digit(Pick));Wait(21*Hz+Span);assert(V.Ready());
+                        Key(Digit(Pick));Wait(21*Hz+Listen);assert(V.Ready());
                     }
-                    Key(K::BackSpace);Resume(P::Source);Wait(21*Hz+Span);
+                    Key(K::BackSpace);Resume(P::Source);Wait(21*Hz+Listen);
                     assert(V.Ready() && V.Caught==Caught);
                     // Полный повтор убирает результат подъёма. Звонок с дороги остаётся.
                     if (Hz==120)
@@ -241,7 +242,7 @@ void HaltRuns(const fs::path& Root)
                         if (Caught) Key(K::E);
                         Wait(Span-Start-int(Caught));
                         if (!Called) Key(Digit(Pick));
-                        Wait(21*Hz+Span);assert(V.Ready() && V.Caught==Caught && O.Pick==Pick);
+                        Wait(21*Hz+Listen);assert(V.Ready() && V.Caught==Caught && O.Pick==Pick);
                     }
                     if (Hz==60)
                     {
@@ -250,7 +251,7 @@ void HaltRuns(const fs::path& Root)
                         assert(B.Encode()==Saved && !M.ChapterWarning.IsEmpty());
                         M.SaveChapters();assert(Read()==Current);
                         M.ChapterWarning.clear();Begin();assert(O.Pick==Pick && B.Encode()==Disk);
-                        Key(K::E);Wait(21*Hz+Span);assert(V.Ready());++Failed;
+                        Key(K::E);Wait(21*Hz+Listen);assert(V.Ready());++Failed;
                     }
                 }
                 else ++Direct;

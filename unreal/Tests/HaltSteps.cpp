@@ -29,7 +29,7 @@ void Run(const StarletReview::Cast& R,int Hz)
     double Speed=0.,Travel=0.,Reach=0.,Slide=0.,Height=0.,Between=1.e4,Joint=0.;
     Vec Support{},Prev{},LastHead{},LastHand[2]{};
     const auto& Model=R.Writer;
-    for (int I=0;I<=13*Hz;++I)
+    for (int I=0;I<=16*Hz;++I)
     {
         const double T=double(I)/Hz;
         const auto M=H::Where(V,false);
@@ -51,7 +51,7 @@ void Run(const StarletReview::Cast& R,int Hz)
             assert(H::Camera(V).Cut==1791);
             ++Touches;
         }
-        if (T>=12.6 || T<4.1) assert(Flat(Centre,{-7,-41,0})<.001);
+        if (T>=15.5 || T<4.1) assert(Flat(Centre,{-7,-41,0})<.001);
         const H::Exit::Path Trip(T);
         Vec Feet[2];
         for (int J:{0,1})
@@ -90,8 +90,8 @@ void Run(const StarletReview::Cast& R,int Hz)
     std::printf("%d,%d,%d,%.3f,%.3f,%.6f,%.3f,%.3f,%.3f,%.3f\n",
                 Hz,Planted,Touches,Travel,Speed,Slide,Height,Between,Joint,Reach);
     std::fflush(stdout);
-    assert(Touches>=Hz*.14 && Planted>=25);
-    assert(Travel>900. && Travel<980. && Speed<205. && Between>18.);
+    assert(Touches>=Hz*.32 && Planted==36);
+    assert(Travel>1150. && Travel<1200. && Speed<205. && Between>18.);
     assert(Slide<.002 && Height<.45 && Joint<270. && Reach<560.);
 }
 }

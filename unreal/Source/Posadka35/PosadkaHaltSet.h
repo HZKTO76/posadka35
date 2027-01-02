@@ -239,7 +239,8 @@ inline void Floor(Mesh& M)
         Shell(M,{X,0.,251.},Axis::Top,470.,9.,12.,.81,Grain,3,.44);
 }
 
-inline void Lining(Mesh& M,Point At,double Width,double Angle,bool HasWindow=false)
+enum class Opening { Solid,Window,Door };
+inline void Lining(Mesh& M,Point At,double Width,double Angle,Opening Gap=Opening::Solid)
 {
     const auto Start=M.Vertices.size();
     Noise Wear{unsigned(796+Angle)};
@@ -258,32 +259,56 @@ inline void Lining(Mesh& M,Point At,double Width,double Angle,bool HasWindow=fal
         }
     };
     // В пазах между досками видна тёмная основа, а не небо.
-    if (HasWindow)
+    if (Gap==Opening::Window)
     {
         Stroke(M,{6.21,0.,42.},.61,Width,84.,Bark);
         Stroke(M,{6.21,0.,240.},.61,Width,48.,Bark);
         Stroke(M,{6.21,-Width*.25-67.,150.},.61,Width*.5-134.,132.,Bark);
         Stroke(M,{6.21,Width*.25+52.,150.},.61,Width*.5-104.,132.,Bark);
     }
+    else if (Gap==Opening::Door)
+    {
+        Stroke(M,{6.21,53.,240.},.61,110.,48.,Bark);
+        Stroke(M,{6.21,-Width*.25-1.,132.},.61,Width*.5-2.,264.,Bark);
+        Stroke(M,{6.21,Width*.25+54.,132.},.61,Width*.5-108.,264.,Bark);
+    }
     else Stroke(M,{6.21,0.,132.},.61,Width,264.,Bark);
     for (int J=0;J<22;++J)
     {
         const double Z=J*12.+6.;
-        if (HasWindow && J>=7 && J<18)
+        if (Gap==Opening::Door && J<18)
+        {
+            Board(-Width*.5,-2.,Z);
+            Board(108.,Width*.5,Z);
+        }
+        else if (Gap==Opening::Window && J>=7 && J<18)
         {
             Board(-Width*.5,-134.,Z);
             Board(104.,Width*.5,Z);
         }
         else Board(-Width*.5,Width*.5,Z);
     }
-    Shell(M,{-3.,0.,5.2},Axis::Back,Width,10.4,3.12,.51,Bark,2,.44);
-    Shell(M,{-3.4,0.,10.6},Axis::Back,Width,2.16,3.6,.83,Ash,3,.53);
+    const auto Skirting=[&](double L,double R)
+    {
+        const double Y=.5*(L+R);
+        Shell(M,{-3.,Y,5.2},Axis::Back,R-L,10.4,3.12,.51,Bark,2,.44);
+        Shell(M,{-3.4,Y,10.6},Axis::Back,R-L,2.16,3.6,.83,Ash,3,.53);
+    };
     const auto Rail=[&](double L,double R)
     {
         Shell(M,{-2.9,.5*(L+R),84.},Axis::Back,R-L,4.9,3.1,.74,Teal,3,.37);
     };
-    if (HasWindow){Rail(-Width*.5,-134.);Rail(104.,Width*.5);}
-    else Rail(-Width*.5,Width*.5);
+    if (Gap==Opening::Door)
+    {
+        Skirting(-Width*.5,-2.);Skirting(108.,Width*.5);
+        Rail(-Width*.5,-2.);Rail(108.,Width*.5);
+    }
+    else
+    {
+        Skirting(-Width*.5,Width*.5);
+        if (Gap==Opening::Window){Rail(-Width*.5,-134.);Rail(104.,Width*.5);}
+        else Rail(-Width*.5,Width*.5);
+    }
     for (double S:{-1.,1.})
     {
         const double Y=S*(Width*.5-3.7);
@@ -461,20 +486,116 @@ inline void Fittings(Mesh& M)
         Yaw(M,Guard,{213.,0.,0.},I*45.);
     }
     Yaw(M,Lamp,{-35.,0.,0.},90.);
+}
 
-    // Филёнки двери, притвор, накладной замок и порог.
-    Shell(M,{316.,53.,108.},Axis::Face,108.,216.,5.91,1.47,Oak,4,.39);
-    Shell(M,{310.1,53.,103.},Axis::Face,91.,201.,1.91,1.22,Teal,3,.23);
+// Наружные петли в одной системе с полотном. Средняя втулка и её
+// карта вращаются, верхняя и нижняя закреплены на правом косяке.
+inline void Hinges(Mesh& M,bool Moving)
+{
+    for (double Z:{24.,103.,180.})
+    {
+        if (Moving)
+        {
+            Shell(M,{314.72,95.,Z},Axis::Back,6.6,11.8,.47,.53,CastIron);
+            Stroke(M,{315.38,98.14,Z},.56,1.72,4.46,Trim);
+            Tube(M,Steel,.86,24,0.,{{316.,99.,Z-2.26},{316.,99.,Z+2.26}});
+            for (double H:{Z-3.8,Z+3.8})
+                Tube(M,Dull,.48,12,0.,{{315.18,93.34,H},{315.41,93.34,H}});
+        }
+        else
+        {
+            Stroke(M,{319.93,99.86,Z},6.1,.48,11.9,CastIron);
+            for (double Sign:{-1.,1.})
+            {
+                const double H=Z+4.07*Sign;
+                Stroke(M,{316.8,99.62,H},1.54,.61,3.28,Trim);
+                Tube(M,Steel,.87,24,0.,{{316.,99.,H-1.7},{316.,99.,H+1.7}});
+                Tube(M,Dull,.48,12,0.,{{321.6,99.31,H},{321.6,99.64,H}});
+                Tube(M,Brass,.94,24,0.,{{316.,99.,Z+5.75*Sign},{316.,99.,Z+6.07*Sign}});
+            }
+        }
+    }
+}
+
+inline void Leaf(Mesh& M)
+{
+    // Закрытое положение в см. Сдвиг в систему оси на торце — в конце.
+    const auto First=M.Vertices.size();
+    Shell(M,{314.8,52.25,102.325},Axis::Face,91.5,203.35,4.86,.49,Oak,4,.18);
+    Shell(M,{310.1,52.25,102.4},Axis::Face,91.32,202.96,1.91,.67,Teal,3,.23);
     for (double Z:{52.,153.}) for (double Y:{32.,74.})
     {
         Shell(M,{308.29,Y,Z},Axis::Face,36.,87.,1.85,1.27,OilPaint,3,.51);
         Shell(M,{306.76,Y,Z},Axis::Face,30.,81.,1.6,1.1,Teal,3,.47);
     }
-    for (double Y:{2.,104.}) Shell(M,{310.24,Y,108.},Axis::Face,7.37,216.,1.9,.73,Splinter,3,.31);
-    Shell(M,{310.,13.,95.},Axis::Face,14.,18.,9.,1.54,CastIron,5,.67);
-    Tube(M,Brass,1.37,15,2.97,{{301.1,13.,98.},{294.,13.,98.},{294.,27.,98.}});
-    Tube(M,Bakelite,1.86,16,0.,{{294.,17.,98.},{294.,27.,98.}});
-    Shell(M,{305.,53.,0.},Axis::Top,101.,16.,2.91,.73,Oak,3,.29);
+    // На обратной стороне видны штапики и карта петель.
+    Shell(M,{314.63,52.25,102.4},Axis::Back,89.6,201.2,.26,.53,Teal);
+    for (double Z:{52.,153.})
+    {
+        Shell(M,{314.86,52.25,Z},Axis::Back,71.,86.,.69,.93,OilPaint);
+        Shell(M,{315.51,52.25,Z},Axis::Back,66.,81.,.34,.83,Teal);
+    }
+    Hinges(M,true);
+
+    // Накладной замок. Латунная розетка остаётся на коробке при нажиме.
+    Shell(M,{310.,13.,95.},Axis::Face,13.2,18.,9.,1.54,CastIron,5,.67);
+    M.Part({301.06,13.,98.},Axis::Face,0.,0.,10,
+        {{0.,2.74,-51.,Dull},{.28,2.74,17.,Brass},{.52,2.51,69.,Brass},
+         {.59,2.17,88.,Gilt},{.64,1.72,38.,Brass},{.8,1.63,76.,Dull},{.82,1.47,87.,Soot}});
+    for (double Y:{8.14,17.86}) for (double Z:{88.,102.})
+    {
+        Disk(M,{301.05,Y,Z},.58,.29,Steel,5);
+        Pen{M,{300.75,Y,Z}}.Line(.13,Soot,{{-.37,-.16},{.37,.16}});
+    }
+    Disk(M,{301.04,13.,90.9},1.73,.34,Dull);
+    Disk(M,{300.73,13.,91.41},.52,.08,Ebony);
+    Stroke(M,{300.66,13.,90.44},.084,.43,1.46,Ebony);
+    Stroke(M,{309.6,6.41,95.},6.1,.28,16.2,Trim);
+    Stroke(M,{310.2,6.23,98.},2.9,.18,3.17,Brass);
+    Yaw(M,First,{-316.,-99.,0.},0.);
+}
+
+inline void Handle(Mesh& M)
+{
+    // Потомок замка. При yaw 90° ось -Y смотрит к двери, +X вдоль хвата.
+    Tube(M,Brass,1.37,32,2.97,{{0.,-7.1,0.},{0.,0.,0.},{6.5,0.,0.}});
+    Tube(M,Bakelite,1.86,40,0.,{{4.,0.,0.},{14.,0.,0.}});
+}
+
+inline void Vestibule(Mesh& M)
+{
+    // Свободный проём Y=4…100, Z=0…205. Весь порог заподлицо с полом.
+    Stroke(M,{318.,1.,102.5},20.,6.,205.,Oak);
+    Stroke(M,{318.,104.,102.5},20.,8.,205.,Oak);
+    Stroke(M,{318.,53.,210.5},20.,110.,11.,Oak);
+    for (double Y:{-.2,104.2})
+        Shell(M,{308.13,Y,107.95},Axis::Face,8.16,215.9,1.9,.73,Splinter,3,.31);
+    Shell(M,{308.1,52.,210.5},Axis::Face,99.,10.8,2.1,.83,Splinter,3,.36);
+    Hinges(M,false);
+    Stroke(M,{325.,53.,-1.5},10.,140.,3.,Ash);
+    for (int I=0;I<10;++I)
+    {
+        const double Y=-10.+14.*I;
+        Stroke(M,{395.,Y-.05,-1.5},130.,13.9,3.,Shade(Oak,.63+.11*(I%3)));
+        Stroke(M,{395.,Y+6.95,-1.5},130.,.1,3.,Bark);
+    }
+
+    // Небольшой тамбур с поперечным окном над поручнем.
+    for (double Y:{-20.,126.})
+    {
+        Stroke(M,{394.,Y,112.},140.,7.,224.,Grain);
+        Stroke(M,{394.,Y,46.},140.,8.4,92.,Teal);
+    }
+    Stroke(M,{395.,53.,225.},142.,154.,7.,Bark);
+    Stroke(M,{463.,53.,112.},7.,149.,224.,Bark);
+    for (int J=-5;J<=5;++J)
+        Shell(M,{459.72,53.+13.*J,111.},Axis::Face,12.88,222.,2.63,.55,
+              Shade(OilPaint,.44+.07*((J+5)%4)),2,.33);
+    Shell(M,{457.31,53.,151.},Axis::Face,111.,88.,5.2,1.22,Oak);
+    for (double Y:{19.,53.,87.}) for (double Z:{132.,170.})
+        Shell(M,{452.24,Y,Z},Axis::Face,31.,35.,1.18,.73,Finish{0x314766,.27f,.08f});
+    Shell(M,{450.,53.,105.},Axis::Top,117.,16.,3.,1.2,Splinter);
+    Tube(M,Trim,1.87,16,6.,{{457.4,2.,81.},{444.,2.,81.},{444.,104.,81.},{457.4,104.,81.}});
 }
 
 inline void Parka(Mesh& M)
@@ -606,8 +727,9 @@ inline void Siding(Mesh& M)
 inline void Cabin(Mesh& M)
 {
     Floor(M);
-    Lining(M,{-180.,0.,0.},470.,180.,true);
-    Lining(M,{320.,0.,0.},470.,0.);
+    Lining(M,{-180.,0.,0.},470.,180.,Opening::Window);
+    Lining(M,{320.,0.,0.},470.,0.,Opening::Door);
+    Vestibule(M);
     Lining(M,{70.,235.,0.},500.,90.);
     Lining(M,{70.,-235.,0.},500.,-90.);
     Sash(M);
@@ -626,6 +748,8 @@ inline Mesh Piece(const Take&,int I)
     {
     case Room:Cabin(M);break;
     case Cot:Daybed(M);break;
+    case DoorLeaf:Leaf(M);break;
+    case Lever:Handle(M);break;
     case Ticket:case TearOff:Admit(M,I==TearOff);break;
     default:break;
     }

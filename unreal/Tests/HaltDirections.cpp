@@ -176,7 +176,7 @@ int main()
                     }
                     V.Advance(1.f/Hz,Digit,E);
                 }
-                assert(V.Caught==Hit && V.Pick==Pick && Lift==36*Hz/10 && Listen==Lift);
+                assert(V.Caught==Hit && V.Pick==Pick && Lift==36*Hz/10 && Listen==(Pick==1 ? 65*Hz/10:Lift));
                 Draw(Called ? "дважды":Pick==1 ? "вернул":"остались");++Review;
                 assert(Canvas.Has("Подтвердить") && Canvas.Has("Tab")==!Called);
                 assert(Canvas.Has("Корешок цел")==Hit && Canvas.Has("Корешок порван")!=Hit);
@@ -192,7 +192,7 @@ int main()
             V.Advance(1.,0,false);Draw("Поднять на выдохе");
             V.Advance(1.f/Hz,0,true);Draw("Держите вместе");
             assert(Choices==4 && Review==6 && Prompt==6*7*Hz/10 && Caught==3*19*Hz/10 && Late==Caught);
-            assert(Taps==2*(36*Hz/10-int(std::ceil(1.47*Hz))) && Quiet+Taps==6*36*Hz/10);
+            assert(Taps==2*(36*Hz/10-int(std::ceil(1.47*Hz))) && Quiet+Taps==(4*36+2*65)*Hz/10);
             std::printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",W,H,Hz,Samples,Frames,Prompt,Caught,Late,
                 Choices,Quiet,Taps,Review);
         }
