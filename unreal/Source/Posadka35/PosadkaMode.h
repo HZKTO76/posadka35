@@ -874,6 +874,9 @@ public:
     int32 AdvanceProbeFrame=-1;
     bool TickAdvanceProbe();
     bool AdvanceSetReady() const;
+    int32 SuiteProbeFrame=-1;
+    bool TickSuiteProbe();
+    bool SuiteSetReady() const;
     int32 CourtesyProbeFrame=-1;
     bool TickCourtesyProbe();
     bool CourtesySetReady() const;

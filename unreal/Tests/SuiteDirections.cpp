@@ -70,7 +70,7 @@ int main()
                 Draw(Lead ? "Два стука":V.Audible() ? V.Say().Text:V.Ready() ? "К машине":V.Now==P::Desk ?
                     (V.Utug ? "Как Вика":"фамилию"):V.Now==P::Choose ? "Где ночуем":
                     V.Tapping ? "зелёной зоне":"Первый удар");
-                assert(Canvas.Has("Два стука")==Lead);
+                assert(Canvas.Has("Два стука по столу")==Lead);
                 if (Lead) assert(!Canvas.Has("Слышишь?") && !Canvas.Has("УТЮГ"));
                 assert(Canvas.Has("Сменить номер")==(V.Now==P::Review));
                 if (V.Now==P::Signal)
@@ -79,11 +79,24 @@ int main()
                     const auto& Band=Canvas.Boxes[3];const auto& Mark=Canvas.Boxes[4];
                     const bool Inside=Mark.X+2>=Band.X && Mark.X+2<=Band.X+Band.W;
                     assert(V.OnBeat()==Inside);
+                    auto Press=V;
+                    Press.Advance(1./Hz,0,true);
+                    assert((Press.Now==P::Support && Press.Helped)==Inside);
                     Green+=Inside;
                 }
                 SuiteReview::Next(M.Motel,Plan,I,Hz);
             }
             assert(KnockFrames==(Plan==1 ? Hz*9/10:0));
+            const auto Ready=V;
+            for (bool Switch:{false,true})
+            {
+                V=Ready;V.Cut(P::Review);
+                V.Advance(1./Hz,Switch ? 0:1,false,Switch);
+                Draw("После ответа");
+                assert(Canvas.Has(Switch ? "Сменить номер":"Повторить ночь"));
+                assert(Canvas.Has(V.Say().Text) && V.Progress()==Ready.Progress());
+            }
+            V=Ready;
             assert(V.Ready() && V.Helped && V.Pick==Plan && Green>0);++Hits;
             V.Advance(1./Hz,1,false);Draw(V.Say().Text);assert(!V.Reply);
             for (int K=0;K<8*Hz;++K) V.Advance(1./Hz,0,false);

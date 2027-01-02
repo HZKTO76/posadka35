@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -17,17 +18,20 @@ bool APosadkaMode::TickSolo(float Dt)
         if (!V.Active()) return false;
         StopStarlet();return true;
     }
-    const bool Tab=Hit(EKeys::Tab),Back=Hit(EKeys::BackSpace),Replay=Hit(EKeys::R);
-    const int Keys=int(Hit(EKeys::One))+int(Hit(EKeys::Two))+int(Hit(EKeys::Three));
-    const bool Mic=Tab && !Back && !Replay && !Keys && !Hit(EKeys::E);
-    const bool Act=Hit(EKeys::E) && !Tab && !Back && !Replay && !Keys;
-    const int Pick=Keys!=1 || Hit(EKeys::E) || Tab ? 0:Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:3;
+    const bool Back=Hit(EKeys::BackSpace),Enter=Hit(EKeys::Enter);
+    const bool Beat=Hit(EKeys::E),Mic=Hit(EKeys::Tab),Restart=Hit(EKeys::R);
+    const bool One=Hit(EKeys::One),Two=Hit(EKeys::Two),Three=Hit(EKeys::Three);
+    const PosadkaChapters::EarlyChoice Controls(One,Two,Three,Beat,Restart,Enter || Back,{.Tab=Mic});
+    const bool Conflict=Controls.Conflict || (Back && Enter);
+    const bool Tab=Controls.Transfer,Act=Controls.Use,Replay=Controls.Retry;
+    const int Pick=Controls.Pick;
     if (!V.Active())
     {
         if (Replay || !CanPassKey()) return false;
+        if (Conflict) return true;
         if (Tab)
         {
-            if (Mic) PassKey();
+            PassKey();
             return true;
         }
         if (Back && O.Active()) {O={};SaveChapters();return true;}
@@ -40,17 +44,19 @@ bool APosadkaMode::TickSolo(float Dt)
         else if (V.Audible()) SoloSound();
         return true;
     }
-    if (Back) {StopStarlet();return true;}
+    if (Back && !Conflict) {StopStarlet();return true;}
     const auto Was=V.Now;
     const bool Accept=V.Ready() && Act;
-    if (Replay && !Tab)
+    if (Replay)
     {
         StopSoloSound();
         V.Begin(B,{});
     }
-    // Не превращать одновременное нажатие E и Tab в пропуск кадра без ввода.
-    else if (Was==X::Phase::Live && !Replay) V.Advance(Dt,Keys,Hit(EKeys::E),Tab);
-    else if (!Accept) V.Advance(Dt,Pick,Act,Mic);
+    // На сцене E+Tab и удар с цифрой считаются промахом. Смешанная
+    // команда с R, Backspace или Enter только продвигает часы музыки.
+    else if (Was==X::Phase::Live && !Back && !Enter && !Restart)
+        V.Advance(Dt,int(One)+int(Two)+int(Three),Beat,Mic);
+    else if (!Accept) V.Advance(Dt,Pick,Act,Tab);
     Motel.T=V.T;Motel.Clock=V.Clock;
     if (!UpdateStarlet()) {StopStarlet();return true;}
     if (Accept && V.Pick && V.Passed && V.Progress()==O && O.Valid(B) && B.Record(V.Pick,true))
@@ -59,7 +65,7 @@ bool APosadkaMode::TickSolo(float Dt)
         StopStarlet();O={};SaveChapters();return true;
     }
     if (V.Progress()!=O) {O=V.Progress();SaveChapters();}
-    if (V.Now!=Was || (Replay && !Tab))
+    if (V.Now!=Was || Replay)
     {
         if (V.Audible() || V.Now==X::Phase::Live) SoloSound();
         else StopSoloSound();

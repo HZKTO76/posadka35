@@ -66,6 +66,9 @@ struct Take : Order
     double T=0.,Clock=0.;
     int Club=1;
     bool Echo=false,Helped=false,Tapping=false,Miss=false;
+    // Просьба пересмотреть ответ действует в текущем дубле. При загрузке
+    // заново играем сохранённый ответ, не записывая состояние кнопки.
+    bool ReturnToChoice=false,RepeatNight=false;
     static constexpr double Beat=.8,Window=.19;
     bool Active() const {return Now!=Phase::Idle;}
     bool InRoom() const {return Now>=Phase::Night;}
@@ -83,7 +86,7 @@ struct Take : Order
     bool Audible() const {return Parts()>0 && T+1.e-6<Parts()*2.4;}
     bool Ready() const {return Now==Phase::Review && !Audible();}
     Order Progress() const {return Seen ? static_cast<const Order&>(*this):Order{};}
-    void Cut(Phase P){Now=P;T=0.;Tapping=Miss=false;}
+    void Cut(Phase P){Now=P;T=0.;Tapping=Miss=ReturnToChoice=RepeatNight=false;}
     void Begin(const Reading& B,const Order& Saved,bool Friend=false)
     {
         *this={};
@@ -112,15 +115,15 @@ struct Take : Order
     }
     Word Say() const {return Say(Audible() ? Part():-1);}
     // The file and its 2.4 s slot start at zero. Only the spoken caption
-    // and articulation wait for both knocks on the headboard.
+    // and articulation wait for both knocks on the table.
     double SpeechLead() const
     {
         return Now==Phase::Support && Helped && Pick==1 && !Part() ? .9:0.;
     }
     bool Knocking() const {return T+1.e-6<SpeechLead();}
-    void Advance(double Dt,int Number,bool E,bool Switch=false)
+    void Advance(double Dt,int Number,bool E,bool Switch=false,bool AudioHold=false)
     {
-        if (!Active() || !std::isfinite(Dt) || Dt<=0.) return;
+        if (!Active() || !std::isfinite(Dt) || Dt<0. || (Dt==0. && !AudioHold)) return;
         const double Step=std::min(.1,Dt);
         Clock+=Step;
         if (Now==Phase::Desk)
@@ -142,20 +145,24 @@ struct Take : Order
                 if (E) {Tapping=true;T=0.;Miss=false;}
                 return;
             }
+            if (E && OnBeat()) {Helped=true;Reply=1;Cut(Phase::Support);return;}
             T+=Step;
-            if (E && OnBeat()) {Helped=true;Reply=1;Cut(Phase::Support);}
-            else if (E || T>Beat+Window+1.e-6) {Tapping=false;Miss=true;T=0.;}
+            if (E || T>Beat+Window+1.e-6) {Tapping=false;Miss=true;T=0.;}
             return;
         }
         if (Now==Phase::Review && (Switch || Number==1))
         {
-            Reply=0;Helped=false;
-            if (Switch) {Pick=0;Cut(Phase::Choose);}
-            else Cut(Phase::Night);
-            return;
+            ReturnToChoice=Switch;RepeatNight=!Switch;
         }
         T=std::min(T+Step,Parts()*2.4);
         if (Audible()) return;
+        if (Ready() && (ReturnToChoice || RepeatNight))
+        {
+            Reply=0;Helped=false;
+            if (ReturnToChoice) {Pick=0;Cut(Phase::Choose);}
+            else Cut(Phase::Night);
+            return;
+        }
         switch (Now)
         {
         case Phase::Entry:case Phase::Wrong:Cut(Phase::Desk);break;

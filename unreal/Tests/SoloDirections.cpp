@@ -94,7 +94,11 @@ int main()
                     {
                         const auto& Zone=Canvas.Boxes[3+V.Hits];
                         const auto& Mark=Canvas.Boxes.back();
-                        assert((Mark.X+2>=Zone.X-.001 && Mark.X+2<=Zone.X+Zone.W+.001)==V.Window());
+                        const bool Lit=Mark.X+2>=Zone.X-.001 && Mark.X+2<=Zone.X+Zone.W+.001;
+                        assert(Lit==V.Window());
+                        auto Press=V;
+                        Press.Advance(1./Hz,0,V.Hits!=1,V.Hits==1);
+                        assert((Press.Hits>V.Hits)==Lit);
                     }
                 }
                 SoloReview::Next(M.Motel,Plan,I,Hz);

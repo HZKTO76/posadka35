@@ -80,7 +80,7 @@ void CheckChapterStart(const fs::path& Root)
         assert(ReadChapters(After) && After==Again.ChapterDisk);
     }
     // Real packaged launch flow, simulated actors and viewport.
-    for (int Fault=0;Fault<=38;++Fault)
+    for (int Fault=0;Fault<=46;++Fault)
     {
         APosadkaMode M;
         M.bChapterProbe=M.bLeadPending=true;
@@ -127,17 +127,25 @@ void CheckChapterStart(const fs::path& Root)
             if (Calls==2294 && Fault==36) M.Motel.Courtesy.T=8.;
             if (Calls==2442 && Fault==37) M.Auto.DriverSeat.Partner=false;
             if (Calls==2556 && Fault==38) M.ActorReady=false;
-            assert(Calls<=2556);
+            if (Calls==2557 && Fault==39) M.Stage=false;
+            if (Calls==2567 && Fault==40) M.Motel.Suite.Pick=2;
+            if (Calls==2579 && Fault==41) M.Motel.Suite.T=.91;
+            if (Calls==2662 && Fault==42) M.Camera=false;
+            if (Calls==2780 && Fault==43) M.Auto.DriverSeat.Partner=true;
+            if (Calls==2856 && Fault==44) M.Motel.Suite.Reply=2;
+            if (Calls==2901 && Fault==45) M.Motel.Suite.Cut(PosadkaSuite::Phase::Review);
+            if (Calls==2988 && Fault==46) M.Car->HidePilot=true;
+            assert(Calls<=2988);
         } while (!M.TickChapterProbe());
         assert(M.Error.IsEmpty()==(Fault==0));
         assert(!M.Lives && !M.Cafe.Open && !M.Motel.Active() && M.Car->Ticking && M.ChapterDisk.empty());
         if (!Fault)
-            assert(Calls==2556 && M.CourtesyProbeFrame==480 && M.AdvanceProbeFrame==360 && M.StudioProbeFrame==156 && M.ChapterProbeCuts==63 && M.EncoreProbeCuts==127 && M.Chapters.Book.Page==1 &&
+            assert(Calls==2988 && M.SuiteProbeFrame==432 && M.CourtesyProbeFrame==480 && M.AdvanceProbeFrame==360 && M.StudioProbeFrame==156 && M.ChapterProbeCuts==63 && M.EncoreProbeCuts==127 && M.Chapters.Book.Page==1 &&
                    M.Car->Pilot->HasRole(false) && M.User.View==M.Car);
         else if (Fault>=11) assert(M.Chapters.Book.Page==1 && !M.Remix.Open() && !M.FirstRoom);
         else assert(!M.Chapters.Book.Page);
     }
     FPaths::Root=Old;
-    std::puts("Packaged probe mock: 6 cafe and 7 garage shots, studio handoff, pawn receipt, guard rescue, 38 failures, no profile writes");
+    std::puts("Packaged probe mock: 6 cafe and 7 garage shots, studio handoff, pawn receipt, guard rescue, hotel knocks, 46 failures, no profile writes");
     std::printf("Prologue: %d runs, 30/60/120 Hz, driver, QTE, failed handover, replay, saves OK\n",Count);
 }

@@ -89,10 +89,12 @@ struct Run
 {
     int Pick=0,Shot=0,Seen=0,Good=0;
     bool Desk=false,Compare=false,Failed=false,Blooper=false;
+    // Только для текущего дубля. При загрузке остаются два лучших круга.
+    bool ReturnFailed=false,Reconsider=false,BadPending=false;
     Event Playing=Event::None;
     double Left=0.;
     Point Last{};
-    double S=0.,Flash=0.;
+    double S=0.,Flash=0.,FrameKmh=0.;
     Cue LastCue=Cue::None;
     bool Running() const {return Pick==1 || Pick==2;}
     bool Finish() const {return Running() && Arc().back()-S<=5.;}
@@ -100,6 +102,7 @@ struct Run
     double ToGo() const {return Arc().back()-S;}
     double Until() const {return Next()==3 ? ToGo():Arc().back()*(Next()+1)*.25-S;}
     bool Framed() const {return Running() && Next()<3 && std::abs(Until())<=Window;}
+    bool SpeedOK() const {return FrameKmh>=Slow && FrameKmh<=Fast;}
     Point Aim() const {return Running() ? Along(S+12.):Home;}
     void Notice(Cue C){LastCue=C;Flash=1.5;}
     void Start(int Which,Point P)
@@ -108,6 +111,16 @@ struct Run
         *this={};Pick=Which;Last=P;Notice(Cue::Roll);
     }
     void Abort(){*this={};Notice(Cue::Lost);}
+    void OffRoad()
+    {
+        const auto Previous=Playing;
+        const auto Remaining=Left;
+        Abort();
+        if (Remaining>0.)
+        {
+            Playing=Previous;Left=Remaining;BadPending=true;
+        }
+    }
     // Разворачиваем кольцо по длине. На старте нельзя взять ближайший участок финиша,
     // срезать квартал или зачесть возвращение к гостинице по встречной полосе.
     void Observe(double Dt,Point P,double Kmh,bool Press)
@@ -119,7 +132,7 @@ struct Run
         const double Hop=Gap(P,Last);
         if (!std::isfinite(Kmh) || !(Hop<=72.*std::min(.25,Dt)+.65))
         {
-            Abort();return;
+            OffRoad();return;
         }
         Last=P;
         double Best=Width,At=S;
@@ -136,14 +149,21 @@ struct Run
             const double M=A[I-1]+L*U;
             if (std::abs(M-S)<=Reach && D<=Best) {Best=D;At=M;Found=true;}
         }
-        if (!Found) {Abort();return;}
-        S=At;
+        if (!Found) {OffRoad();return;}
+        // После проверки непрерывности пути оцениваем E в показанном кадре.
+        // Следующий шаг может уже вывести машину за зону или за предел 42 км/ч.
+        if (Press && Next()<3)
+        {
+            if (!Framed()) Notice(Cue::Outside);
+            else if (!SpeedOK()) Notice(FrameKmh<Slow ? Cue::SpeedUp:Cue::SlowDown);
+            else
+            {
+                const int Bit=1<<Next();
+                Good|=Bit;Seen|=Bit;Notice(Cue::Kept);
+            }
+        }
+        S=At;FrameKmh=Kmh;
         while (Next()<3 && Until() < -Window) {Seen|=1<<Next();Notice(Cue::Missed);}
-        if (!Press || Next()==3) return;
-        if (!Framed()) {Notice(Cue::Outside);return;}
-        if (Kmh<Slow || Kmh>Fast) {Notice(Kmh<Slow ? Cue::SpeedUp:Cue::SlowDown);return;}
-        const int Bit=1<<Next();
-        Good|=Bit;Seen|=Bit;Notice(Cue::Kept);
     }
     bool Park(Point P,Order& O)
     {

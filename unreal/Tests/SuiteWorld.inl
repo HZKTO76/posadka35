@@ -50,11 +50,89 @@ static void Reopen()
         assert(N.Suite.InRoom() && N.Suite.Helped==(Reply==1));
         assert(M.StartStarlet());
         Verify(M);
+        assert(M.SuiteSetReady()==(Plan==1 && Reply==1));
         assert(!M.StarletParts[PosadkaSuite::DeskShell]->Visible);
         assert(M.StarletParts[PosadkaSuite::SuiteShell]->Visible);
         for (int I=0;I<8;++I) assert(M.StarletLights[I]->Visible==(I>=4));
         M.StopStarlet();Restored(M,true);
     }
+}
+// Прямой вход и два нажатия из репетиции Win64. Проверяем и
+// первый кадр, и все смены камеры до первого кадра следующей фазы.
+static void Knock(int Hz,bool ViaSignal)
+{
+    namespace X=PosadkaSuite;
+    APosadkaMode M(false);
+    auto& N=M.Motel;
+    N.Number=60;N.Now=PosadkaStarlet::Step::Bed;
+    auto& V=N.Suite;
+    V.Seen=3;V.Pick=1;
+    if (ViaSignal)
+    {
+        V.Cut(X::Phase::Signal);
+        V.Advance(1./Hz,0,true);
+        for (int I=0;I<4*Hz/5;++I) V.Advance(1./Hz,0,false);
+        assert(V.OnBeat());
+        V.Advance(1./Hz,0,true);
+    }
+    else
+    {
+        V.Helped=true;V.Reply=1;
+        V.Cut(X::Phase::Support);
+    }
+    assert(V.Now==X::Phase::Support && V.Helped && V.Reply==1);
+    assert(!M.SuiteSetReady() && M.StartStarlet() && M.SuiteSetReady());
+    assert(V.T==0. && V.Knocking() && M.StarletCut==392);
+    Verify(M);
+    const auto RejectChange=[&](auto& Value,auto Bad)
+    {
+        const auto Saved=Value;
+        Value=Bad;
+        assert(!M.SuiteSetReady());
+        Value=Saved;
+        assert(M.SuiteSetReady());
+    };
+    RejectChange(V.Helped,false);
+    RejectChange(V.Reply,2);
+    RejectChange(V.Pick,2);
+    RejectChange(M.User.View,&M.Other);
+    RejectChange(M.User.Pawn,&M.Other);
+    RejectChange(M.Car->Ticking,true);
+    RejectChange(M.StarletEye->MissingLens,true);
+    RejectChange(M.StarletEye->Camera.Registered,false);
+    RejectChange(M.StarletEye->Camera.FieldOfView,18.f);
+    RejectChange(M.StarletEye->Home.Location.X,1.);
+    RejectChange(M.StarletEye->Axis,FVector{1.,0.,0.});
+    RejectChange(M.StarletCut,389);
+    RejectChange(M.StarletFriend->Utug,false);
+    RejectChange(M.StarletPatient->Visible,false);
+    RejectChange(M.StarletFriend->Location.Y,-50.);
+    RejectChange(M.StarletLights[1]->Visible,true);
+    RejectChange(M.StarletLights[4]->Visible,false);
+    RejectChange(M.StarletLights[5]->Location.Z,0.);
+    RejectChange(M.StarletParts[X::SuiteShell]->Owner,&M.Other);
+    RejectChange(M.StarletParts[X::SuiteShell]->Registered,false);
+    RejectChange(M.StarletParts[X::Table]->Visible,false);
+    RejectChange(M.StarletParts[X::Table]->Location.Z,1.);
+    RejectChange(M.StarletParts[X::Table]->Triangles,size_t{0});
+    RejectChange(M.StarletParts[X::Table],nullptr);
+    RejectChange(M.StarletParts[X::SPhone]->Visible,true);
+    RejectChange(M.StarletParts[X::VCard]->Visible,true);
+    const int Slot=12*Hz/5;
+    for (int I=1;I<=3*Slot;++I)
+    {
+        assert(V.Part()==(I-1)/Slot && V.Say().Actor==(V.Part()==1 ? X::Voice::Tsarev:X::Voice::Utug));
+        V.Advance(1./Hz,0,false);
+        N.T=V.T;N.Clock=V.Clock;
+        assert(M.UpdateStarlet() && M.SuiteSetReady());
+        Verify(M);
+        assert(V.Now==(I<3*Slot ? X::Phase::Support:X::Phase::Review));
+        assert(M.StarletCut==(I<Slot ? 392:I<2*Slot ? 389:I<3*Slot ? 390:389));
+        assert(V.Knocking()==(10*I<9*Hz));
+    }
+    assert(V.T==0. && M.User.Cuts==4);
+    M.StopStarlet();Restored(M,true);
+    assert(!M.SuiteSetReady() && M.User.View==M.Car);
 }
 static unsigned long long Run(int Hz,int Plan)
 {
@@ -99,6 +177,7 @@ static unsigned long long Run(int Hz,int Plan)
         }
         for (int J=0;J<3;++J)
             assert(Props[X::Offer+J]->Visible==(!Night && J==(V.Now==X::Phase::Answer ? Plan:0)));
+        assert(M.SuiteSetReady()==(Plan==1 && (V.Now==X::Phase::Support || V.Now==X::Phase::Review)));
         Seen|=Verify(M);
         SuiteReview::Next(N,Plan,I*120/Hz,Hz);
         assert(M.UpdateStarlet());
@@ -130,6 +209,8 @@ static int SuiteCases()
     std::puts("hz,plan,frames,cuts,pick,helped,shots_hex");
     for (int Hz:{30,60,120})
     {
+        SuiteWorld::Knock(Hz,false);
+        SuiteWorld::Knock(Hz,true);
         unsigned long long Seen=0;
         for (int Plan:{1,2}) Seen|=SuiteWorld::Run(Hz,Plan);
         assert(Seen==0x7fff);

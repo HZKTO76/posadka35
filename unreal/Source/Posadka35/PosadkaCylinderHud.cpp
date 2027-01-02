@@ -38,12 +38,12 @@ void APosadkaHud::CylinderDirection(const APosadkaMode& Mode,float Top)
     const bool Speaking=V.Left>0. && *X::Say(V.Playing);
     if (V.Running())
     {
-        const auto Velocity=Mode.Car->GetVelocity();
-        const double Kmh=.036*(Velocity.X*F.X+Velocity.Y*F.Y);
-        const bool SpeedOK=Kmh>=X::Slow && Kmh<=X::Fast;
+        const double Kmh=V.FrameKmh;
+        const bool SpeedOK=V.SpeedOK();
         Label(FString::Printf(TEXT("%s    ·    %.0f м до отеля    ·    %d / 3"),
             V.Pick==1 ? TEXT("Читырка"):TEXT("Тройка"),V.ToGo(),std::popcount(unsigned(V.Good))),44,Top+51,18,Paper,469);
-        const auto Action=V.Finish() && AtHotel ? (Stopped ? TEXT("E    Завершить дубль"):TEXT("Остановись у «Севера»")):
+        const auto Action=V.Finish() && AtHotel ? (!Stopped ? TEXT("Остановись у «Севера»"):
+            V.ReturnFailed ? TEXT("E    Повтори возврат. Круг на месте"):TEXT("E    Завершить дубль")):
             V.Next()==3 ? TEXT("Припаркуйся у «Севера»"):!V.Framed() ? TEXT("Держи от 14 до 42 км/ч в зоне съёмки"):
             SpeedOK ? TEXT("E    Снимай сейчас"):Kmh<X::Slow ? TEXT("Разгонись до 14 км/ч"):TEXT("Сбавь до 42 км/ч");
         Label(Action,44,Top+80,19,V.Framed() && SpeedOK ? Mint:Gold,469);
@@ -74,15 +74,19 @@ void APosadkaHud::CylinderDirection(const APosadkaMode& Mode,float Top)
             std::popcount(unsigned(Take))==2 ? TEXT("2/3"):Take ? TEXT("1/3"):TEXT("0/3");};
         Label(FString::Printf(TEXT("1   Читырка   %s        2   Тройка   %s"),Marks(O.Own),Marks(O.Rent)),
               44,Top+87,18,Ice,469);
-        Label(V.Shot ? (O.Mask(V.Shot)==7 ? TEXT("Есть отражение афиши"):TEXT("Берём доступные кадры")):
+        Label(V.Reconsider ? TEXT("К выбору после ответа"):
+            V.Shot ? (O.Mask(V.Shot)==7 ? TEXT("Есть отражение афиши"):TEXT("Берём доступные кадры")):
             V.Compare ? TEXT("1 или 2    Выбрать машину"):V.Failed ? TEXT("Прокат недоступен. Повтори попытку."):
+            Speaking ? TEXT("Обсуждаем съёмку с Утюгом"):
             O.Both() ? TEXT("3    К монтажу      1 или 2    Переснять"):
             TEXT("Выбери машину для заезда"),44,Top+124,17,Gold,469);
     }
     else
     {
         Label(FString::Printf(TEXT("Стоянка «Севера»    ·    %.0f м"),X::Gap(At)),44,Top+51,19,Paper,469);
-        Label(!AtHotel ? TEXT("M    Карта    ·    Вернись к старту"):!Stopped ? TEXT("Остановись у отеля"):
+        Label(Mode.CylinderOwn && V.ReturnFailed ? TEXT("R    Повтори возврат Тройки"):
+            !AtHotel ? TEXT("M    Карта    ·    Вернись к старту"):!Stopped ? TEXT("Остановись у отеля"):
+            Speaking ? TEXT("Дубль прерван. Ждём на стоянке"):
             Mode.CylinderOwn ? TEXT("E    Вернуть Тройку"):O.Active() ? TEXT("E    Продолжить съёмку"):
             TEXT("E    Сравнить машины на одном маршруте"),44,Top+85,18,Mint,469);
         if (O.Active()) Label(O.Both() ? TEXT("Оба дубля сохранены"):
@@ -92,7 +96,8 @@ void APosadkaHud::CylinderDirection(const APosadkaMode& Mode,float Top)
         Label(FString::Printf(TEXT("%s   /   %s"),UTF8_TO_TCHAR(X::Who(V.Playing)),UTF8_TO_TCHAR(X::Say(V.Playing))),
               44,Top+173,16,Mint,469);
     else Label(V.Running() ? TEXT("Backspace    Прервать круг"):V.Shot ? TEXT("E    Подтвердить      Backspace    Назад"):
-        V.Desk ? TEXT("Backspace    Назад"):Mode.CylinderOwn ? TEXT("R    Отменить прокат"):
+        V.Desk ? TEXT("Backspace    Назад"):Mode.CylinderOwn ? (V.ReturnFailed ?
+        TEXT("Машину пока не приняли"):TEXT("R    Отменить прокат")):
         O.Active() ? TEXT("Backspace    Сбросить съёмку"):TEXT("I    Читка"),44,Top+173,16,Dim,469);
     if (V.Desk || (AtHotel && (!V.Running() || V.Finish()))) return;
     const auto Aim=V.Aim();

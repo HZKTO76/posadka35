@@ -66,7 +66,15 @@ void Journal()
             if (I==63) continue;
             auto Bad=Text;
             Bad[Prefix.size()+I]=Code;
-            assert(!R.Decode(Bad) && R.Encode()==Text);
+            // Лифт, причал и копия в финале тоже используют d/e/f.
+            if ((I==79 && Code!='f') || I==83 || (I==93 && Code=='d'))
+            {
+                Reading Other;
+                assert(Other.Decode(Bad) && Other.Encode()==Bad);
+                assert(Other.SharedMic && Other.Choice[63]==PickOf(Code) && Other.TicketStub);
+                assert(Other.Choice[I]==(I==93 ? 3:PickOf(Code)));
+            }
+            else assert(!R.Decode(Bad) && R.Encode()==Text);
         }
         while (R.Page>64) assert(R.Undo() && R.SharedMic==Mic);
         const auto Trust64=R.Friendship(),Pay=PickOf(Code);
@@ -130,7 +138,7 @@ void Timing()
         Watch(V,Hz,2);Watch(V,Hz,2);
         assert(V.Now==Phase::Live && !V.T);
         // Считаем кадры от входа, без перестановки часов сцены. Нажимаем
-        // после последнего зелёного кадра каждого из трёх окон.
+        // на последнем зелёном кадре каждого из трёх окон.
         for (int Frame=1;Frame<=36*Hz/5;++Frame)
         {
             assert(V.Now==Phase::Live && V.Progress()==Order{Pick});
@@ -138,15 +146,16 @@ void Timing()
             const int Center=(9+24*I)*Hz/10,First=Center-Hz/5,Last=Center+Hz/5;
             const bool Tab=I==1 && Duet;
             assert(V.Window()==(Frame>First && Frame<=Last+1));
-            if (Frame==First || Frame==Last)
+            if (Frame==First+1 || Frame==Last+1)
             {
                 auto Hit=V;
                 Hit.Advance(Dt,0,!Tab,Tab);
                 assert(Hit.Now==Phase::Live && Hit.Hits==I+1);
-                if (Frame==First)
+                if (Frame==First+1)
                 {
                     auto Early=V;
-                    Early.Advance(Dt-.00001,0,!Tab,Tab);
+                    Early.T-=.00001;
+                    Early.Advance(Dt,0,!Tab,Tab);
                     assert(Early.Now==Phase::Miss && Early.Hits==I);
                 }
             }

@@ -58,6 +58,7 @@ void SoloRuns(const fs::path& Root)
                     assert(Check.Valid(B) && File==O.Save(B,"") && File.size()<=128);
                     Key(Stop);
                     assert(!V.Active() && M.SoloCues.empty() && O==Check && Read()==File);
+                    BankChords(M,Hz,V,O);
                     O={};B={};M.Story.Lead=Hero::Utyug;M.BeginChapters();
                     assert(M.ChapterRole() && B.Encode()==Disk && O==Check && M.Story.Lead==Hero::Tsarev);
                     Key(K::I);assert(!M.Chapters.Open);
@@ -65,7 +66,10 @@ void SoloRuns(const fs::path& Root)
                     ++Restores;
                 };
                 M.Auto.At={100.*X::Venue.X,100.*X::Venue.Y,0.};
-                assert(M.ChapterRole());Key(K::Tab);assert(!M.ChapterRole());
+                assert(M.ChapterRole());
+                BankChords(M,Hz,V,O);
+                Key(K::Tab);assert(!M.ChapterRole());
+                BankChords(M,Hz,V,O);
                 Key(K::E);assert(!V.Active());Key(K::Tab);assert(M.ChapterRole());
                 M.Auto.At.X+=221.;Key(K::E);M.Auto.At.X-=221.;
                 M.Steady=false;Key(K::E);M.Steady=true;
@@ -78,7 +82,7 @@ void SoloRuns(const fs::path& Root)
                 Key(K::E);assert(V.Now==P::Entry && !M.bSoloMissing && V.Refund()==Allowed);
                 M.Camera=false;Key(K::None);M.Camera=true;assert(!V.Active() && Read()==Disk);
                 Key(K::E);Watch();assert(V.Now==P::Choose);
-                Key(K::One,K::Two);Key(K::Three,K::E);
+                BankChords(M,Hz,V,O);
                 if (!Allowed) Key(K::Three);
                 assert(!O.Active() && V.Now==P::Choose);
                 Key(Choice);assert(O.Pick==Pick && V.Now==P::Till);
@@ -86,17 +90,25 @@ void SoloRuns(const fs::path& Root)
                 Key(K::E);Watch();Key(Choice);Watch();assert(V.Now==P::Count);
                 Restore(P::Count,K::M);Watch();assert(V.Now==P::Live);
                 Key(K::E);assert(V.Now==P::Miss && M.SoloCues.back()==P::Miss);
-                Watch();assert(V.Now==P::Retry);Key(K::Two);
+                Watch();assert(V.Now==P::Retry);
+                BankChords(M,Hz,V,O);
+                Key(K::Two);
                 assert(V.Now==P::Choose && !O.Active() && Read()==Disk);
                 Key(Choice);Watch();Watch();
-                for (auto Chord:{K::Tab,K::One})
+                for (auto Chord:{K::Tab,K::One,K::Two,K::Three})
                 {
                     Wait(Hz*9/10-1);Key(K::E);Wait(Hz*24/10-1);Key(K::E,Chord);
                     assert(V.Now==P::Miss && V.Waiting==(Chord==K::Tab) && V.MessageSeen && V.Hits==1);
                     assert(!V.Shared && M.ChapterRole() && !O.Passed);
                     Watch();Key(K::E);Watch();assert(V.Now==P::Live);
                 }
-                Wait(Hz*9/10-1);Key(K::E);Wait(Hz*24/10-1);Key(K::Tab);
+                Wait(Hz*9/10-1);Key(K::E);Wait(Hz*24/10-4);
+                assert(V.Window());
+                BankChord(M,Hz,V,O,K::E,K::Enter);
+                BankChord(M,Hz,V,O,K::Tab,K::R);
+                BankChord(M,Hz,V,O,K::Tab,K::BackSpace);
+                assert(V.Window() && V.Hits==1 && !V.Shared);
+                Key(K::Tab);
                 assert(V.Shared && V.Hits==2 && !O.Shared && M.ChapterRole());
                 Restore(P::Count,K::F6);assert(!V.Shared && !V.Hits);Watch();
                 Wait(Hz*12/10);assert(V.Now==P::Miss);Watch();
@@ -113,7 +125,8 @@ void SoloRuns(const fs::path& Root)
                 assert(V.Now==P::Verse && O.Passed && O.Shared==(Plan!=0) && V.Hits==3);
                 Watch();assert(V.Now==P::Call);Restore(P::Verse,K::BackSpace);
                 Watch();assert(V.Say(2).Actor==X::Voice::Victoria);Watch();assert(V.Ready());
-                Key(K::E,K::Tab);assert(B.Page==63);Key(K::E);
+                BankChords(M,Hz,V,O);
+                Key(K::E);
                 assert(!V.Active() && M.SoloCues.empty() && !O.Active() && B.Page==64);
                 assert(B.SharedMic==(Plan!=0) && B.Choice[63]==Pick && B.Encode()==Read());
                 // Переход в кинозал не требует новой передачи руля и не меняет журнал.

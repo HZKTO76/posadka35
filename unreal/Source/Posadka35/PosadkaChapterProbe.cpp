@@ -11,6 +11,7 @@
 // not a drive to the cafe. TickCafe's completion code also handles this take.
 bool APosadkaMode::TickChapterProbe()
 {
+    if (SuiteProbeFrame>=0) return TickSuiteProbe();
     if (CourtesyProbeFrame>=0) return TickCourtesyProbe();
     if (AdvanceProbeFrame>=0) return TickAdvanceProbe();
     if (StudioProbeFrame>=0) return TickStudioProbe();
@@ -248,5 +249,58 @@ bool APosadkaMode::TickCourtesyProbe()
         !PassKey() || Story.Lead!=Lead::Tsarev || !Car->Pilot->HasRole(false))
         return Fail(TEXT("Не подтверждён возврат за руль после банка"));
     UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_COURTESY_OK frames=480 hand=1 page=1"));
+    SuiteProbeFrame=0;
+    return false;
+}
+
+// Два нажатия с интервалом 0,8 с запускают первый план с ответом Утюга.
+// Первые 54 кадра заняты стуком. Звук проверяется отдельно в SuiteVoice.
+bool APosadkaMode::TickSuiteProbe()
+{
+    using P=PosadkaSuite::Phase;
+    using Speaker=PosadkaSuite::Voice;
+    const auto Fail=[this](const TCHAR* Message)
+    {
+        if (Motel.Number==60 && Motel.Active()) StopStarlet();
+        Error=Message;
+        return true;
+    };
+    if (!bChapterProbe || !bChapters || !bStoryRehearsal || Chapters.Book.Page!=1 || !ChapterDisk.empty() ||
+        !ChapterWarning.IsEmpty() || Chapters.Open || SuiteOrder.Active() || Walker ||
+        Driver->GetPawn()!=Car || !IsValid(Car->Pilot) || Story.Lead!=PosadkaStory::Hero::Tsarev ||
+        !Car->Pilot->HasRole(false))
+        return Fail(TEXT("Изменилось состояние кампании в отеле"));
+    auto& V=Motel.Suite;
+    if (!SuiteProbeFrame)
+    {
+        if (Motel.Active() || Driver->GetViewTarget()!=Car || !Car->IsActorTickEnabled())
+            return Fail(TEXT("Перед отелем не восстановилась камера машины"));
+        Motel={};Motel.Number=60;Motel.Now=PosadkaStarlet::Step::Bed;
+        V.Seen=3;V.Pick=1;V.Cut(P::Signal);
+        V.Advance(1./60.,0,true);
+        for (int I=0;I<48;++I) V.Advance(1./60.,0,false);
+        if (!V.OnBeat()) return Fail(TEXT("Нет окна для второго удара"));
+        V.Advance(1./60.,0,true);
+        if (V.Now!=P::Support || !V.Helped || !StartStarlet())
+            return Fail(TEXT("Не началась ночная сцена в отеле"));
+    }
+    if (V.Now!=P::Support || !V.Helped || V.Reply!=1 || V.Pick!=1 ||
+        V.Knocking()!=(SuiteProbeFrame<54) || V.Part()!=SuiteProbeFrame/144 ||
+        V.Say().Actor!=(V.Part()==1 ? Speaker::Tsarev:Speaker::Utug) || !SuiteSetReady())
+        return Fail(TEXT("Нарушена очерёдность реплик, поза или камера в отеле"));
+    V.Advance(1./60.,0,false);
+    Motel.Clock=V.Clock;Motel.T=V.T;
+    ++SuiteProbeFrame;
+    if (!UpdateStarlet() || !SuiteSetReady())
+        return Fail(TEXT("Не обновилась ночная сцена в отеле"));
+    if (SuiteProbeFrame<432) return false;
+    if (V.Now!=P::Review || V.T!=0.)
+        return Fail(TEXT("Ответ Утюга в отеле прервался"));
+    StopStarlet();
+    if (Motel.Active() || Driver->GetViewTarget()!=Car || !Car->IsActorTickEnabled() || !Car->DriverVisible() ||
+        !ChapterDisk.empty() || SuiteOrder.Active() || Chapters.Book.Page!=1 ||
+        Story.Lead!=PosadkaStory::Hero::Tsarev || !Car->Pilot->HasRole(false))
+        return Fail(TEXT("Не подтверждён возврат за руль после отеля"));
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_SUITE_OK frames=432 knocks=2 page=1"));
     return true;
 }

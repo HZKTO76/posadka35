@@ -55,6 +55,7 @@ void SuiteRuns(const fs::path& Root)
                     assert(O.Valid(B) && Saved==O.Save(B,"") && Saved.size()<=128);
                     Key(Stop);
                     assert(!V.Active() && M.SuiteCues.empty() && B.Page==60 && Saved==Read());
+                    BankChords(M,Hz,V,O);
                     M.ActorReady=false;Key(K::Tab);M.ActorReady=true;
                     assert(O==Before && M.Story.Lead==Driver && Saved==Read());
                     Key(K::Tab);
@@ -72,6 +73,7 @@ void SuiteRuns(const fs::path& Root)
                 };
                 M.Auto.At={100.*X::Venue.X,100.*X::Venue.Y,0.};
                 assert(M.ChapterRole() && B.Encode()==Disk);
+                BankChords(M,Hz,V,O);
                 if (Partner) Key(K::Tab);
                 assert(M.Story.Lead==Driver);
                 M.Steady=false;Key(K::E);M.Steady=true;
@@ -90,7 +92,8 @@ void SuiteRuns(const fs::path& Root)
                     assert(V.Utug==(Partner!=bool(I)) && M.Story.Lead==Driver);
                     const auto Right=V.Utug ? K::Two:K::One;
                     const auto Wrong=V.Utug ? K::One:K::Two;
-                    Key(Right,Wrong);assert(V.Now==P::Desk);
+                    BankChords(M,Hz,V,O);
+                    assert(V.Now==P::Desk && V.Utug==(Partner!=bool(I)));
                     const auto Old=Read();
                     Key(Wrong);assert(V.Now==P::Wrong);
                     Wait(Two);assert(V.Now==P::Desk && Read()==Old);
@@ -99,23 +102,50 @@ void SuiteRuns(const fs::path& Root)
                     Resume(I ? K::M:K::BackSpace,V.Now);
                 }
                 assert(O.Seen==3 && !O.Pick);
+                BankChords(M,Hz,V,O);
                 Key(K::Three);assert(V.Now==P::Choose);
                 const auto Plan=Room==1 ? K::One:K::Two;
                 Key(Plan);assert(V.Now==P::Answer && O.Pick==Room);
                 Wait(Three);assert(V.Now==P::Night && V.Say().Silent==(Room==2) && V.InRoom());
                 Wait(Three);assert(V.Now==P::Signal && !V.Tapping);
+                BankChords(M,Hz,V,O);
+                assert(!V.Tapping && !V.Miss);
                 Key(K::E);Key(K::E);assert(V.Miss && !V.Tapping);
                 Key(K::E);Wait(Hz);assert(V.Miss && !V.Tapping);
                 Key(K::E);Wait(Hz/2);Resume(K::F,P::Answer);
                 Wait(2*Three);assert(!V.Miss && !V.Tapping);
                 Key(K::One);assert(V.Now==P::Night);Wait(Three);
-                Key(K::Two);assert(V.Now==P::Support && !V.Helped);Wait(Three);
-                Key(K::Tab);assert(V.Now==P::Choose && !O.Pick && !O.Reply);
+                for (const K Command:{K::One,K::Tab})
+                {
+                    Key(K::Two);assert(V.Now==P::Support && !V.Helped);
+                    M.WithOutput=Partner;
+                    Wait(Three);assert(V.Now==P::Review && V.Audible());
+                    const auto Saved=Read();
+                    // Первая половина прогонов меняет решение во время речи.
+                    // Вторая попадает в нулевой шаг на 80 мс резерва очереди.
+                    if (Partner) Wait(Two+1);
+                    const double Before=V.T;
+                    Key(Command);
+                    assert(V.Now==P::Review && V.Audible() && O.Pick==Room && O.Reply==2 && Read()==Saved);
+                    assert(V.ReturnToChoice==(Command==K::Tab) && V.RepeatNight==(Command==K::One));
+                    if (Partner) assert(M.VoiceTail.Held>0. && V.T==Before);
+                    M.WithOutput=false;
+                    for (int Frame=0;Frame<5*Hz && V.Now==P::Review;++Frame) Wait(1);
+                    assert(!O.Reply && !V.ReturnToChoice && !V.RepeatNight && !M.VoiceTail.End);
+                    if (Command==K::One)
+                    {
+                        assert(V.Now==P::Night && O.Pick==Room);
+                        Wait(Three);assert(V.Now==P::Signal);
+                    }
+                    else assert(V.Now==P::Choose && !O.Pick);
+                }
                 Key(Plan);Wait(2*Three);
                 if (Knock)
                 {
                     Key(K::E);Wait(4*Hz/5-1);
-                    assert(V.OnBeat());Key(K::E);
+                    BankChord(M,Hz,V,O,K::E,K::Enter);
+                    BankChord(M,Hz,V,O,K::Tab,K::BackSpace);
+                    assert(V.OnBeat() && !V.Miss);Key(K::E);
                 }
                 else Key(K::Two);
                 assert(V.Now==P::Support && V.Helped==Knock && O.Reply==(Knock ? 1:2));
@@ -124,6 +154,7 @@ void SuiteRuns(const fs::path& Root)
                 if (Knock) assert((std::string_view(V.Say(1).Id).find("ward")!=std::string_view::npos)==Echo);
                 Wait(Three);assert(V.Now==P::Review);
                 Key(K::E);Wait(Two-1);assert(V.Ready() && B.Page==60);
+                BankChords(M,Hz,V,O);
                 Key(K::E);
                 assert(B.Page==61 && !O.Active() && !V.Active() && B.Choice[60]==Room);
                 assert(B.SuiteKnock==Knock && B.Friendship()==Book.Friendship()+int(Knock));

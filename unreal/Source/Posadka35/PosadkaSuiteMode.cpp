@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -17,17 +18,20 @@ bool APosadkaMode::TickSuite(float Dt)
         if (!V.Active()) return false;
         StopStarlet();return true;
     }
-    const bool Tab=Hit(EKeys::Tab),Back=Hit(EKeys::BackSpace),Replay=Hit(EKeys::R);
-    const int Keys=int(Hit(EKeys::One))+int(Hit(EKeys::Two))+int(Hit(EKeys::Three));
-    const bool Act=Hit(EKeys::E) && !Tab && !Back && !Replay && !Keys;
-    const int Pick=Tab || Keys!=1 || Hit(EKeys::E) ? 0:Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:0;
+    const bool Back=Hit(EKeys::BackSpace),Enter=Hit(EKeys::Enter);
+    const PosadkaChapters::EarlyChoice Controls(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Enter || Back,{.Tab=Hit(EKeys::Tab)});
+    const bool Conflict=Controls.Conflict || (Back && Enter);
+    const bool Tab=Controls.Transfer,Act=Controls.Use,Replay=Controls.Retry;
+    const int Pick=Controls.Pick==3 ? 0:Controls.Pick;
     const bool Friend=Story.Lead==PosadkaStory::Hero::Utyug;
     if (!V.Active())
     {
         if (Replay || !CanPassKey()) return false;
+        if (Conflict) return true;
         if (Tab)
         {
-            if (!Back && PassKey() && O.Active())
+            if (PassKey() && O.Active())
             {
                 O.Swapped=O.Utug==(Story.Lead==PosadkaStory::Hero::Utyug);
                 SaveChapters();
@@ -44,15 +48,15 @@ bool APosadkaMode::TickSuite(float Dt)
         else if (V.Audible()) SuiteSound();
         return true;
     }
-    if (Back) {StopStarlet();return true;}
+    if (Back && !Conflict) {StopStarlet();return true;}
     const auto Was=V.Now;
     const bool Accept=V.Ready() && Act;
-    if (Replay && !Tab)
+    if (Replay)
     {
         StopSuiteSound();
         V.Begin(B,{},Friend);
     }
-    else if (!Accept) V.Advance(Dt,Pick,Act,Tab && !Replay && !Keys && !Hit(EKeys::E));
+    else if (!Accept) V.Advance(Dt,Pick,Act,Tab,VoiceTail.Held>0.);
     Motel.T=V.T;Motel.Clock=V.Clock;
     if (!UpdateStarlet()) {StopStarlet();return true;}
     if (Accept && V.Pick && V.Reply && V.Progress()==O && O.Valid(B) && B.Record(V.Pick,true))
@@ -61,7 +65,7 @@ bool APosadkaMode::TickSuite(float Dt)
         StopStarlet();O={};SaveChapters();return true;
     }
     if (V.Progress()!=O) {O=V.Progress();SaveChapters();}
-    if (V.Now!=Was || (Replay && !Tab))
+    if (V.Now!=Was || Replay)
     {
         if (V.Audible()) SuiteSound();
         else StopSuiteSound();

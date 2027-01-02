@@ -607,6 +607,56 @@ bool APosadkaMode::CourtesySetReady() const
     return (Glove->GetRelativeLocation()-FVector(P.X,P.Y,P.Z)).SizeSquared()<.0001;
 }
 
+// №60. В общем номере стучат по столу. Оба телефона, регистрация
+// и её дневной свет должны остаться скрытыми вплоть до смены плана.
+bool APosadkaMode::SuiteSetReady() const
+{
+    namespace X=PosadkaSuite;
+    const auto& V=Motel.Suite;
+    if (Motel.Number!=60 || V.Seen!=3 || V.Pick!=1 || !V.Helped || V.Reply!=1 ||
+        (V.Now!=X::Phase::Support && V.Now!=X::Phase::Review) ||
+        Walker || !IsValid(Driver) || !IsValid(Car) || Car->IsActorTickEnabled() || StarletCar.Get()!=Car ||
+        StarletReturn.Get()!=Car || Driver->GetPawn()!=Car || !IsValid(StarletRoom) || !IsValid(StarletEye) ||
+        Driver->GetViewTarget()!=StarletEye || StarletParts.Num()!=X::Total ||
+        StarletLights.Num()!=int(PosadkaStarlet::Lights(Motel).size())) return false;
+    const auto* Root=StarletRoom->GetRootComponent();
+    const auto* Lens=StarletEye->GetCameraComponent();
+    if (!IsValid(Root) || !Root->IsRegistered() || !IsValid(Lens) || !Lens->IsRegistered()) return false;
+    const auto Shot=X::Camera(V);
+    const FVector Eye=StarletRoom->GetActorLocation()+FVector(Shot.Eye.X,Shot.Eye.Y,Shot.Eye.Z);
+    const FVector Aim=StarletRoom->GetActorLocation()+FVector(Shot.Target.X,Shot.Target.Y,Shot.Target.Z);
+    if (StarletCut!=Shot.Cut || Lens->FieldOfView!=float(Shot.Fov) ||
+        !((StarletEye->GetActorLocation()-Eye).SizeSquared()<.0001) ||
+        !((StarletEye->GetActorForwardVector()-(Aim-Eye).GetSafeNormal()).SizeSquared()<1.e-6)) return false;
+    const auto OnSet=[this](const USceneComponent* Item)
+    {
+        return IsValid(Item) && Item->IsRegistered() && Item->GetOwner()==StarletRoom;
+    };
+    const auto InPlace=[&](const UPosadkaHero* Actor,bool Friend)
+    {
+        const auto P=X::Where(V,Friend);
+        return OnSet(Actor) && Actor->IsVisible() && Actor->HasRole(Friend) &&
+            (Actor->GetRelativeLocation()-FVector(P.X,P.Y,P.Z)).SizeSquared()<.0001;
+    };
+    if (!InPlace(StarletPatient,false) || !InPlace(StarletFriend,true)) return false;
+    for (int I=0;I<StarletLights.Num();++I)
+    {
+        const auto* Light=StarletLights[I];
+        const auto& Spec=PosadkaStarlet::Lights(Motel)[I];
+        const auto P=Spec.P;
+        if (!OnSet(Light) || Light->IsVisible()==Spec.Lobby ||
+            !((Light->GetRelativeLocation()-FVector(P.X,P.Y,P.Z)).SizeSquared()<.0001)) return false;
+    }
+    for (int I=0;I<X::Total;++I)
+    {
+        auto* Part=StarletParts[I];
+        const bool Show=I==X::SuiteShell || I==X::Table;
+        if (!OnSet(Part) || !Part->GetNumSections() || Part->IsVisible()!=Show) return false;
+        if (Show && !(Part->GetRelativeLocation().SizeSquared()<.0001)) return false;
+    }
+    return true;
+}
+
 bool APosadkaMode::UpdateStarlet()
 {
     namespace S=PosadkaStarlet;

@@ -160,11 +160,10 @@ struct Take : Order
         }
         if (Now==Phase::Live)
         {
-            const bool WasLit=Window();
+            const bool Lit=Window();
             T=std::min(T+Step,LiveDuration);
             if (Hits<3)
             {
-                const bool Lit=WasLit || Window();
                 if (Assist)
                 {
                     if (T+1.e-6>=Beat(Hits)) {if (Hits==1) Shared=true;++Hits;}
