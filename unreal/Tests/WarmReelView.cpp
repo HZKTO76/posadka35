@@ -45,7 +45,13 @@ void Sample(const S::Night& N,const StarletReview::Cast& Actors,int Tick)
         StarletReview::Bones B{};
         const auto Cue=W::Face(N.Warm,Friend);
         const float Closed=W::Pose(N.Warm,Friend,Actors.Gait,Rig,B.data());
-        WardStream(std::cout,Rig,B,Cue,Cue.Lids(Closed),Friend,false);
+        if (Friend && N.Warm.Now==P::Watch)
+        {
+            const PosadkaSteeringGrip::Grip Hold(B.data(),0.f);
+            WardStream(std::cout,Rig,B,Cue,Cue.Lids(Closed),true,false,
+                [&](const auto& V,auto& At,auto& Normal){Hold.Apply(V,At,&Normal);});
+        }
+        else WardStream(std::cout,Rig,B,Cue,Cue.Lids(Closed),Friend,false);
     }
 }
 }

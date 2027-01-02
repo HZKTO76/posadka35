@@ -39,7 +39,13 @@ def render(args):
         for n in range(69 if clip else 11):
             tick, lens = pose(src, scene, props, lamps, actors)
             assert tick == (n*8 if clip else n)
-            camera(scene, lens[:3], lens[3:6], lens[6])
+            if args.rim:
+                if n != 10:
+                    continue
+                scene.render.resolution_x, scene.render.resolution_y = 448, 334
+                camera(scene, (71, -24, 140), (38, -15, 116), 36)
+            else:
+                camera(scene, lens[:3], lens[3:6], lens[6])
             bpy.ops.render.render(write_still=True)
             if clip:
                 encode.stdin.write(path.read_bytes())
@@ -57,6 +63,8 @@ if __name__ == '__main__':
     for name in ('exe','data','utug','out'):
         parser.add_argument(name,type=Path)
     parser.add_argument('--samples',type=int,default=5)
-    parser.add_argument('--foley',type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--foley', type=Path)
+    mode.add_argument('--rim', action='store_true', help='План 137, контроль хвата на такте 339')
     parser.set_defaults(cuts=True)
     render(parser.parse_args())
