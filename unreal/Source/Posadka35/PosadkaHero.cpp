@@ -25,6 +25,7 @@
 #include "PosadkaWardrobe.h"
 #include "PosadkaWaitingPose.h"
 #include "PosadkaDitchPose.h"
+#include "PosadkaShotRelease.h"
 #include "PosadkaWardPose.h"
 #include "PosadkaWestStage.h"
 #include "PosadkaBulletinStage.h"
@@ -166,6 +167,7 @@ struct FPosadkaHeroPose
     PosadkaRig::Section Expression,BrowHair;
     PosadkaFace::Patch Cheeks;
     PosadkaFace::Cue Line,Previous;
+    PosadkaActing::Release Exit;
     PosadkaDuoPose::State Duo;
     float PreviousEyes[24]{};
     PosadkaLocomotion::State Walk;
@@ -283,6 +285,7 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
     }
     if (!bPassenger && bPartner!=bRequested) S.Line={};
     S.Soles.Reset();
+    S.Exit={};
     S.Shoes={};
     bPartner=bRequested;
     S.Layers=Layers;
@@ -405,10 +408,22 @@ void UPosadkaHero::Advance(float DeltaSeconds,float VerticalCm,bool bAirborne,co
     S.Seconds=FMath::Fmod(S.Seconds+Dt,2512.f);
     if (!S.bActing) S.Weight=FMath::Max(0.f,S.Weight-6.f*Dt);
     S.Walk.Advance(FootOrigin(),DeltaSeconds,bAirborne,VerticalCm);
-    if (!IsVisible() || S.Walk.Cut) S.Soles.Reset();
+    const bool bCut=!IsVisible() || S.Walk.Cut;
+    if (bCut) S.Soles.Reset();
+    S.Exit.Advance(Dt,bCut);
+    S.LastVertical=VerticalCm;
     S.FloorGapCm=FloorGapCm;
     S.Duo.Advance(Dt,bPartner,float(Focus.X),float(Focus.Y),float(Focus.Z));
     if (IsVisible()) UpdatePose(VerticalCm,2.f,false);
+}
+
+// Камера может открыться после Advance скрытого компонента. Загружаем
+// уже вычисленный такт, не продвигая фазу походки, реплику и часы повторно.
+void UPosadkaHero::ShowForShot()
+{
+    if (IsVisible() || !Ready() || Pose->bSeated) return;
+    UpdatePose(Pose->LastVertical,2.f,false);
+    SetVisibility(true,true);
 }
 
 void UPosadkaHero::SeatPassenger(bool bUtug)
@@ -579,18 +594,29 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     const auto* Summit=Motel && Motel->Number==93 && !bCaptain ? &Motel->Summit:nullptr;
     const auto& ShotRig=S.Shoes.Pose(Avatar,S.Garment ? &*S.Garment:nullptr,Summit,bPartner);
     auto Layer=S.Duo.Frame(S.Seconds,bPartner,S.bSeated);
-    if (!Ward && !West && !Motel && !News && !Service && !Clinic && S.Weight>0.f)
+    const bool bDirected=Clinic || Service || News || Motel || West || Ward || Row || Guide || S.bRecording;
+    const bool bWalk=!bDirected && !S.bSeated;
+    const bool bPull=bWalk && S.Latch>=0.f;
+    const bool bMoment=bWalk && !bPull && S.bActing;
+    if (!bWalk) S.Exit={};
+    const bool bRelease=bWalk && !bMoment && !bPull && S.Exit.Arms()>0.f;
+    const bool bDoor=bRelease && S.Exit.Door>=0.f;
+    const float DoorTime=bPull ? S.Latch:S.Exit.Door;
+    const bool bSuccess=bPull ? S.bFreed:S.Exit.Freed;
+    const bool bBrush=bRelease && !bDoor && S.bFirst && S.Moment==5;
+    const float Arms=bPull || bMoment ? 1.f:bBrush ? S.Exit.Brush(S.MomentTime):S.Exit.Arms();
+    const float Gesture=bMoment ? 1.f:bRelease && !bDoor ? PosadkaLocomotion::Smooth(S.Weight):0.f;
+    if (Gesture>0.f)
     {
-        if (S.Moment>=4) PosadkaWaiting::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
-        else PosadkaReunion::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Layer);
+        if (S.Moment>=4) PosadkaWaiting::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,Gesture,Layer);
+        else PosadkaReunion::Perform(S.Moment,S.bFirst,bPartner,S.MomentTime,Gesture,Layer);
         if (S.TalkTime>=0.f)
             PosadkaReunion::Look(S.bFirst,bPartner,S.TalkTime,S.TalkYaw,S.TalkPitch,
-                S.Weight,Layer,S.Moment,S.MomentTime);
+                Gesture,Layer,S.Moment,S.MomentTime);
     }
-    if (S.Latch>=0.f) PosadkaDitch::Perform(S.bFreed,S.Latch,1.f,Layer);
+    if (bPull || bDoor) PosadkaDitch::Perform(bSuccess,DoorTime,Arms,Layer);
     if (bPassenger) PosadkaPassenger::Focus(S.Grip,Layer);
     float Matrices[27*12];
-    const bool bDirected=Clinic || Service || News || Motel || West || Ward || Row || Guide || S.bRecording;
     const float FilmTime=Ward ? float(std::max(0.,Ward->T)):0.f;
     const auto Face=Clinic ? PosadkaBill::Face(*Clinic):
         Service ? PosadkaShift::Face(*Service):
@@ -602,9 +628,12 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
         Ward ? (bPartner ? PosadkaWard::Look(*Ward):PosadkaWard::Face(FilmTime,Ward->Caught)):
         Row ? PosadkaRow::Face(*Row,bPartner):
         Guide ? PosadkaSpotter::Face(*Guide,bPartner):
-        S.Latch>=0.f ? PosadkaDitch::Face(S.bFreed,S.Latch):
+        bPull ? PosadkaDitch::Face(S.bFreed,S.Latch):
         S.Meeting.Open ? PosadkaGate::Face(S.Meeting,bPartner):
-        S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold,S.bSolo):S.Line;
+        S.Cafe.Open ? PosadkaCafe::Face(S.Cafe):S.bRecording ? PosadkaFace::Recording(bPartner,S.bEncore,S.Seconds,S.KeyHold,S.bSolo):
+        bRelease && S.Line==PosadkaFace::Cue{} ? S.Exit.Relax():S.Line;
+    if (bPull || bMoment) S.Exit.Mark(Face,S.Latch,S.bFreed);
+    else if (bRelease && S.Line!=PosadkaFace::Cue{}) S.Exit.Last={};
     if (S.bSeated && !(bPassenger && S.Grip.Close))
         PosadkaFace::SeatEyes(Layer,Face,bPartner,S.Seconds);
     if (bPassenger) PosadkaFace::PassengerEyes(Layer,S.Grip);
@@ -670,14 +699,14 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     const bool bFree=!bDirected && !S.bSeated && S.Latch<0.f && Walk.Tracked &&
         S.Data->Clips.SupportsFootIK();
     if (!bFree) S.Soles.Reset();
-    else if (S.Weight==0.f) Walk.Act(Layer.Posture);
+    else if (Gesture==0.f) Walk.Act(Layer.Posture);
     else if (!S.bActing)
     {
         // Первые шаги после отмены. Возвращаем наклон корпуса вместе с
         // отпусканием рук, без скачка в конце затухания жеста.
         PosadkaGait::UpperBody Motion;
         Walk.Act(Motion);
-        const float Return=1.f-S.Weight;
+        const float Return=1.f-Gesture;
         Layer.Posture.Shoulders+=Motion.Shoulders*Return;
         Layer.Posture.Bank=Motion.Bank*Return;
         Layer.Posture.Load=Motion.Load*Return;
@@ -686,12 +715,12 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
                                          Walk.Air,Vertical,S.LastSteer,Matrices,&Layer.Posture);
     if (bPassenger) PosadkaPassenger::Pose(S.Grip,Matrices);
     else if (S.bSeated) PosadkaFace::DriverLook(Face,Matrices);
-    if (!Ward && !West && !Motel && !News && !Service && !Clinic && S.Weight>0.f)
+    if (bMoment || (bRelease && !bDoor))
     {
-        if (S.Moment>=4) PosadkaWaiting::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
-        else PosadkaReunion::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,S.Weight,Matrices);
+        if (S.Moment>=4) PosadkaWaiting::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,Arms,Matrices);
+        else PosadkaReunion::Hands(S.Moment,S.bFirst,bPartner,S.MomentTime,Arms,Matrices);
     }
-    if (S.Latch>=0.f) PosadkaDitch::Hands(S.bFreed,S.Latch,1.f,Matrices);
+    if (bPull || bDoor) PosadkaDitch::Hands(bSuccess,DoorTime,Arms,Matrices);
     if (!S.bSeated && !bDirected) PosadkaFooting::Align(Avatar,Matrices,Walk.Run,Walk.Air,S.FloorGapCm);
     if (bFree)
         S.Soles.Apply(Walk,Matrices,Avatar,S.FloorGapCm,[this](PosadkaRig::Vec Point)
@@ -701,10 +730,16 @@ void UPosadkaHero::UpdatePose(float Vertical,float Steer,bool bCreate,const Posa
     if (bTurn)
     {
         const auto& BodyPart=S.Shoes.Skin(S.Garment ? *S.Garment:Sections[PosadkaRig::Body]);
-        if (S.Latch>=0.f)
+        if (bPull || (bDoor && S.Exit.Fingers()>0.f))
         {
+            const float Hold=bPull ? 1.f:S.Exit.Fingers();
             S.Dynamic[0].SendShaped(Skin,0,BodyPart,Matrices,0,bCreate,
-                [&](const auto& V,auto& P){ PosadkaDitch::Grip(S.bFreed,S.Latch,V,P); });
+                [&](const auto& V,auto& P)
+                {
+                    const auto Open=P;
+                    PosadkaDitch::Grip(bSuccess,DoorTime,V,P);
+                    if (Hold<1.f) P=Open*(1.f-Hold)+P*Hold;
+                });
         }
         else if (bPassenger && S.Grip.Hold()>0.f)
         {

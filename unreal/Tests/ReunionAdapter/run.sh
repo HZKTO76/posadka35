@@ -6,7 +6,7 @@ mkdir -p "$out"
 {
     echo '#include "Stage.h"'
     # Keep the live gesture clock, paired target and release blend.
-    sed -En '/^void UPosadkaHero::(PerformMoment|LookAtPartner|Advance)\(/,/^}/p' Source/Posadka35/PosadkaHero.cpp
+    sed -En '/^void UPosadkaHero::(PerformMoment|LookAtPartner|Advance|ShowForShot)\(/,/^}/p' Source/Posadka35/PosadkaHero.cpp
     sed '/^#include/d' Source/Posadka35/PosadkaReunion.cpp
     echo '#include "Checks.inl"'
 } > "$out/Adapter.cpp"

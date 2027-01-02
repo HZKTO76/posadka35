@@ -178,7 +178,7 @@ bool APosadkaWalker::MomentCamera(FMinimalViewInfo& Out)
         Out.FOV=66.f;
         if (!bMomentVisible)
         {
-            Hero->SetVisibility(true,true);
+            Hero->ShowForShot();
             bMomentVisible=true;
         }
         return true;

@@ -34,6 +34,7 @@ public:
     bool SetPartner(bool bEnabled);
     bool ChangeClothes(UPosadkaHero* Pilot,bool bSave);
     FString OutfitName() const;
+    void ShowForShot();
     void LookAtPartner(float Seconds,float Yaw,float Pitch);
     void Converse(const PosadkaFace::Cue& Line);
     void PerformMoment(int Beat,bool First,float Seconds,const PosadkaReunion::Moment* Shot=nullptr);

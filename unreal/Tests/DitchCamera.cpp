@@ -42,7 +42,7 @@ bool IsValid(Vehicle* P){return P!=nullptr;}
 struct Pilot
 {
     bool Shown=false;
-    void SetVisibility(bool Show,bool){Shown=Show;}
+    void ShowForShot(){Shown=true;}
 };
 struct APosadkaMode
 {

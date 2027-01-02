@@ -37,7 +37,7 @@ bool APosadkaWalker::DitchCamera(FMinimalViewInfo& Out)
     Out.FOV=float(FMath::RadiansToDegrees(2.*FMath::Atan(18.*Scale/46.)));
     if (!bMomentVisible)
     {
-        Hero->SetVisibility(true,true);
+        Hero->ShowForShot();
         bMomentVisible=true;
     }
     return true;
