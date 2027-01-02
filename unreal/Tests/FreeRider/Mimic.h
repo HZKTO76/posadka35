@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <limits>
 #include "PosadkaExpression.h"
+#include "PosadkaRoadFace.h"
 #include "PosadkaFreeRider.h"
 #include "PosadkaHandset.h"
 #include "PosadkaLineup.h"
@@ -72,16 +73,7 @@ public:
     bool Parked=false,FailPhone=false;
     APosadkaCar(){Shell.Owner=Lead.Owner=this;}
     bool IsParked() const {return Parked;}
-    struct
-    {
-        bool Active=false;
-        bool Reflex() const {return Active;}
-        void Blend(PosadkaFace::Cue& Face,bool Passenger,bool Utug) const
-        {
-            assert(Passenger);
-            if (Active) Face.Tension=Utug ? .55f:.75f;
-        }
-    } RoadFace;
+    PosadkaFace::RoadFace RoadFace;
 };
 template<class T> T* NewObject(APosadkaCar* Car)
 {

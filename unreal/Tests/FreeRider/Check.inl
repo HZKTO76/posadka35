@@ -66,12 +66,43 @@ void Trip(int Hz,bool Utug)
     }
     M.Tick(10.f);
     assert(std::abs(M.FreeRiderSeconds-Time-.1)<1.e-7);
-    M.Car->RoadFace.Active=true;
+    // Use the actual fixed-step face response. Brake hard, then simulate
+    // a loss of speed in one step and measure the passenger's delayed blink.
+    PosadkaDrive::State State;
+    State.Vx=20.;
+    const auto Road=[&]()
+    {
+        for (int J=0;J<120/Hz;++J) M.Car->RoadFace.Step(State);
+        M.Tick(Dt);
+        M.Show();
+    };
+    Road();
+    assert(!M.Passenger->Face.Tension);
+    State.Braking=true;
+    State.AxleAcceleration=-9.;
+    for (int I=0;I<Hz/2;++I) Road();
+    const float Brace=M.Passenger->Face.Tension;
+    assert(Brace>.25f && Brace<.31f && M.Passenger->Face.Brow<0.f);
+    State.Braking=false;
+    State.AxleAcceleration=0.;
+    State.Vx-=7.;
     const int Before=M.Passenger->Photos;
-    for (int I=0;I<3;++I) M.Tick(Dt);
-    assert(M.Passenger->Photos==Before+3);
-    assert(M.Passenger->Face.Tension==(Utug ? .75f:.55f));
-    M.Car->RoadFace.Active=false;
+    float Blink=0.f;
+    for (int I=0;I<Hz/4;++I)
+    {
+        Road();
+        if (!I) assert(M.Passenger->Face.Squint<.1f);
+        Blink=std::max(Blink,M.Passenger->Face.Squint);
+    }
+    assert(Blink>.94f && M.Passenger->Face.Tension>.8f);
+    assert(M.Passenger->Photos==Before+Hz/4);
+    // The brow rises after the blink, including the 55/72 ms passenger
+    // delay. At 30 fps seven frames cover only 233 ms of this response.
+    for (int I=Hz/4;I<2*Hz/5;++I) Road();
+    assert(M.Passenger->Face.Brow>.55f);
+    for (int I=0;I<2*Hz;++I) Road();
+    assert(!M.Passenger->Face.Squint && !M.Passenger->Face.Tension && !M.Passenger->Face.Brow);
+    std::printf("road,%d,%d,%.4f,%.4f\n",int(Utug),Hz,Brace,Blink);
     M.Next=M.Refuse;
     M.Tick(Dt);
     assert(M.Car->Pilot->HasRole(Utug));

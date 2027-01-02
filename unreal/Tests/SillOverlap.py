@@ -22,6 +22,7 @@ import struct
 import subprocess
 import sys
 
+from SillWheel import wheel_transform
 import bpy  # noqa: F401  registers mathutils in the standalone bpy interpreter
 from mathutils.bvhtree import BVHTree
 import numpy as np
@@ -32,7 +33,6 @@ MESH = np.dtype([('p', '<3f4'), ('attributes', 'V24')])
 RIG = np.dtype([('bind', 'V52'), ('joint', '4u1'), ('weight', '4u1')])
 # UE centimetres, X forward, Y right, Z up.
 ORIGIN = np.array([8., -148.5, 0.])
-RIM = np.array([-6., 0., -2.])  # Layout(3).Pivot - Cabin(0).Pivot
 
 
 def header(stream):
@@ -132,11 +132,13 @@ def candidates(pts, triangles, grid):
     return np.flatnonzero(counts)
 
 
-def car(data, panels, right):
+def car(data, panels, right, exe, steer):
+    rotation, shift = wheel_transform(exe, steer)
+    rim = panel(data/'meshes/saray_steering.p35') @ rotation.T + shift
     static, moving = [], []
     for name, tri in [('shell', panel(panels/'torp_0.p35')),
                       ('rear', panel(panels/('torp_13.p35' if right else 'torp_12.p35'))),
-                      ('rim', panel(data/'meshes/saray_steering.p35') + RIM),
+                      ('rim', rim),
                       ('door', panel(panels/('torp_11.p35' if right else 'torp_10.p35')))]:
         if name == 'shell':
             # Retain triangles straddling the driver's half even if all
@@ -187,9 +189,9 @@ def overlap(car_parts, pose, triangles, joints, transform, cull=True):
     return hits
 
 
-def camera_space(exe, pose, second):
+def camera_space(exe, pose, second, steer):
     """Project into the 16:9 cabin lens, before UE post-processing."""
-    values = np.fromstring(subprocess.check_output([exe.resolve(), '--lens', str(second)]), sep=' ')
+    values = np.fromstring(subprocess.check_output([exe.resolve(), '--lens', str(second), str(steer)]), sep=' ')
     if values.shape != (7,) or not np.isfinite(values).all() or not 0 < values[6] < 180:
         raise ValueError('bad cabin lens')
     eye = values[:3]
@@ -229,8 +231,8 @@ def check(args):
     nv, triangles, joints = rig(path)
     right = args.side == 'right'
     origin = ORIGIN * [1, -1 if right else 1, 1]
-    meshes = list(car(args.data, args.panels, right))
-    command = [args.exe.resolve(), args.data, args.utug, args.actor, args.frames, str(args.hz), args.side]
+    meshes = list(car(args.data, args.panels, right, args.exe, args.steer))
+    command = [args.exe.resolve(), args.data, args.utug, args.actor, args.frames, str(args.hz), args.side, str(args.steer)]
     groups = [np.unique(triangles[np.isin(joints, ids)]) for ids in
               ((4,), (7, 8, 21, 23), (11, 12, 22, 24))]
     safe = np.full(len(groups), 100.)
@@ -258,7 +260,7 @@ def check(args):
             if args.insert:
                 support = {('seat', area) for area in ('Lleg', 'Rleg', 'hips', 'trunk')}
                 bad = bool(hits.keys() - support) or ('seat', 'hips') not in hits
-                points, scale = camera_space(args.exe, pose, int(frame)/args.hz - args.cut)
+                points, scale = camera_space(args.exe, pose, int(frame)/args.hz - args.cut, args.steer)
                 if right:
                     gap = passenger_clearance(points, scale, triangles)
                     clearance = min(clearance, gap)
@@ -300,6 +302,7 @@ if __name__ == '__main__':
         cli.add_argument(key, type=Path)
     cli.add_argument('--panels', type=Path, required=True)
     cli.add_argument('--actor', choices=('utug', 'tsarev'), required=True)
+    cli.add_argument('--steer', type=float, default=0., help='front wheel angle in radians')
     cli.add_argument('--frames')
     cli.add_argument('--hz', type=int, choices=(20, 30, 60, 120), default=20)
     cli.add_argument('--side', choices=('left','right'), default='left')

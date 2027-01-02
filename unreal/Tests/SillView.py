@@ -12,6 +12,8 @@ from pathlib import Path
 import subprocess
 
 import bpy
+from mathutils import Matrix
+from SillWheel import wheel_transform
 from DoorMotionView import PANEL, vehicle
 from FaceStage.ReleaseView import Source, aim, apply, meshes, studio
 from preview import point, Reader
@@ -52,11 +54,18 @@ def render(args):
         scene.collection.objects.link(fill)
         fill.location = center + point((18., 1., 124.))
         aim(fill, fill.location, center + point((-36., -36., 108.)))
-    Reader(args.data).place("saray_steering",center+point((-6.,0.,-2.)))
+    rotation, shift = wheel_transform(args.exe, args.steer)
+    wheel = Reader(args.data).place("saray_steering",center+point(shift))
+    # The P35M importer flips UE Y. Reflect both sides of the rotation.
+    axes = Matrix.Diagonal((1.,-1.,1.))
+    wheel.rotation_mode = 'QUATERNION'
+    wheel.rotation_quaternion = (axes @ Matrix(rotation.tolist()) @ axes).to_quaternion()
     args.out.mkdir(exist_ok=True, parents=True)
     cmd = [args.exe.resolve(), args.data, args.utug, args.actor, args.frames]
     if args.before:
         cmd.extend(['20', 'before'])
+    else:
+        cmd.extend(['20', 'left', '0' if args.old_grip else str(args.steer)])
     with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
         for key in args.frames.split(','):
             transform = proc.stdout.read(PANEL.size)
@@ -71,7 +80,7 @@ def render(args):
             if args.insert:
                 t = int(key)/20 - inside
                 if t >= 0:
-                    lens = subprocess.check_output([args.exe.resolve(), '--lens', str(0 if args.lock else t)])
+                    lens = subprocess.check_output([args.exe.resolve(), '--lens', str(0 if args.lock else t), str(args.steer)])
                     values = list(map(float, lens.split()))
                     scene.camera.data.lens = scene.camera.data.sensor_width / (2*math.tan(math.radians(values[6])/2))
                     aim(scene.camera, center + point(values[:3]), center + point(values[3:6]))
@@ -94,6 +103,8 @@ if __name__ == '__main__':
     cli.add_argument('--actor', choices=('utug', 'tsarev'), required=True)
     cli.add_argument('--width', type=int, choices=(512, 640, 768, 960), default=768)
     cli.add_argument('--lock', action='store_true', help='lock the opening camera inside for comparison')
+    cli.add_argument('--steer', type=float, default=0., help='front wheel angle in radians')
+    cli.add_argument('--old-grip', action='store_true', help='compare the former centred hands at the same rim angle')
     cli.add_argument('--insert', action='store_true', help='use the game camera for the seated shot')
     cli.add_argument('--before', action='store_true', help='short 15-degree pull, frames 0..8')
     cli.add_argument('--frames', required=True, help='comma-separated frame indices')

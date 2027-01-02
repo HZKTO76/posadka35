@@ -33,14 +33,23 @@ int main(int argc,char** argv)
         std::cout << D::Action::Interior << ' ' << D::Action::Crossing;
         return 0;
     }
-    if (argc==3 && std::string_view(argv[1])=="--lens")
+    if ((argc==3 || argc==4) && std::string_view(argv[1])=="--lens")
     {
-        const auto Lens=PosadkaSill::CabinShot::At(std::stof(argv[2]));
+        const auto Lens=PosadkaSill::CabinShot::At(std::stof(argv[2]),argc==4 ? std::stod(argv[3]):0.);
         for (auto V:{Lens.Eye,Lens.Aim}) std::cout << V.X << ' ' << V.Y << ' ' << V.Z << ' ';
         std::cout << Lens.Fov;
         return 0;
     }
-    if (argc<5 || argc>7) return 1;
+    if (argc==2 && std::string_view(argv[1])=="--wheel")
+    {
+        const auto A=PosadkaFleet::Cabin(0).Pivot;
+        const auto P=PosadkaLineup::Layout(PosadkaLineup::Torp).Pivot;
+        std::cout << A.X << ' ' << A.Y << ' ' << A.Z << ' ' << P.X << ' ' << P.Y << ' ' << P.Z;
+        return 0;
+    }
+    if (argc<5 || argc>8) return 1;
+    const double Steer=argc>7 ? std::stod(argv[7]):0.;
+    if (!std::isfinite(Steer) || std::abs(Steer)>.74) return 2;
     const int Hz=argc>5 ? std::stoi(argv[5]):20;
     if (Hz<1 || Hz>240) return 2;
     const bool Right=argc>6 && std::string_view(argv[6])=="right";
@@ -82,10 +91,11 @@ int main(int argc,char** argv)
         G.Sample(1.+T,0,0,0,0,0,2.f,B,&Layer.Posture);
         PosadkaFooting::Align(Hero,B,0,0,0);
         Door.Hand(B);
-        const PosadkaSill::Frame S{float(Boarding.Across()),Right,{Side*1.485f,0,-.08f}};
+        PosadkaSill::Frame S{float(Boarding.Across()),Right,{Side*1.485f,0,-.08f}};
+        S.Steer=Steer;
         PosadkaSill::Settle Seat(S);
         if (Seat.Inside()) Seat.Eyes(Layer);
-        Layer.Gaze(Hero,B,Seat.Inside() ? 0.f:2.f);
+        Layer.Gaze(Hero,B,Seat.Inside() ? Seat.Key():2.f);
         Seat.Apply(G,B,Partner);
         for (int J=0;J<25;++J)
         {

@@ -12,5 +12,5 @@ read -ra opts <<< "${FLAGS:--O2}"
     sed -n '/^void APosadkaMode::Tick(float DeltaSeconds)/,/^}/p' "$src/PosadkaMode.cpp"
     echo '#include "Check.inl"'
 } | "${CXX:-c++}" -x c++ -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic -pipe "${opts[@]}" -UNDEBUG \
-    -I"$base" -I"$src" - -o "$out/rider"
+    -I"$base" -I"$src" - "$src/PosadkaRoadFace.cpp" -o "$out/rider"
 "$out/rider"

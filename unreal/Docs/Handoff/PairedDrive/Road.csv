@@ -1,0 +1,7 @@
+driver,passenger,hz,updates_in_8s,brake_tension,peak_squint
+tsarev,utug,30,192,0.2624,1.0000
+utug,tsarev,30,192,0.3040,1.0000
+tsarev,utug,60,192,0.2624,1.0000
+utug,tsarev,60,192,0.3040,1.0000
+tsarev,utug,120,192,0.2624,1.0000
+utug,tsarev,120,192,0.3040,1.0000
