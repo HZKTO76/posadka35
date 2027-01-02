@@ -95,9 +95,17 @@ void APosadkaHud::StarletDirection(const APosadkaMode& Mode,float Top)
         Prompt=N.T<1.12-1.e-7 ? TEXT("Рассмотри находку"):
             (N.Item|N.Seen)==3 ? TEXT("E    Обе находки изучены. Решить"):TEXT("E    Вернуться к сумке");
     }
+    else if (N.Now==Step::Compare)
+    {
+        Status=N.Item==1 ? TEXT("Клеймо на подставке"):TEXT("Маркировка на диске");
+        Detail=TEXT("A    Птица      •      D    Диск");
+        Prompt=TEXT("E    Вернуться к решению");
+        if (N.SameMark()) Note=TEXT("На обеих пятёрках один скол");
+        else if (N.Compared) Note=N.Compared==1 ? TEXT("Проверь диск"):TEXT("Проверь подставку");
+    }
     else if (N.Now==Step::Decide)
     {
-        Status=TEXT("Птица с клеймом «35» и зашифрованный диск");
+        Status=N.SameMark() ? TEXT("На обоих «35»    •    E    Сравнить ещё"):TEXT("E    Сверить клейма на птице и диске");
         Detail=TEXT("1    Разбудить Царёва");
         Prompt=TEXT("2    Спрятать находку");
         if (N.Voice) Note=TEXT("3    Оставить голосовое и сумку у кровати");

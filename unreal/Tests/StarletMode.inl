@@ -174,6 +174,34 @@ void StarletRuns(const fs::path& Root)
             assert(!N.Active() && !M.Chapters.Open && M.MotelSilences==OldStops+2 && Read()==Old);
             ++Stops;
         }
+        if (Page==24)
+        {
+            for (K Abort:{K::R,K::BackSpace})
+            {
+                PickUp();
+                for (int I=0;I<2*Hz;++I) Key(K::None);
+                for (K Item:{K::One,K::Two})
+                {
+                    Key(Item);
+                    for (int I=0;I<2*Hz;++I) Key(K::None);
+                    Key(K::E);
+                }
+                Key(K::E);Key(K::D);
+                assert(N.Now==Step::Compare && !N.Compared && N.Item==2);
+                for (int I=1;I<Hz*2/5;++I) Key(K::None);
+                assert(N.Compared==2);
+                Key(K::A);
+                for (int I=1;I<Hz*2/5;++I) Key(K::None);
+                assert(N.SameMark() && !N.Choice && Read()==Old);
+                Key(Abort);
+                if (Abort==K::R)
+                {
+                    assert(N.Now==Step::Bag && !N.Seen && !N.Compared);
+                    Key(K::BackSpace);
+                }
+                assert(!N.Active() && !N.Compared && Read()==Old);
+            }
+        }
         PickUp();
         M.Camera=false;Key(K::None);M.Camera=true;
         assert(!N.Active() && Read()==Old);

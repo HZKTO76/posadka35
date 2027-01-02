@@ -1361,16 +1361,18 @@ void Disk()
 #include "ChapterStart.inl"
 #include "BusRoute.inl"
 #include "ClinicJourney.inl"
+#include "MotelJourney.inl"
 #include "FirstShift.inl"
 #include "TwoMics.inl"
 #include "ChapterWrite.inl"
 int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[2])=="--chapter-write") {CheckChapterWrite(argv[1]);return 0;}
-    if (argc==3 && std::string_view(argv[2])=="--clinic-journey") {CheckFirstShift(argv[1],true,true,true);return 0;}
-    if (argc==3 && std::string_view(argv[2])=="--bus-route") {CheckFirstShift(argv[1],true,true);return 0;}
-    if (argc==3 && std::string_view(argv[2])=="--two-mics") {CheckTwoMics(argv[1]);CheckFirstShift(argv[1],true);return 0;}
-    if (argc==3 && std::string_view(argv[2])=="--first-shift") {CheckFirstShift(argv[1]);CheckShiftMap(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--motel-journey") {CheckFirstShift(argv[1],28);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--clinic-journey") {CheckFirstShift(argv[1],23);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--bus-route") {CheckFirstShift(argv[1],19);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--two-mics") {CheckTwoMics(argv[1]);CheckFirstShift(argv[1],15);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--first-shift") {CheckFirstShift(argv[1],10);CheckShiftMap(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--chapter-start") {CheckChapterStart(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--voice-trip") {VoiceTrip(argv[1]);VoiceTrip(argv[1],true);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--warm") {WarmRuns(argv[1]);return 0;}
@@ -1440,11 +1442,12 @@ int main(int argc,char** argv)
     Disk();
     CheckChapterWrite(Root);
     CheckChapterStart(Root);
-    CheckFirstShift(Root);
+    CheckFirstShift(Root,10);
     CheckTwoMics(Root);
-    CheckFirstShift(Root,true);
-    CheckFirstShift(Root,true,true);
-    CheckFirstShift(Root,true,true,true);
+    CheckFirstShift(Root,15);
+    CheckFirstShift(Root,19);
+    CheckFirstShift(Root,23);
+    CheckFirstShift(Root,28);
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);

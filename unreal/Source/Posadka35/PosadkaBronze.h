@@ -35,6 +35,85 @@ inline void Digits(Mesh& M,Point P,double H,int Code,int Count,Finish F)
     }
 }
 
+// Один гаражный пуансон. На верхней перекладине пятёрки выкрошилась
+// косая полоска. На бронзовой табличке и на этикетке один и тот же излом.
+// Сечения в долях высоты цифры, фаска и глубина в сантиметрах.
+inline void GarageMark(Mesh& M,Point P,double H,Finish F)
+{
+    struct XY {double U,V;};
+    std::vector<XY> Path;
+    const auto Curve=[&](XY B,XY C,XY D,int Count=10)
+    {
+        const XY A=Path.back();
+        for (int I=1;I<=Count;++I)
+        {
+            const double T=double(I)/Count,S=1.-T;
+            Path.push_back({S*S*S*A.U+3.*T*S*(S*B.U+T*C.U)+T*T*T*D.U,
+                            S*S*S*A.V+3.*T*S*(S*B.V+T*C.V)+T*T*T*D.V});
+        }
+    };
+    // Верхние штрихи утоплены на 0,02 мм. Там, где два удара
+    // заходят друг на друга, лицевые поверхности не совпадают.
+    const auto Print=[&](double StartSlant,double EndSlant,double Depth=.0095)
+    {
+        using Index=Mesh::Index;
+        const Index Base=Index(M.Vertices.size());
+        for (std::size_t I=0;I<Path.size();++I)
+        {
+            const XY A=Path[I ? I-1:I],B=Path[I+1<Path.size() ? I+1:I];
+            const double Length=std::hypot(B.U-A.U,B.V-A.V);
+            const double U=(B.U-A.U)/Length,V=(B.V-A.V)/Length;
+            const double Slant=I==0 ? StartSlant:I+1==Path.size() ? EndSlant:0.;
+            for (int J=0;J<4;++J)
+            {
+                const bool Rim=J==0 || J==3;
+                const double Side=J<2 ? -1.:1.;
+                const double Offset=Side*(Rim ? .063:.052);
+                const Point At{P.X+(Rim ? .002:-Depth),
+                    P.Y+H*(Path[I].U+Offset*(Slant*U-V)),P.Z+H*(Path[I].V+Offset*(Slant*V+U))};
+                M.Add(At,Rim ? Unit({-.38,-Side*V,Side*U}):Point{-1.,0.,0.},F);
+            }
+            if (I==0) continue;
+            for (Index J=Base+4*Index(I)-4;J<Base+4*Index(I)-1;++J)
+                M.Indices.insert(M.Indices.end(),{J,J+4,J+5,J,J+5,J+1});
+        }
+        // Закрываем торцы штрихов, включая обе стороны скола.
+        for (bool Last:{false,true})
+        {
+            const Index Strip=Base+(Last ? 4*Index(Path.size()-1):0);
+            const auto Read=[&](Index J)
+            {
+                const auto [X,Y,Z]=M.Vertices[Strip+J].Position;
+                return Point{X,Y,Z};
+            };
+            const Point N=Unit(Cross(Minus(Read(1),Read(0)),Minus(Read(3),Read(0))));
+            const Index End=Index(M.Vertices.size());
+            for (Index J=0;J<4;++J) M.Add(Read(J),Scale(N,Last ? 1.:-1.),F);
+            if (!Last) M.Indices.insert(M.Indices.end(),{End,End+1,End+2,End,End+2,End+3});
+            else M.Indices.insert(M.Indices.end(),{End,End+2,End+1,End,End+3,End+2});
+        }
+        Path.clear();
+    };
+    Path={{-.613,.262}};
+    Curve({-.574,.492},{-.149,.505},{-.149,.246});
+    Curve({-.149,.11},{-.256,.029},{-.399,.024});
+    Print(-.18,0.,.0075);
+    Path={{-.399,.024}};
+    Curve({-.184,.016},{-.108,-.08},{-.108,-.218});
+    Curve({-.108,-.494},{-.574,-.526},{-.633,-.258},14);
+    Print(0.,.15);
+    Path={{.609,.435},{.460,.435}};
+    Print(0.,.61,.0075);
+    Path={{.385,.435},{.284,.435}};
+    Curve({.214,.435},{.176,.395},{.165,.325},6);
+    Path.push_back({.123,.034});
+    Print(.61,-.58,.0075);
+    Path={{.114,.03}};
+    Curve({.30,.206},{.62,.129},{.62,-.176},14);
+    Curve({.62,-.491},{.195,-.521},{.116,-.288},14);
+    Print(-.36,-.21);
+}
+
 // Литой рельеф. Эллиптические сечения на дуге. Продольную
 // производную берём по соседним сечениям, на торцах своя нормаль.
 inline void Cast(Mesh& M,Finish F,Point A,Point B,Point Width,Point Bow,
@@ -178,7 +257,7 @@ inline Mesh Statuette()
     }
     Age(M);
     Shell(M,{-4.42,0.,1.23},Axis::Face,2.61,1.17,.27,.14,Burnish);
-    Digits(M,{-4.69,0.,1.23},.85,35,2,Relief);
+    GarageMark(M,{-4.69,0.,1.23},.85,Relief);
     for (double Y:{-.99,.99})
         Shell(M,{-4.68,Y,1.23},Axis::Face,.17,.17,.045,.085,Tarnish);
     return M;
@@ -216,7 +295,7 @@ inline Mesh Disk()
     // Наклейка на штамповке, маркировка ёмкости, идентификатор партии и штрихкод.
     Shell(M,{-.460,0.,5.76},Axis::Face,5.47,6.35,.019,.12,Foil,4);
     Stroke(M,{-.483,0.,8.31},.015,5.45,.732,Ink);
-    Digits(M,{-.491,-1.79,8.31},.502,35,2,Foil);
+    GarageMark(M,{-.491,-1.79,8.31},.502,Foil);
     Digits(M,{-.491,1.73,8.31},.502,500,3,Foil);
     Serial(M,{-.480,0.,7.24},4.68,.81);
     Digits(M,{-.480,0.,6.39},.277,3500224,8,Ink);

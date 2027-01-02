@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "PosadkaBillCues.h"
@@ -17,10 +18,13 @@ bool APosadkaMode::TickBill(float Dt)
         StopBulletin();
         return true;
     }
-    const bool Act=Hit(EKeys::E);
-    if (!BillRun.Active() || Hit(EKeys::R))
+    const PosadkaChapters::EarlyChoice Decision(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter));
+    const bool Act=Decision.Use;
+    if (!BillRun.Active() || Decision.Retry)
     {
         const bool Again=BillRun.Active();
+        if (!Again && Decision.EntryConflict) return CanEnterBulletin();
         if (!Again && (!Act || !CanEnterBulletin())) return false;
         if (Again) StopBillSound();
         BillRun.Begin(Book);
@@ -29,7 +33,7 @@ bool APosadkaMode::TickBill(float Dt)
         return true;
     }
     const auto Before=BillRun;
-    const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:0;
+    const int Pick=Decision.Pick;
     BillRun.Advance(Dt,{Pick,int(Down(EKeys::A))-int(Down(EKeys::D)),Down(EKeys::W),
         Down(EKeys::S),Act,Down(EKeys::E)});
     if (!UpdateBulletin()) {StopBulletin();return true;}
