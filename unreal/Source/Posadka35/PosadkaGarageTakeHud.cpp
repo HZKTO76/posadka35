@@ -10,7 +10,8 @@ void APosadkaHud::TakeDirection(const APosadkaMode& Mode,float Top)
     Box(26,Top,445,Mode.ChapterWarning.IsEmpty() ? 153:186,FLinearColor(.006f,.013f,.021f,.97f));
     Label(TEXT("12    /    НА СПОР"),44,Top+24,17,Cool,397);
     Label(Mode.Chapters.Book.Extra(11) ? TEXT("Утюг принёс два микрофона"):TEXT("Утюг уже в боксе. Пора писать ответ"),44,Top+55,18,Paper,397);
-    Label(Mode.GarageTake.NoStage ? TEXT("Не удалось начать дубль   •   I   Читка"):
+    Label(Mode.GarageTake.NoStage ? (Mode.CanPassKey() ? TEXT("Сбой дубля   •   I   Читка"):
+        TEXT("Вернись за руль для повтора")):
         D>=0. ? FString::Printf(TEXT("M    Гараж БПАН    %d м"),FMath::RoundToInt32(D)):
         TEXT("Гараж не отмечен   •   I   Читка"),44,Top+88,16,Paper,397);
     Label(!Mode.ChapterRole() ? TEXT("Tab   Передай ключи Царёву"):

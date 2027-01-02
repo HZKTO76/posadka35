@@ -845,6 +845,15 @@ void Stage(int Hz,int Which)
     M.Stage=Which!=5;
     M.Key(Which==6 ? K::Two:K::Three);
     assert(M.Loads==1 && M.Remix.Open()==M.Stage);
+    if (!M.Stage)
+    {
+        assert(M.GarageTake.NoStage && M.Chapters.Open && R.Page==12 && !R.Choice[12]);
+        APosadkaMode Reopen;
+        Reopen.BeginChapters();
+        assert(Reopen.Chapters.Book.Page==12 && Reopen.ChapterDisk==M.ChapterDisk);
+        M.Key(K::One);
+        assert(!M.GarageTake.NoStage && M.Loads==1 && R.First(12));
+    }
     if (M.Stage)
     {
         APosadkaMode Reopen;

@@ -58,11 +58,18 @@ void CheckTwoMics(const fs::path& Root)
         Key(K::Three);
         assert(V.NoStage && !V.Active() && !R.Open() && B.Page==12 && !B.Choice[12]);
         M.Stage=true;
+        Key(K::I);
+        Key(K::Three);
+        assert(R.Open() && !V.NoStage);
+        Key(K::F6);
+        assert(!R.Open() && B.Page==12 && M.ChapterDisk==OldDisk);
         for (int Reason=0;Reason<9;++Reason)
         {
             Key(K::E);
             Key(K::One,K::Two);
             Key(K::Three,K::E);
+            Key(K::One,K::Enter);
+            Key(K::Two,K::I);
             assert(V.Now==Part::Offer && !V.NoStage);
             Key(K::Three);
             assert(V.Now==Part::Film && R.Open());
@@ -107,6 +114,8 @@ void CheckTwoMics(const fs::path& Root)
             }
             assert(!R.Open() && V.Now==Part::Review && V.Marked==(Pick==3 && (Trial==0 || Hit)));
             Key(K::E,K::Two);
+            Key(K::E,K::Enter);
+            Key(K::E,K::I);
             assert(B.Page==12 && M.ChapterDisk==OldDisk && V.Now==Part::Review);
             Reload();
             if (Trial==0) Key(K::R);

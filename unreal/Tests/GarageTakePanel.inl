@@ -29,6 +29,11 @@ void GarageTakeChecks(int Width,int Height,const char* Snapshot)
     M.ChapterWarning="Без записи";
     V.NoStage=true;
     assert(Draw().find("Читка") && Draw().find("Без записи"));
+    APosadkaHud Reader{Screen,{},{},false};
+    M.Chapters.Open=true;
+    Reader.DrawChapters(M,Screen.w,Screen.h);
+    assert(Reader.find("Выбрать без съёмки") && Reader.find("Повторить у гаража"));
+    M.Chapters.Open=false;
     V={};
     M.ChapterWarning="";
     assert(Draw().find("Свести мешап") && Draw().find("два микрофона"));

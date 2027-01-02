@@ -31,6 +31,7 @@ bool APosadkaMode::TickGarageTake(float Dt)
         if (V.Active()) return Abort(false);
         return false;
     }
+    if (!Film && (Press(EKeys::I) || Press(EKeys::Enter))) return V.Active();
     const bool Retry=Press(EKeys::R);
     const bool Held=Driver->IsInputKeyDown(EKeys::E) || Press(EKeys::E);
     if (Film)

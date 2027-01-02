@@ -214,6 +214,8 @@ void APosadkaHud::DrawChapters(const APosadkaMode& Mode,float W,float H)
                 else if (Play.Tape<2.) Row(TEXT("Вайпер     С неё за охрану. Потом ворота открою."),352,18,Cool);
                 else Row(R.ShortCut ? TEXT("Пауза     Здесь Царёв убрал ответ Дюши."):TEXT("Дюша     Вайпер, я за свой бокс уже отдал."),352,18,Cool);
             }
+            if (R.Page==12 && Mode.GarageTake.NoStage)
+                Row(TEXT("Дубль не начался.    1, 2    Выбрать без съёмки      3    Повторить у гаража"),352,18,Warm);
             if (R.Page==30) Row(TEXT("E     Снова послушать запись Царёва"),352,18,Cool);
             for (int I=1;I<=Options.Count();++I)
             {

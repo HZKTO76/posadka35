@@ -837,7 +837,11 @@ bool APosadkaMode::TickChapters(float Dt)
         StepsSound(Chapters.Book.Extra(29) ? Clip::Duet:Chapters.Book.First(29) ? Clip::Voice:Clip::Clean,
             Chapters.Book.StepsLate);
     }
-    if (Changed && Before==12 && Chapters.Book.Page==13)
+    // A failed setup leaves the decision unmade. In the reader the player
+    // can then choose a text-only 1/2, or explicitly retry the live bell.
+    const bool TextOnly=GarageTake.NoStage && !Chapters.Book.Extra(12);
+    if (Changed) GarageTake.NoStage=false;
+    if (Changed && Before==12 && Chapters.Book.Page==13 && !TextOnly)
     {
         const auto Mix=Chapters.Book.Choice[12]==2 ? PosadkaStory::Job::Broken:PosadkaStory::Job::Kept;
         LoadStoryMaster();
@@ -848,7 +852,9 @@ bool APosadkaMode::TickChapters(float Dt)
             return true;
         }
         StopEncore();
-        if (Chapters.Book.Extra(12)) Chapters.Book.Choice[12]=1;
+        Chapters.Book.Undo();
+        GarageTake.NoStage=true;
+        return true;
     }
     if (Changed)
     {
