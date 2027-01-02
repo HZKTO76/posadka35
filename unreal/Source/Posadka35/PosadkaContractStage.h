@@ -1,7 +1,8 @@
 // №49 «Без копии». Утюг у стола. Антон за камерой, пустое место
 // Царёва появляется в первом общем плане и заполняется лишь по выбору игрока.
 #pragma once
-#include "PosadkaContractRun.h"
+#include "PosadkaContractProps.h"
+#include "PosadkaFirstPose.h"
 #include "PosadkaStepsPose.h"
 #include "PosadkaFirstCamera.h"
 
@@ -62,7 +63,16 @@ inline Shot Camera(const Take& V)
     case Phase::Answer:
         // В кадре каждый раз уже подписанная строка. Не показываем
         // появление чернил без кончика ручки или подпись за товарища.
-        if (!I) return Utug(U);
+        if (!I)
+        {
+            // Утюг склоняется над договором. Оператор заранее даёт запас
+            // снизу и сопровождает кивок, сохраняя лицо в кадре до склейки.
+            auto Reply=Utug(U);
+            const double Down=Ease((V.T-.21)/.75)*(1.-Ease((V.T-1.31)/.68));
+            Reply.Target.Z-=10.5*Down;
+            Reply.Fov=48.;
+            return Reply;
+        }
         if (I==4) return V.Pair() ? Shot{{192.+19.*U,42.+18.*U,168.},{0.,-1.,146.},64.,271}:Side(U);
         if (V.T<4.6)
         {
@@ -83,13 +93,63 @@ inline Shot Camera(const Take& V)
     return {{205.,-46.,163.},{0.,-3.,144.},60.,271};
 }
 
+// Точки на столе заданы в см UE, ориентиры скелета в локальных метрах.
+inline PosadkaRig::Vec OnDesk(const Take& V,bool Friend,Prop Item)
+{
+    const auto M=Place(V,Item);
+    return {.01f*(Where(Friend).Y-float(M.Y)),.01f*float(M.Z),.01f*float(M.X)};
+}
+
+struct Attention
+{
+    PosadkaRig::Vec Target{};
+    float Weight=0;
+};
+
+inline Attention Focus(const Take& V,bool Friend,float Lead=0.f)
+{
+    using PosadkaFace::Beat;
+    using PosadkaFace::Ramp;
+    using PosadkaRig::Vec;
+    const float D=float(V.T)+Lead;
+    const auto At=[&](Prop Item){return OnDesk(V,Friend,Item);};
+    const auto SlideTo=[](Vec A,Vec B,float W){return A*(1.f-W)+B*W;};
+    // Два актёра на расстоянии 102 см. При повороте глаза партнёра
+    // оказываются ближе оси плеч на 12–14 см.
+    const Vec Eyes{Friend ? .88f:-.89f,Friend ? 1.655f:1.648f,Friend ? .052f:.074f};
+    switch (V.Now)
+    {
+    case Phase::Read:
+        return {SlideTo(At(Form),At(Slip),Ramp(D,1.65f,2.28f)),Beat(D,.01f,.72f,2.92f,3.87f)};
+    case Phase::Case:case Phase::Tape:case Phase::Seal:
+        return {At(V.Now==Phase::Case ? Disc:V.Now==Phase::Tape ? Phone:Ink),Beat(D,.01f,.78f,1.73f,2.69f)};
+    case Phase::Stamp:return {At(Ink),Beat(D,.02f,.76f,3.08f,3.96f)};
+    case Phase::Answer:
+        if (!V.Part()) return {At(FirstSign),Beat(D,.27f,.98f,1.33f,1.98f)};
+        if (!V.Pair()) return {At(FirstSign),Beat(D,3.72f,4.54f,5.34f,6.15f)};
+        // Царёв сначала слушает Утюга, потом первым читает договор.
+        // Вторую строку показывает взглядом Утюг.
+        {
+            const float First=Ramp(D,Friend ? 3.58f:3.4f,Friend ? 4.58f:4.42f);
+            const float Second=Ramp(D,Friend ? 5.5f:5.76f,Friend ? 6.34f:6.63f);
+            return {SlideTo(SlideTo(Eyes,At(FirstSign),First),At(SecondSign),Second),
+                    Beat(D,Friend ? 2.12f:2.f,Friend ? 2.9f:2.75f,7.4f,8.35f)};
+        }
+    case Phase::Review:
+        if (V.Pair()) return {Eyes,Beat(D,0.f,.82f,1.28f,1.99f)};
+        break;
+    default:break;
+    }
+    return {};
+}
+
 inline PosadkaFace::Cue Face(const Take& V,bool Friend)
 {
     using PosadkaFace::Beat;
     PosadkaFace::Cue F;
     if (!Friend && !V.Pair()) return F;
     const bool Talk=V.Speaker()==(Friend ? Voice::Utug:Voice::Tsarev);
-    const float T=LocalTime(V),D=float(V.T),S=Friend ? -1.f:1.f;
+    const float T=LocalTime(V),D=float(V.T);
     const float Look=Beat(T,.06f,.46f,1.19f,1.93f);
     const float Nod=Beat(T,.43f,.69f,.73f,1.11f);
     const int I=V.Part();
@@ -107,9 +167,7 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
         const bool Qte=V.Now==Phase::Stamp;
         const float Read=Beat(D,.02f,.48f,Qte ? 3.41f:1.94f,Qte ? 4.f:2.67f);
         const float React=Beat(D,2.09f,2.52f,3.21f,3.94f);
-        const float Turn=V.Now==Phase::Case ? .71f:V.Now==Phase::Tape ? .63f:.51f;
-        F.Glance=-Turn*Read-.18f*(1.f-Read)*React;
-        F.Pitch=-.56f*Read-.08f*Nod;
+        F.Glance=-.18f*(1.f-Read)*React;
         F.Tension=(V.Now==Phase::Seal ? .19f:.58f)*Look;
         F.Brow=(V.Now==Phase::Seal ? .32f:-.48f)*Look;
         F.Squint=.22f*Read;
@@ -123,14 +181,10 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
         break;
     case Phase::Answer:
     {
-        const float Ink=Beat(D,3.96f,4.37f,5.21f,5.78f)+(V.Pair() ? Beat(D,6.05f,6.44f,7.32f,7.93f):0.f);
-        const float Meet=V.Pair() ? Beat(D,2.05f,2.57f,3.38f,4.01f):0.f;
         // Утюг зовёт друга со двора, показывает ему пустую строку.
-        // На словах о простое у обоих разная реакция на оттиск и на штраф.
-        const float Call=V.Pick==1 ? Beat(D,.08f,.35f,.64f,1.02f):0.f;
-        const float PointDown=Beat(D,.64f,1.08f,1.37f,1.89f);
-        F.Glance=S*(.49f*Ink+.86f*Meet+.16f*Look*(1.f-Ink-Meet)+.71f*Call+.43f*PointDown);
-        F.Pitch=-.48f*Ink-(Talk ? .09f:.04f)*Nod-.37f*PointDown;
+        const float Call=V.Pick==1 ? Beat(D,.04f,.47f,.57f,1.04f):0.f;
+        F.Glance=(Friend ? -1.f:1.f)*(.10f*Look+.63f*Call);
+        F.Pitch=-(Talk ? .09f:.04f)*Nod;
         F.Tension=(V.Pick==2 ? .71f:.32f)*Look;
         F.Brow=(V.Pick==3 && !I ? .55f:-.26f)*Look;
         F.Squint=(V.Pick==2 ? .23f:.08f)*Look;
@@ -143,13 +197,23 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
         break;
     }
     case Phase::Review:
-        F.Glance=S*(V.Pair() ? .81f:.24f)*Look;
+        F.Glance=V.Pair() ? 0.f:-.24f*Look;
         F.Pitch=-(V.Pair() ? .13f*Nod:.31f*Look);
         F.Brow=(V.Pair() ? .26f:-.36f)*Look;
         F.Tension=(V.Pair() ? .14f:.69f)*Look;
         if (V.Pair()) F.Smile=(Friend ? .28f:.19f)*Beat(T,.41f,.96f,1.31f,1.98f);
         break;
     default:break;
+    }
+    const auto A=Focus(V,Friend);
+    if (A.Weight>0.f)
+    {
+        const auto M=A.Target;
+        F.Glance+=(-.76f*std::atan2(M.X,M.Z)-F.Glance)*A.Weight;
+        F.Pitch+=(.72f*std::atan2(M.Y-1.646f,std::hypot(M.X,M.Z))-F.Pitch)*A.Weight;
+        // Неглубокий кивок сначала у говорящего, затем ответ напарника.
+        if (V.Pair() && (V.Now==Phase::Review || V.Part()==1))
+            F.Pitch-=.051f*Beat(T-(Friend ? .34f:0.f),.57f,.81f,.87f,1.19f);
     }
     if (Talk) PosadkaFace::Say(F,V.Line(),T-.06f,1.82f);
     return F;
@@ -177,6 +241,27 @@ inline void Indicate(float* Bones,float Side,float W,bool Paper,bool Refuse)
         PosadkaFace::Ramp(W,0.f,.16f),-.57f+.37f*W);
 }
 
+// Взгляд опережает поворот головы. Каждый глаз доворачивается вокруг
+// собственного центра уже после дыхания, наклона корпуса и работы шеи.
+inline void Watch(const Take& V,bool Friend,const PosadkaRig::Model& Rig,float* Bones)
+{
+    using namespace PosadkaReunion::Gesture;
+    const auto G=Focus(V,Friend,.08f);
+    if (G.Weight<=0.f) return;
+    const auto H=Get(Bones,4);
+    const auto A=Axes::Read(H);
+    for (int I=0;I<2;++I)
+    {
+        const Vec C=Rig.Centers[I],D=G.Target+H.Point(C)*(-1.f);
+        const float X=D.Dot(A.X),Y=D.Dot(A.Y),Z=D.Dot(A.Z);
+        const float Yaw=std::clamp(std::atan2(X,Z),-.34f,.34f);
+        const float Pitch=std::clamp(std::atan2(Y,std::hypot(X,Z)),-.36f,.21f);
+        const float Cy=std::cos(Yaw),Sy=std::sin(Yaw),Cp=std::cos(Pitch),Sp=std::sin(Pitch);
+        const Axes Aim{{Cy,0,-Sy},{-Sy*Sp,Cp,-Cy*Sp},{Sy*Cp,Sp,Cy*Cp}};
+        Aim.BlendFrom(Axes::Read(Get(Bones,25+I)),G.Weight).Put(Bones,25+I,C,C);
+    }
+}
+
 inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,float* Bones)
 {
     if (!Bones) return 0.f;
@@ -195,9 +280,21 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     PosadkaFirst::Bow(Bones,.028f-.23f*F.Pitch+.021f*F.Tension);
     const bool Paper=Friend && V.Now==Phase::Answer && !V.Part();
     const bool Refuse=V.Now==Phase::Miss || (V.Now==Phase::Case && V.Part());
-    if (Paper || (Talk && (V.Now!=Phase::Read && V.Now!=Phase::Review)))
-        Indicate(Bones,Friend ? 1.f:-1.f,Beat(T,.07f,.71f,1.11f,1.91f),Paper,Refuse);
+    if (Paper)
+    {
+        const float W=Beat(T,.04f,.89f,1.34f,1.98f);
+        const float Hover=1.f-Beat(T,.59f,1.f,1.32f,1.76f);
+        const float Arc=4.f*W*(1.f-W);
+        // Поднимаем палец до кромки и сохраняем зазор над чернилами.
+        auto Tip=OnDesk(V,true,FirstSign);
+        Tip.Y+=.002f+.055f*Hover+.24f*Arc;
+        Tip.Z-=.235f*Arc;
+        PosadkaFirst::TouchPadIK(Bones,W,Tip);
+    }
+    else if (Talk && V.Now!=Phase::Read && V.Now!=Phase::Review)
+        Indicate(Bones,Friend ? 1.f:-1.f,Beat(T,.07f,.71f,1.11f,1.91f),false,Refuse);
     Layer.Gaze(Rig,Bones,2.f);
+    Watch(V,Friend,Rig,Bones);
     return Layer.Closed;
 }
 }
