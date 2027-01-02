@@ -54,7 +54,7 @@ inline Shot Camera(const Take& V)
 
 inline float Dimmer(const Take& V,int I)
 {
-    if (I==5) return V.Now==Phase::Listen ? 1.f:.28f;
+    if (I==5) return V.Now==Phase::Listen ? 1.f:.28f+.72f*Controls::Monitor(V);
     if (I==6) return .04f+.96f*(V.Window() ? 1.f:Controls::Answer(V));
     if (I==2) return V.Now==Phase::Verse && V.Pick!=2 ? 1.f:.49f;
     return 1.f;

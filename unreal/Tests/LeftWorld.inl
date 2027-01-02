@@ -39,6 +39,50 @@ static void Reject()
     }
 }
 
+static void Monitor(int Hz)
+{
+    APosadkaMode M(false);
+    auto& N=M.Motel;
+    N=LeftReview::Start(3);
+    auto& V=N.Left;
+    auto B=LeftReview::Book(3);
+    B.Choice[12]=3;
+    V.Begin(B,{});
+    const auto Step=[&](int Digit=0,bool E=false)
+    {
+        V.Advance(1./Hz,Digit,E);N.Clock=V.Clock;N.T=V.T;
+    };
+    for (int I=0;I<12*Hz && V.Now!=X::Phase::Desk;++I) Step();
+    Step(V.Match);
+    for (int I=0;I<6*Hz && V.Now!=X::Phase::Desk;++I) Step();
+    Step(0,true);
+    assert(V.Both && V.Now==X::Phase::Choose && M.StartStarlet());
+    const auto Parts=M.StarletParts;
+    const auto Saved=V.Progress();
+    for (int Expected:{2,1})
+    {
+        Step(0,true);
+        bool On=false;
+        int Count=0;
+        for (int I=0;I<2*Hz;++I)
+        {
+            assert(M.UpdateStarlet() && M.StarletParts==Parts && V.Progress()==Saved);
+            assert(!Parts[X::ReturnLamp]->Visible && !V.Audible() && X::Camera(V).Cut==534);
+            const bool Lit=Parts[X::TrackLamp]->Visible;
+            if (!On && Lit)
+            {
+                const double Delay=V.T-(Count ? 1.2:.4);
+                assert(Delay>0. && Delay<.05);
+                ++Count;
+            }
+            On=Lit;
+            Step();
+        }
+        assert(Count==Expected && !On);
+    }
+    M.StopStarlet();Restored(M,true);
+}
+
 static unsigned long long Run(int Plan,int Hz)
 {
     APosadkaMode M(false);
@@ -113,6 +157,7 @@ static int LeftCases()
     std::puts("hz,plan,frames,cuts,fader_frames,playing_frames,sent,signals,shots_hex");
     for (int Hz:{30,60,120})
     {
+        LeftWorld::Monitor(Hz);
         unsigned long long Seen=0;
         for (int Plan:{1,2,3,4}) Seen|=LeftWorld::Run(Plan,Hz);
         assert(Seen==(1ull<<21)-1);
