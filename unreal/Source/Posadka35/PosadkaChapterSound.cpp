@@ -1513,7 +1513,7 @@ void APosadkaMode::HomeSound(PosadkaHome::Foley::Event Cue)
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     if (Cue==PosadkaHome::Foley::Event::Demo) LoadStoryMaster();
-    PlayChapterSignal(this,HomeNotice,PosadkaHome::Foley::Sound(Cue,&StoryMaster),0.,true);
+    PlayChapterSignal(this,HomeNotice,PosadkaHome::Foley::Sound(Cue,&StoryMaster,Motel.Home.Pair),0.,true);
 }
 
 void APosadkaMode::StopHomeSound()

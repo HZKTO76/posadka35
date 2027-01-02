@@ -97,8 +97,10 @@ void HomeRuns(const fs::path& Root)
         Until(P::Reply);assert(V.Speaker()==H::Role::Utug);
         Until(P::Keys);assert(M.HomeCues.back()==E::Keys);
         Until(P::Plan);
+        assert(!V.Rethink && V.Speaker()==H::Role::Utug);
         if (!Voice) {Key(K::Three);assert(V.Now==P::Plan && !V.Choice);}
         Key(K::One);Until(P::Miss);Key(K::One);assert(V.Now==P::Plan && !V.Choice);
+        assert(M.HomeCues.empty() && V.Rethink && V.Speaker()==H::Role::Utug);
         const auto Select=Pick==1 ? K::One:Pick==2 ? K::Two:K::Three;
         const E Sound=Pick==1 ? E::Demo:Pick==2 ? E::Neighbor:E::Tape;
         Key(Select);Key(K::E);assert(V.Now==P::Miss && !V.Wrong && M.HomeCues.back()==E::Miss);
@@ -117,7 +119,7 @@ void HomeRuns(const fs::path& Root)
         Until(P::Welcome);assert(V.Speaker()==H::Role::Host && M.HomeCues.back()==E::Sofa);
         Until(P::Review);assert(V.Speaker()==H::Role::Roma);
         Key(K::E);assert(V.Active() && !V.Confirm() && Read()==Slot);
-        Key(K::One);assert(V.Now==P::Plan && !V.Choice);
+        Key(K::One);assert(V.Now==P::Plan && !V.Choice && V.Rethink);
         Key(Select);InTime(Sound);
         if (Pick==3) Key(K::Two);
         Until(P::Welcome);Until(P::Review);Wait(Hz);

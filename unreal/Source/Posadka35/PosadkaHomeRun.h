@@ -72,6 +72,9 @@ struct Scene
     double T=0.,Clock=0.,Debt=0.;
     int Choice=0;
     bool Help=false,Rescue=false,Voice=false,Found=false,Wrong=false;
+    // Подсказка к предложению Данка в №35. При перезапуске читаем те же
+    // два решения, что открывают третью доставку, без нового поля в книге.
+    bool Pair=false,Rethink=false;
     bool Active() const {return Now!=Phase::Idle;}
     void Cut(Phase P){Now=P;Debt=T=0.;}
     void Begin(const Reading& B,int Fired)
@@ -79,6 +82,7 @@ struct Scene
         *this={};
         if (B.Page!=34 || (Fired!=1 && Fired!=2)) return;
         Help=Fired==2;Rescue=B.Extra(20);Voice=B.FireLead();Found=B.First(19);
+        Pair=B.Relay32 && B.Extra(33);
         Cut(Phase::Arrival);
     }
     Event Cue() const
@@ -121,8 +125,11 @@ struct Scene
             "Вся в золе. А под козырьком твоя демка.";
         case Phase::Reply:return Help ? "Вдвоём завели. Теперь, брат, не глуши.":
             "Не глуши. Она твой голос с пол-оборота узнаёт.";
-        case Phase::Keys:return "Синие Данку. Наши с цифрой 35. Помнишь?";
-        case Phase::Plan:return "Ты сам выбил. На первой сходке у ДК.";
+        case Phase::Keys:return Pair ? "Синие Данку. Помнишь, как стучал?":
+            "Синие Данку. Наши с цифрой 35. Помнишь?";
+        case Phase::Plan:return Rethink ? "Ладно, брат. Давай по-другому.":
+            Pair ? "Два его, третий наш. Спрошу у него про стойки.":
+            "Ты сам выбил. На первой сходке у ДК.";
         case Phase::Listen:return Choice==1 ? "Убавь верх. Сейчас Рома узнает бас.":
             Choice==2 ? "У соседки свет. Верну ей запасной.":
             "Сними бит. Между дублями кто-то крикнул.";
@@ -158,7 +165,7 @@ struct Scene
         if (Now==Phase::Miss && Act) {Wrong=false;Cut(Phase::Listen);return;}
         if ((Now==Phase::Miss || Now==Phase::Review) && Pick==1)
         {
-            Choice=0;Wrong=false;Cut(Phase::Plan);return;
+            Choice=0;Wrong=false;Rethink=true;Cut(Phase::Plan);return;
         }
         constexpr double Tick=1./120.;
         Debt+=std::min(.1,Dt);

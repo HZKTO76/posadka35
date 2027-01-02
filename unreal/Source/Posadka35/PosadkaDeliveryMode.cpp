@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -9,16 +10,39 @@ bool APosadkaMode::TickDelivery(float Dt)
     using PosadkaDelivery::Event;
     auto& V=Delivery;
     auto& B=Chapters.Book;
-    const auto Hit=[this](const FKey& K){return Driver->WasInputKeyJustPressed(K);};
-    const bool Away=Walker || !IsValid(Car) || Variant!=PosadkaLineup::Torp || Pursuit.Stars ||
-        Car->TyreState().Overturned || Hit(EKeys::F) || Hit(EKeys::F6) || Hit(EKeys::G) ||
-        Hit(EKeys::M) || Hit(EKeys::PageDown) || Hit(EKeys::R);
+    const auto Hit=[this](const FKey& K){return Driver && Driver->WasInputKeyJustPressed(K);};
+    const PosadkaChapters::EarlyChoice Decision(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Hit(EKeys::Enter),{.Tab=Hit(EKeys::Tab)});
+    const bool Away=!Driver || Walker || !IsValid(Car) || Variant!=PosadkaLineup::Torp ||
+        Hit(EKeys::F) || Hit(EKeys::F6) || Hit(EKeys::G) ||
+        Hit(EKeys::M) || Hit(EKeys::PageDown) || Decision.Retry;
     if (Away)
     {
         if (V.Active()) {V.Interrupt();StopDeliverySound();}
         return false;
     }
-    const bool Parked=CanPassKey(),Act=Hit(EKeys::E);
+    // Погоня запрещает сдачу и ремонт, но стойки всё ещё лежат в багажнике.
+    // При перевороте крепление проверяем даже без горизонтального рывка.
+    const bool Rolled=Car->TyreState().Overturned;
+    if (Pursuit.Stars || Rolled)
+    {
+        if (V.Active())
+        {
+            if (V.Now!=Phase::Drive) V.Interrupt();
+            StopDeliverySound();
+            if (V.Now==Phase::Drive)
+            {
+                const auto Speed=Car->GetVelocity();
+                if (V.CheckLoad(Dt,.01*Speed.X,.01*Speed.Y,Rolled))
+                {
+                    V.WarnWhenSafe=true;
+                    SaveChapters();
+                }
+            }
+        }
+        return V.Active() && Decision.Conflict && Hit(EKeys::R);
+    }
+    const bool Parked=CanPassKey(),Act=Decision.Use;
     if (V.Active() && Hit(EKeys::BackSpace))
     {
         const bool Cancel=V.Now==Phase::Drive;
@@ -27,16 +51,17 @@ bool APosadkaMode::TickDelivery(float Dt)
         StopDeliverySound();
         return true;
     }
-    if (Hit(EKeys::Tab) && Parked)
+    if (Decision.Transfer && Parked && (V.Now==Phase::Idle || V.Now==Phase::Drive))
     {
-        if (V.Now==Phase::Idle || V.Now==Phase::Drive) PassKey();
+        PassKey();
         return true;
     }
     const auto P=Car->GetActorLocation();
     const bool Near=V.Distance(.01*P.X,.01*P.Y)<=PosadkaDelivery::Road::Radius;
     if (V.Now==Phase::Idle)
     {
-        if (!Act || !Near || !Parked || !ChapterRole() || Hit(EKeys::I)) return false;
+        if (!Act) return Decision.Conflict && Parked;
+        if (!Near || !Parked || !ChapterRole() || Hit(EKeys::I)) return false;
         V.Cut(Phase::Offer);
         return true;
     }
@@ -45,14 +70,20 @@ bool APosadkaMode::TickDelivery(float Dt)
     {
         V.T=std::min(7.,V.T+Dt);
         const auto Velocity=Car->GetVelocity();
-        if (!V.Loose && V.StrapLoad.Shake(Dt,.01*Velocity.X,.01*Velocity.Y))
+        if (V.CheckLoad(Dt,.01*Velocity.X,.01*Velocity.Y,false))
         {
-            V.Loose=true;DeliverySound(Event::Loose);SaveChapters();
-            return false;
+            DeliverySound(Event::Loose);SaveChapters();
+            return Decision.Conflict && Hit(EKeys::R);
+        }
+        if (V.WarnWhenSafe)
+        {
+            V.WarnWhenSafe=false;
+            if (!(Act && Parked)) DeliverySound(Event::Loose);
         }
         // Ремень можно поправить на любой безопасной остановке. Сдать
         // груз сможет только Царёв, даже если вёл его лучший друг.
-        if (!Act || !Parked || (!V.Loose && (!Near || !ChapterRole()))) return false;
+        if (!Act) return Decision.Conflict && (Parked || Hit(EKeys::R));
+        if (!Parked || (!V.Loose && (!Near || !ChapterRole()))) return false;
         V.Cut(V.Loose ? Phase::Repair:Phase::Receipt);
         DeliverySound(V.Sound());
         return true;
@@ -64,7 +95,7 @@ bool APosadkaMode::TickDelivery(float Dt)
     }
     if (V.Now==Phase::Offer)
     {
-        const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:Hit(EKeys::Three) ? 3:0;
+        const int Pick=Decision.Pick;
         if (Pick && Pick<=B.OptionsNow().Count())
         {
             V.Plan=Pick;V.Cut(Phase::Strap);DeliverySound(Event::Load);

@@ -1,0 +1,5 @@
+Keys 397 ms: L 2144, R 1657, prior 190 -> 2144
+Keys 877 ms: L 2562, R 1957, prior 2 -> 2562
+Keys 1357 ms: L 1879, R 2571, prior 985 -> 2571
+Keys peak 10278
+HomeRelay: 36 paths, 30/60/120 Hz, missed cue and restart OK

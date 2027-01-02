@@ -11,9 +11,9 @@ cc=("${CXX:-c++}" -std=c++20 "${opts[@]}" -Wall -Wextra -Wshadow -Werror -pedant
 CLIPS=0 bash Tests/CheckoutReview.sh "$data" "$out" "$utug"
 cp "$out/starlet/home-world.csv" "$out/river/base/chapters/home-runs.csv" "$w/"
 bash Tests/DawnDirections.sh "$w" Home
-for name in Desk Sound Cast Paths; do
+for name in Desk Sound Cast Paths Relay; do
     extra=()
-    if [[ $name == Sound ]]; then extra=(Source/Posadka35/PosadkaMaster.cpp); fi
+    if [[ $name == Sound || $name == Relay ]]; then extra=(Source/Posadka35/PosadkaMaster.cpp); fi
     "${cc[@]}" "Tests/Home$name.cpp" "${extra[@]}" -o "$w/Home$name"
     args=()
     if [[ $name == Cast ]]; then args=("$data" "$utug"); fi

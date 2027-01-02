@@ -44,10 +44,17 @@ struct Trip
     Phase Now=Phase::Idle;
     int Plan=0,Clicks=0;
     bool Second=false,Loose=false;
+    bool WarnWhenSafe=false; // только для текущей поездки, не воспроизводится при загрузке
     double T=0.;
     Cargo StrapLoad;
     bool Active() const {return Now!=Phase::Idle;}
     bool Loaded() const {return Now==Phase::Drive || Now==Phase::Receipt || Loose;}
+    bool CheckLoad(double Dt,double X,double Y,bool Rolled)
+    {
+        if (Now!=Phase::Drive || Loose) return false;
+        Loose=Rolled || StrapLoad.Shake(Dt,X,Y);
+        return Loose;
+    }
     bool Garage() const {return Plan==1 || Second;}
     Road::Point Target() const {return !Loaded() ? Road::Start:Garage() ? Road::Garage:Road::Shop;}
     const char* Name() const {return !Loaded() ? "Двор Ромы":Garage() ? "Гараж БПАН":"Запчасти";}
@@ -68,7 +75,7 @@ struct Trip
     bool Lit() const {return Timing() && T+1.e-6>=Mark()-Radius && T+1.e-6<Mark()+Radius;}
     void Cut(Phase P)
     {
-        T=0.;Clicks=0;StrapLoad={};Now=P;
+        T=0.;Clicks=0;StrapLoad={};WarnWhenSafe=false;Now=P;
     }
     void Interrupt()
     {

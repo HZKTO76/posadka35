@@ -111,6 +111,11 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
     F.Squint=.09f+.29f*float(Flash(V))+(Worry ? .37f:.11f)*Shift;
     F.Tension=Worry ? .77f:Ready ? .58f:.17f;
     F.Smile=Cheer ? (Friend ? .39f:.31f)*Beat(T,.18f,.79f,1.35f,2.64f):0.f;
+    if (V.Now==Phase::Choose)
+    {
+        F.Brow+=Friend ? .28f*Beat(T,.88f,1.12f,1.41f,1.79f):-.31f*Beat(T,.59f,.89f,1.30f,1.71f);
+        F.Squint+=Friend ? 0.f:.18f*Beat(T,1.13f,1.44f,1.62f,2.f);
+    }
     if (Say) PosadkaFace::Say(F,V.Line(),T-.06f,2.03f);
     return F;
 }
@@ -126,11 +131,37 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     P.Focus=1;P.Pitch=F.Pitch-.084f*Nod;P.Turn=F.Glance*.88f;
     P.Lean+=S*.044f*Signal;P.Shoulders+=S*.1f*Signal;
     Layer.ShotEyes(F.Glance,F.Pitch);
+    using PosadkaFace::Beat;
+    float Focus=0.f;
+    if (V.Now==Phase::Choose)
+    {
+        // План 103. На «Кого ставим?» Утюг раскрывает ладонь к напарнику.
+        // Царёв слушает и только потом кивает. Сначала глаза, затем плечи.
+        const float R=T-(Friend ? 0.f:.21f);
+        Focus=Beat(R,.07f,.35f,1.89f,2.26f);
+        const float Turn=Beat(R,.15f,.63f,1.94f,2.51f);
+        const float Chest=Beat(R,.22f,.73f,2.f,2.58f);
+        P.Turn+=(S*.43f-P.Turn)*Turn;
+        P.Shoulders+=S*(.20f*Chest-.1f*Signal);
+        P.Lean-=S*.034f*Signal;
+        P.Pitch=F.Pitch+Turn*.04f+(Friend ? .052f*Beat(T,.41f,.67f,.76f,1.12f):
+                                               -.107f*Beat(T,1.17f,1.44f,1.51f,1.91f));
+    }
     Gait.Sample(Clock,0.f,0.f,0.f,0.f,0.f,2.f,Bones,&P);
     PosadkaFooting::Align(Rig,Bones,0.f,0,0);
     PosadkaFirst::Bow(Bones,.05f+.08f*std::max(0.f,-F.Pitch));
     using PosadkaReunion::Gesture::Reach;
-    if (V.Now==Phase::Run)
+    if (V.Now==Phase::Choose)
+    {
+        if (Friend)
+        {
+            const float Show=Beat(T,.17f,.83f,1.65f,2.38f);
+            const float Open=Beat(T,.63f,1.14f,1.51f,1.99f);
+            Reach(Bones,-1,{-.20f+.09f*Open,1.48f-.12f*Open,.25f+.15f*Open},
+                  {.21f,.95f-.50f*Open,.28f+.62f*Open},{-.31f,.91f,-.31f},Show,-.08f);
+        }
+    }
+    else if (V.Now==Phase::Run)
     {
         const int Hand=Friend ? 0:1;
         const float B=float(After(V,Hand));
@@ -140,6 +171,25 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     else if (V.Now==Phase::Applause || (V.Now==Phase::Reply || V.Now==Phase::Miss || V.Now==Phase::Last)!=Friend)
         Reach(Bones,S,{.33f*S,V.Now==Phase::Applause ? 1.65f:1.21f,.35f},{.77f*S,.28f,.32f},{0,.82f,-.23f},Signal,.24f);
     Layer.Gaze(Rig,Bones,2.f);
+    if (Focus>0.f)
+    {
+        // Голову уже наклонили дыхание и кивок. Компенсируем в локальных
+        // осях головы, оставляем моргание и возвращаем саккады при ожидании.
+        using PosadkaReunion::Gesture::Get;
+        const auto Head=Get(Bones,4);
+        const float Yaw=Where(Friend).Yaw*.01745329252f;
+        const PosadkaRig::Vec Axis{S*std::cos(Yaw),Friend ? .014f:-.014f,-S*std::sin(Yaw)};
+        const float X=Axis.Dot(Head.Rotate({1,0,0}));
+        const float Y=Axis.Dot(Head.Rotate({0,1,0}));
+        const float Z=Axis.Dot(Head.Rotate({0,0,1}));
+        Layer.EyeYaw=std::clamp(std::atan2(-X,Z),-.35f,.35f);
+        Layer.EyePitch=std::clamp(std::asin(std::clamp(Y,-1.f,1.f)),-.2f,.18f);
+        Layer.Clock=0.f;
+        float Rest[27*12]{};
+        std::memcpy(Rest+25*12,Bones+25*12,24*sizeof(float));
+        Layer.Gaze(Rig,Bones,2.f);
+        PosadkaReunion::Gesture::BlendEyes(Rig,Rest,Bones,Focus);
+    }
     return Layer.Closed;
 }
 }
