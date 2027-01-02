@@ -97,7 +97,7 @@ void DuetRuns(const fs::path& Root)
             else
             {
                 assert(V.Now==P::Start);Last(Cue::Start);
-                Key(K::E);Last(Cue::Miss);Key(K::One);Wait(23*Hz/10-1);
+                Key(K::E);Last(Cue::Miss);Key(K::One);Wait(24*Hz/10-1);
                 assert(V.Now==P::Choose && M.DuetCues.empty() && !Order.Active());
                 Key(Digit(Pick));Wait(32*Hz/10);
                 Wait(Hz);Key(K::E);assert(V.Hits==1 && !Order.Passed && !V.Assist);
@@ -115,7 +115,7 @@ void DuetRuns(const fs::path& Root)
                     else {Wait(Beat-2*Hz/10-1-Frame());assert(!V.Window());Key(K::E);}
                     assert(V.Now==P::Miss && V.Hits==Miss-1 && !Order.Passed);Last(Cue::Miss);
                     Key(Method==1 ? K::E:K::Two);
-                    Wait(23*Hz/10-2);
+                    Wait(24*Hz/10-2);
                     assert(V.Now==P::Miss && V.Progress()==Order);Last(Cue::Miss);
                     Wait(1);
                     assert(V.Now==P::Start && !V.T && !V.Hits && V.Assist==(Method==2));Last(Cue::Start);

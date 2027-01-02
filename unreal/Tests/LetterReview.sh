@@ -19,10 +19,12 @@ for name in Set Sound Cast Focus Paths; do
     "${cc[@]}" "Tests/Letter$name.cpp" -o "$w/Letter$name"
     "$w/Letter$name" "${args[@]}" > "$w/letter-${name,,}.csv"
 done
+"${cc[@]}" Tests/UtugBowTie.cpp -o "$w/UtugBowTie"
+"$w/UtugBowTie" "$data" "$utug" > "$w/bow.csv"
 "${cc[@]}" Tests/DuetVoice.cpp Source/Posadka35/PosadkaMaster.cpp -o "$w/DuetVoice"
 "$w/DuetVoice"
 if [[ -d Content/PosadkaStory/Voices/41 && -d Content/PosadkaStory/Voices/42 ]]; then
-    "$w/DuetVoice" Content/PosadkaStory/Voices
+    "$w/DuetVoice" Content/PosadkaStory/Voices "$w/read.s16"
 fi
 python3 -B Tests/LetterRates.py "$w"
 if [[ ${CLIPS:-0} == 1 ]]; then

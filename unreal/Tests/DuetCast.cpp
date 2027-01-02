@@ -151,7 +151,7 @@ int main(int argc,char** argv)
         V.Begin(DuetReview::Book(2),{2,false,0},Partner);
         const auto Wait=[&](int Count){for (int I=0;I<Count;++I) V.Advance(1./Hz,0,false);};
         Wait(32*Hz/10);V.Advance(1./Hz,0,true);assert(V.Now==Phase::Miss);
-        V.Advance(1./Hz,2,false);Wait(23*Hz/10-1);assert(V.Now==Phase::Start && V.Assist);
+        V.Advance(1./Hz,2,false);Wait(24*Hz/10-1);assert(V.Now==Phase::Start && V.Assist);
         const auto Ready=V;
         for (bool Fast:{false,true})
         {

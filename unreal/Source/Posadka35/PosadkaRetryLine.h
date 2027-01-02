@@ -8,6 +8,8 @@ namespace PosadkaChapters
 struct RetryLine
 {
     static constexpr int LimitMs=2300;
+    // В обоих событиях Miss после окна дубля остаётся хвост стереобуфера.
+    static constexpr int EventMs=LimitMs+100;
     enum class Action { None, Repeat, Assist, Change };
     Action Pending=Action::None;
 
@@ -16,7 +18,7 @@ struct RetryLine
         if (Use) Pending=Action::Repeat;
         else if (Key==2) Pending=Action::Assist;
         else if (CanChange && Key==1) Pending=Action::Change;
-        if (At+1.e-6<LimitMs*.001) return Action::None;
+        if (At+1.e-6<EventMs*.001) return Action::None;
         const auto Chosen=Pending;
         Pending=Action::None;
         return Chosen;

@@ -1,5 +1,5 @@
 // Из unreal/ — c++ -std=c++20 -ISource/Posadka35 Tests/DuetVoice.cpp Source/Posadka35/PosadkaMaster.cpp -o DuetVoice
-// ./DuetVoice [Content/PosadkaStory/Voices] — проверка маршрутов сигнала или реальных дублей.
+// ./DuetVoice [Content/PosadkaStory/Voices [read.s16]] — проверка сигнала или дублей и экспорт фрагмента №42.
 #include "ChapterCues.h"
 #include "PosadkaChapterSpeech.h"
 #include "PosadkaDuetSound.h"
@@ -78,6 +78,8 @@ void Check(Take V,const std::filesystem::path& Root)
     for (const auto& L:Cues) Event+="/"+std::string(L.Key);
     if (!Events.insert(Event).second) return;
     auto Actual=Sound(V.Sound());
+    if (V.Now==decltype(V.Now)::Miss)
+        assert(Actual.size()==96*PosadkaChapters::RetryLine::EventMs);
     int Last=0;
     for (const auto& L:Cues)
     {
@@ -125,16 +127,38 @@ void Check(Take V,const std::filesystem::path& Root)
 
 int main(int Argc,char** Argv)
 {
-    assert(Argc==1 || Argc==2);
+    if (Argc<1 || Argc>3 || (Argc==3 && !*Argv[1])) return 2;
     ChapterCueTests::Visit([&](const auto& V)
     {
         using Take=std::decay_t<decltype(V)>;
         if constexpr (std::is_same_v<Take,PosadkaDuet::Take> || std::is_same_v<Take,PosadkaMothersYard::Take>)
-            Check(V,Argc==2 ? Argv[1]:"");
+            Check(V,Argc>=2 ? Argv[1]:"");
     });
     assert(Keys.size()==63);
     assert((HandsFree==std::set<Text>{"m41_phone_private","m41_phone_stage"}));
     assert((Playback==std::set<Text>{"m41_recorded"}));
     std::printf("41–42 / %s / 63 keys, 2 hands-free, 1 playback, 60 direct / 25%% bed at maximum duck / 30, 60, 120 Hz\n",
-        Argc==2 ? "mounted PCM":"test signal");
+        Argc>=2 ? "mounted PCM":"test signal");
+    // Только из набора проверенных исходных дублей. Отрезок ровно от
+    // первого кадра разговора до смены события на Key, без рамп и склеек.
+    if (Argc==3)
+    {
+        namespace X=PosadkaMothersYard;
+        X::Take V;
+        V.Pick=3;V.Joint=true;V.Fire=true;
+        V.Cut(X::Phase::Talk);
+        auto Mix=X::Foley::Sound(V.Sound());
+        const auto Lines=PosadkaChapterCues::Lines(V);
+        assert(Lines.size()==4 && Mix.size()==8*96000);
+        for (const auto& L:Lines)
+        {
+            const auto Data=Samples(Argv[1],L);
+            if (!PosadkaChapterSpeech::Overlay(Mix,L,Data.data(),Data.size())) return 1;
+            std::printf("%d ms  %s  %s\n",L.StartMs,L.Speaker,L.Text);
+        }
+        std::ofstream File(Argv[2],std::ios::binary);
+        File.write(reinterpret_cast<const char*>(Mix.data()),std::streamsize(2*Mix.size()));
+        File.close();
+        if (!File) return 1;
+    }
 }
