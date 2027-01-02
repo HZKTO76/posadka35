@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <vector>
+#include "PosadkaHem.h"
 
 namespace PosadkaRig
 {
@@ -169,6 +170,7 @@ inline float Blink(float Seconds)
 template<class Write>
 void Skin(const Section& S,const float* Bones,float Closed,Write&& Emit)
 {
+    const PosadkaHem::Lap<Transform,Vec> Hem(S.Rest,Bones);
     size_t Next=0;
     for (size_t I=0;I<S.Rest.size();++I)
     {
@@ -181,10 +183,12 @@ void Skin(const Section& S,const float* Bones,float Closed,Write&& Emit)
             N=(N+B.N*Closed).Unit();
         }
         const Transform M=Bones?Bone(Bones,V):Identity;
-        const Vec Normal=M.Rotate(N).Unit();
+        Vec At=M.Point(P);
+        Vec Normal=M.Rotate(N).Unit();
         Vec Tangent=M.Rotate(V.T);
+        if (Hem.Amount>0.f && I>=6985 && I<13738) Hem.Apply(V,At,Normal,Tangent);
         Tangent=(Tangent+Normal*(-Tangent.Dot(Normal))).Unit();
-        Emit(I,M.Point(P).UE(100),Normal.UE(),Tangent.UE());
+        Emit(I,At.UE(100),Normal.UE(),Tangent.UE());
     }
 }
 }
