@@ -145,7 +145,7 @@ struct Take : Order
             // Помощь на самой доле. После неё ждём следующую, вручную доступно всё окно.
             const bool OnBeat=T-Step+1.e-6<Punch && T+1.e-6>=Punch;
             // Нажатие с последнего показанного зелёного кадра читается на следующем тике.
-            if ((Auto && OnBeat) || (Ok && (WasLit || Window())))
+            if ((Auto && OnBeat) || (Ok && WasLit))
             {
                 Assist=Auto && OnBeat;Sent=true;Cut(Phase::Reply);
             }
@@ -157,6 +157,8 @@ struct Take : Order
             {
                 Missed=true;Early=T<Punch;Rejected=true;
             }
+            // С первой зелёной метки подсказка «Рано» уже не нужна.
+            if (Window() || Auto) Rejected=false;
             return;
         }
         case Phase::Review:

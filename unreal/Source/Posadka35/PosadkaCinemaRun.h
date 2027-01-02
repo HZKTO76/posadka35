@@ -134,6 +134,8 @@ struct Take : Order
             }
             return;
         }
+        // Окно относится к уже показанному положению курсора.
+        // Lock задаёт начало звука на новом кадре после чтения кнопки.
         const bool Lit=Window();
         T=std::min(T+Step,Parts()*Seconds);
         if (Now==Phase::Play && !Pressed)
@@ -141,7 +143,7 @@ struct Take : Order
             if (Assist && T+1.e-6>=Beat()) {Pressed=Hit=true;Lock=Beat();}
             else if (!Assist && (E || Tab))
             {
-                Hit=E && !Tab && !Digit && (Lit || Window());
+                Hit=E && !Tab && !Digit && Lit;
                 Pressed=true;
                 if (Hit) Lock=T;
             }

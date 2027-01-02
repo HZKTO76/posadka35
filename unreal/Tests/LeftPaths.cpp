@@ -136,7 +136,9 @@ void CheckBeat(Take V,int Hz)
     {
         auto Press=V;
         Press.Advance(Dt,0,true);
-        const bool Hit=double(Tick)/Hz>=1.42 && double(Tick-1)/Hz<=1.78;
+        const bool Hit=double(Tick-1)/Hz>=1.42 && double(Tick-1)/Hz<=1.78;
+        assert(V.Window()==Hit);
+        if (Press.Window()) assert(!Press.Rejected);
         assert((Press.Now==Phase::Reply)==Hit && Press.Sent==Hit && Press.Missed!=Hit);
         assert(!Press.Assist && (Hit || Press.Early==(double(Tick)/Hz<1.6)));
         V.Advance(Dt,0,false);
@@ -148,7 +150,7 @@ void CheckBeat(Take V,int Hz)
         const bool Lit=Press.Window();
         assert(Lit==(Edge>=1.42 && Edge<=1.78));
         Press.Advance(.1,0,true);
-        assert(Press.Sent==(Lit || Edge<1.42));
+        assert(Press.Sent==Lit);
     }
     auto Late=V;
     Late.Missed=true;

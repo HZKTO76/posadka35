@@ -49,6 +49,8 @@ void CinemaRuns(const fs::path& Root)
                     const auto File=Read();
                     assert(Before.Valid(B) && File==O.Save(B,"") && File.size()<=128);
                     Key(Stop);assert(!V.Active() && M.CinemaCues.empty() && Read()==File);
+                    BankChords(M,Hz,V,O);
+                    assert(Read()==File);
                     O={};B={};M.BeginChapters();
                     assert(B.Encode()==Disk && O==Before);
                     Key(K::I);assert(!M.Chapters.Open);
@@ -56,6 +58,13 @@ void CinemaRuns(const fs::path& Root)
                     ++Restores;
                 };
                 const auto Choice=Pick==1 ? K::One:Pick==2 ? K::Two:K::Three;
+                const auto Locked=[&]()
+                {
+                    BankChords(M,Hz,V,O);
+                    for (K Leave:{K::F,K::G,K::M,K::F6,K::PageDown,K::I})
+                        for (K OtherKey:{K::E,K::Tab,K::BackSpace,K::R})
+                            BankChord(M,Hz,V,O,Leave,OtherKey);
+                };
                 M.Auto.At={100.*X::Venue.X,100.*X::Venue.Y,0.};
                 if (Other) Key(K::Tab);
                 const auto Driver=M.Story.Lead;
@@ -65,11 +74,13 @@ void CinemaRuns(const fs::path& Root)
                 M.Auto.Overturned=true;Key(K::E);M.Auto.Overturned=false;
                 M.Walker=true;Key(K::E);M.Walker=false;M.Steady=false;Key(K::E);M.Steady=true;
                 Key(K::E,K::One);assert(!V.Active() && Read()==Disk);
+                Locked();
                 M.Stage=false;Key(K::E);M.Stage=true;
                 assert(M.bCinemaMissing && !V.Active() && M.CinemaCues.empty());
                 Key(K::E);assert(V.Now==P::Entry && V.Friend==Other && V.Shared==(Mic || Sale==3));
                 M.Camera=false;Key(K::None);M.Camera=true;assert(!V.Active() && Read()==Disk);
                 Key(K::E);Key(K::R);Watch();assert(V.Now==P::Desk);
+                Locked();
                 Key(K::One);Key(K::E,K::Tab);Key(K::Three);assert(!O.Active() && V.Now==P::Desk);
                 Key(K::E);assert(V.Now==P::Play);
                 Key(K::E,K::One);assert(!V.Hit);
@@ -83,7 +94,11 @@ void CinemaRuns(const fs::path& Root)
                     const int Centre=Hz*(V.Friend ? 18:6)/5;
                     Key(Assisted ? K::One:K::E);
                     assert(V.Now==P::Play && V.Assist==Assisted && M.CinemaCues.size()==1);
-                    Wait(Centre-1);assert(V.Window());
+                    Wait(Centre-4);
+                    BankChord(M,Hz,V,O,K::E,K::R);
+                    BankChord(M,Hz,V,O,K::E,K::Enter);
+                    BankChord(M,Hz,V,O,K::E,K::BackSpace);
+                    assert(V.Window() && !V.Pressed);
                     Key(Assisted ? K::None:K::E);
                     assert(V.Hit && V.Seen==Prior && M.CinemaCues.size()==2);
                     Wait(Hz*24/5-Centre-1);
@@ -106,6 +121,7 @@ void CinemaRuns(const fs::path& Root)
                     Key(K::Three);assert(!V.Pick && V.Now==P::Desk);
                     if (Pick==3) {Key(K::Tab);Find(false);}
                 }
+                Locked();
                 const auto AtDesk=Read();
                 for (auto Mix:{K::Tab,K::E,K::One})
                 {
@@ -118,6 +134,7 @@ void CinemaRuns(const fs::path& Root)
                 Key(K::Tab);assert(V.Now==P::Desk && !O.Pick && O.Seen==3);
                 const int Clean=O.Clean;
                 Key(Choice);Watch();Key(K::E,K::Tab);assert(V.Ready());
+                Locked();
                 Key(K::E);assert(!V.Active() && !O.Active() && M.CinemaCues.empty());
                 assert(M.Story.Lead==Driver && B.Page==65 && B.CinemaCopy==Pick && B.Encode()==Read());
                 Key(K::I);assert(M.Chapters.Open && M.ChapterRole()==!Other && *B.Recall());Key(K::I);

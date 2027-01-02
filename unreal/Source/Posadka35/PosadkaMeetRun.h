@@ -119,6 +119,8 @@ struct Take : Order
     {
         if (!Active() || !(Dt>0.) || !std::isfinite(Dt)) return;
         const double Step=std::min(.1,Dt);
+        // Замер снимается по положению и скорости кузова в кадре с подсказкой.
+        const bool WasStill=Still(),Lit=Window();
         Clock+=Step;Settle(Step);
         const bool Back=Tab && !E && !Digit;
         if (Now==Phase::Dial)
@@ -139,13 +141,13 @@ struct Take : Order
             }
             else if (!Tab && E && !Digit)
             {
-                if (Window())
+                if (Lit)
                 {
                     Height=Target;Marked=Measured=true;Assist=AutoValve;Cut(Phase::Mark);
                 }
                 else
                 {
-                    Hasty=!Missed && !Still();Missed=true;Error=!Still() ? 3:Target<45 ? 1:2;Cut(Phase::Miss);
+                    Hasty=!Missed && !WasStill;Missed=true;Error=!WasStill ? 3:Target<45 ? 1:2;Cut(Phase::Miss);
                 }
             }
             return;

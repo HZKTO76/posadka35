@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -17,24 +18,25 @@ bool APosadkaMode::TickLeft(float Dt)
         if (!V.Active()) return false;
         StopStarlet();return true;
     }
-    const bool Tab=Key(EKeys::Tab),Back=Key(EKeys::BackSpace),Replay=Key(EKeys::R),E=Key(EKeys::E);
-    const int Keys=int(Key(EKeys::One))+int(Key(EKeys::Two))+int(Key(EKeys::Three));
-    const int Digit=Keys>1 ? -1:Key(EKeys::One) ? 1:Key(EKeys::Two) ? 2:Key(EKeys::Three) ? 3:0;
+    const bool Back=Key(EKeys::BackSpace),Enter=Key(EKeys::Enter);
+    const PosadkaChapters::EarlyChoice Controls(Key(EKeys::One),Key(EKeys::Two),Key(EKeys::Three),
+        Key(EKeys::E),Key(EKeys::R),Enter || Back,{.Tab=Key(EKeys::Tab)});
+    const bool Conflict=Controls.Conflict || (Back && Enter);
     if (!V.Active())
     {
-        if (Tab)
+        if (Conflict) return true;
+        if (Controls.Transfer)
         {
-            if (!E && !Back && !Keys && !Replay && CanPassKey()) PassKey();
+            if (CanPassKey()) PassKey();
             return true;
         }
-        if (Back && O.Active() && !E && !Keys && !Replay && CanPassKey())
+        if (Back && O.Active() && ChapterRole() && CanPassKey())
         {
             O={};SaveChapters();return true;
         }
-        if (!E || !ChapterRole() || !CanPassKey()) return false;
+        if (!Controls.Use || !ChapterRole() || !CanPassKey()) return false;
         const auto At=Car->GetActorLocation();
         if (!(PosadkaLeft::Distance(.01*At.X,.01*At.Y)<=Radius)) return false;
-        if (Back || Replay || Keys) return true;
         Motel={};Motel.Number=68;Motel.Now=PosadkaStarlet::Step::Bed;
         V.Begin(B,O);
         bLeftMissing=!StartStarlet();
@@ -42,17 +44,17 @@ bool APosadkaMode::TickLeft(float Dt)
         else if (V.Parts()) LeftSound();
         return true;
     }
-    if (Back || !ChapterRole()) {StopStarlet();return true;}
-    const bool Reset=Replay && !Tab && !E && !Keys;
+    if ((Back && !Conflict) || !ChapterRole()) {StopStarlet();return true;}
+    const bool Reset=Controls.Retry;
     const auto Was=V.Now;
     const double Before=V.T;
-    const bool Accept=V.Ready() && E && !Replay && !Tab && !Keys;
+    const bool Accept=V.Ready() && Controls.Use;
     if (Reset)
     {
         StopLeftSound();
         V.Begin(B,{});
     }
-    else if (!Accept) V.Advance(Dt,Replay ? 0:Digit,!Replay && E,!Replay && Tab);
+    else if (!Accept) V.Advance(Dt,Controls.Pick,Controls.Use,Controls.Transfer);
     Motel.T=V.T;Motel.Clock=V.Clock;
     if (!UpdateStarlet()) {StopStarlet();return true;}
     if (Accept && V.Progress()==O && O.Valid(B) && O.Pick && B.Record(O.Pick,true))

@@ -87,6 +87,12 @@ int main()
                     assert(Canvas.Boxes.size()==5);
                     const auto& Zone=Canvas.Boxes[3];const auto& Mark=Canvas.Boxes[4];
                     assert((!V.Pressed && Mark.X+2>=Zone.X-.001 && Mark.X+2<=Zone.X+Zone.W+.001)==V.Window());
+                    if (!V.Pressed)
+                    {
+                        auto Hit=V;
+                        Hit.Advance(1./Hz,0,true);
+                        assert(Hit.Pressed && Hit.Hit==V.Window());
+                    }
                     if (V.Audible()) assert(Canvas.Has("МЭР"));
                 }
                 CinemaReview::Next(M.Motel,Plan,I,Hz);
