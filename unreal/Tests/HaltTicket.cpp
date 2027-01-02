@@ -93,7 +93,7 @@ int main()
             }
             std::printf("%d,%d,%d,%.5f,%.5f,%d\n",Hz,Prop,Contact<0 ? -1:Contact*1000/Hz,Min,Max,Below);
             std::fflush(stdout);
-#ifndef P35_PRE_PAPER
+#ifndef P35_ACTING_BASELINE
             assert(Min>=0. && Min<.03 && Max<.40 && !Below);
             assert(Contact*1000==300*Hz);
 #endif

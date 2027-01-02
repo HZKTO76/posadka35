@@ -1,11 +1,12 @@
 // №90. Запуск PardonRig <PosadkaData> <UtugBake> с моделями героев из игры.
-#include "../Source/Posadka35/PosadkaPardonStage.h"
+#include "PosadkaPardonStage.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <numbers>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -37,7 +38,8 @@ Point World(const PosadkaFirst::Mark& M,Vec V)
 }
 int main(int argc,char** argv)
 {
-    assert(argc==3);
+    const bool Skip=argc==4 && std::string_view(argv[3])=="--skip";
+    if (argc!=3 && !Skip) return 2;
     PosadkaGait::Library Gait;
     PosadkaRig::Model Rig[2];
     Load(Gait,fs::path(argv[1])/"runtime/hero.gait");
@@ -139,17 +141,19 @@ int main(int argc,char** argv)
             }
             if (X::GiveUp(V)>=1.) for (const auto& Hand:Up) Height.Add(Hand.Hi);
             assert(Index==Last.size());
-            const int Digit=End==21*Hz ? 2:End==33*Hz ? Pick:0;
-            const bool E=End==24*Hz || (I>=44*Hz && I<45*Hz);
+            const int Digit=End==21*Hz ? (Skip ? 3:2):End==33*Hz ? Pick:0;
+            const bool E=(!Skip && End==24*Hz) || (I>=44*Hz && I<45*Hz);
             Prior=V;
             V.Advance(1./Hz,Digit,E,End==60*Hz);
         }
-        assert(V.Ready() && V.Pick==Pick && V.Heard);
+        assert(V.Ready() && V.Pick==Pick && V.Heard!=Skip);
         std::printf("%d Hz pick %d max cm/frame  phone %.4f release %.4f raise %.4f camera %.4f all %.4f\n",
             Hz,Pick,PhoneCut.Hi,Release.Hi,Raise.Hi,Camera.Hi,ArmStep.Hi);
+#ifndef P35_ACTING_BASELINE
         // Допуски в см/с, измерение по вершинам обеих кистей.
         assert(PhoneCut.Within(0.,10./Hz) && Camera.Within(0.,2./Hz));
         assert(Release.Within(0.,125./Hz) && Raise.Within(0.,160./Hz) && ArmStep.Within(0.,255./Hz));
+#endif
     }
     // Мировые расстояния в см, погрешность длины костей в метрах.
     assert(Poses==75*2*(30+60+120) && Sole.Within(-.01,.01) && Radius.Within(-1.e-5,1.e-5));

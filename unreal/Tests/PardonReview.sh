@@ -32,6 +32,7 @@ done
 "$w/PardonControl" > "$w/pardon-control.csv"
 "$w/PardonCraft"
 "$w/PardonRig" "$data" "$utug" > "$w/pardon-rig.txt"
+"$w/PardonRig" "$data" "$utug" --skip > "$w/pardon-skip.txt"
 "${cc[@]}" Tests/PardonEndings.cpp -o "$w/PardonEndings"
 "$w/PardonEndings" > "$w/pardon-endings.csv"
 python3 -B Tests/PardonRoad.py "$data" "$w"

@@ -92,7 +92,7 @@ void Run(int Hz,bool Friend,int Wait,int Plan,const Model& Rig,const PosadkaGait
     std::printf("%d,%s,%d,%d,%d,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f\n",Hz,
         Friend ? "Utug":"Tsarev",Wait,Plan,Switches,Head,Brow,Arm,Retry,Reach,Peak);
     std::fflush(stdout);
-#ifndef P35_PRE_HALT
+#ifndef P35_ACTING_BASELINE
     // Во время перевода взгляда на друга (6-я секунда After) голова
     // движется даже на смене плана. Сравниваем скорости при разном шаге.
     assert(Head*Hz<18. && Brow*Hz<.20 && Arm*Hz<25. && Retry*Hz<3.);

@@ -113,7 +113,7 @@ void Run(int Hz,bool Friend,int Wait,int Press,const Model& Rig,const PosadkaGai
     std::printf("%d,%s,%d,%d,%d,%.5f,%.5f,%.5f,%.5f,%.5f,%d,%d,%.5f,%.5f\n",Hz,
         Friend ? "Utug":"Tsarev",Wait,HitTick,Switches,Head,Gaze,Jaw,Brow,Lids,Dips,Floating,FloatGap,PeakTap);
     std::fflush(stdout);
-#ifndef P35_PRE_TAP
+#ifndef P35_ACTING_BASELINE
     assert(!Floating && Head<1. && Gaze<.04 && Brow<.055 && Jaw<.06);
     if (Friend && Press) assert(Lowest<.005 && PeakTap<54./Hz);
 #endif
