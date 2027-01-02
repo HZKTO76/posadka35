@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="1400" viewBox="0 0 980 1400">
+<rect width="980" height="1400" fill="#172733"/>
+<g font-family="DejaVu Sans, sans-serif" xml:space="preserve">
+<text x="30" y="44" fill="#e2edf5" font-size="22">Посадка 35    /    Решение Царёва</text>
+<text x="950" y="44" text-anchor="end" fill="#acc2d1" font-size="16">Команды интерфейса из C++    ·    SVG вне UE</text>
+<rect x="30" y="70" fill="rgb(25,35,44)" width="920" height="408"/>
+<text x="62" y="112.12" fill="rgb(120,239,234)" font-size="18">12    /    НА СПОР     •     БОКС БПАН</text>
+<text x="62" y="162.78" fill="rgb(248,250,250)" font-size="17">Сет удался. Утюг принёс с БПАН два микрофона. На втором впервые можно записать его ответ.</text>
+<text x="62" y="219.14" fill="rgb(255,205,125)" font-size="21">Утюг     Царь, мы спорили на куплет. Про чат уговора не было.</text>
+<text x="62" y="278.8" fill="rgb(248,250,250)" font-size="20">1     Оставить запись у себя до согласия Утюга</text>
+<text x="62" y="322.8" fill="rgb(248,250,250)" font-size="20">2     Выложить в чат свою половину без спроса</text>
+<text x="62" y="366.8" fill="rgb(120,239,234)" font-size="20">3     Записать для двоих. По сигналу нажми E, чтобы поймать звон</text>
+<text x="62" y="441.78" fill="rgb(214,224,233)" font-size="17">Backspace    Выйти</text>
+<rect x="30" y="514" fill="rgb(25,35,44)" width="920" height="408"/>
+<text x="62" y="556.12" fill="rgb(120,239,234)" font-size="18">12    /    НА СПОР     •     БОКС БПАН</text>
+<text x="62" y="627.16" fill="rgb(255,205,125)" font-size="24">Левый канал    /    Звон пойман</text>
+<text x="62" y="685.14" fill="rgb(248,250,250)" font-size="21">Утюг     Если что, подашь мне знак. Вот этим звоном.</text>
+<text x="62" y="779.48" fill="rgb(120,239,234)" font-size="22">E    Сохранить дубль со знаком</text>
+<text x="62" y="885.78" fill="rgb(214,224,233)" font-size="17">R    Переснять          Backspace    Отменить без записи</text>
+<rect x="30" y="958" fill="rgb(25,35,44)" width="920" height="408"/>
+<text x="62" y="1000.12" fill="rgb(120,239,234)" font-size="18">12    /    НА СПОР     •     БОКС БПАН</text>
+<text x="62" y="1071.16" fill="rgb(255,205,125)" font-size="24">Чат БПАН    /    В черновике полстроки</text>
+<text x="62" y="1129.14" fill="rgb(248,250,250)" font-size="21">Без ответа Утюга за шутку про билеты это уже не сойдёт.</text>
+<text x="62" y="1223.48" fill="rgb(120,239,234)" font-size="22">E    Отправить в чат</text>
+<text x="62" y="1329.78" fill="rgb(214,224,233)" font-size="17">R    Переснять          Backspace    Отменить без записи</text>
+</g></svg>
