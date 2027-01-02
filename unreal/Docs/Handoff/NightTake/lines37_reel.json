@@ -1,0 +1,56 @@
+[
+  {
+    "key": "m37_reel_hello",
+    "speaker": "Tsarev",
+    "text": "Охаёшечки, даттебаёшечки!",
+    "limit_ms": 3120
+  },
+  {
+    "key": "m37_reel_oven",
+    "speaker": "Tsarev",
+    "text": "Мразота моя, опять заела?",
+    "limit_ms": 2400
+  },
+  {
+    "key": "m37_reel_crust",
+    "speaker": "Utug",
+    "text": "Я ж тебе корочку берегла…",
+    "limit_ms": 2400
+  },
+  {
+    "key": "m37_reel_think",
+    "speaker": "Tsarev",
+    "text": "Высокая кухня. А посадка низкая.",
+    "limit_ms": 3120
+  },
+  {
+    "key": "m37_reel_club",
+    "speaker": "Utug",
+    "text": "За грязнульками в клуб? Никогда!",
+    "limit_ms": 3000
+  },
+  {
+    "key": "m37_reel_daisies",
+    "speaker": "Utug",
+    "text": "Ань, везу ромашки!",
+    "limit_ms": 1980
+  },
+  {
+    "key": "m37_reel_tea",
+    "speaker": "Tsarev",
+    "text": "Всё стёр. Каспер, ставь чайник.",
+    "limit_ms": 3520
+  },
+  {
+    "key": "m37_reel_basket",
+    "speaker": "Tsarev",
+    "text": "В возврат идёт только брак корзины.",
+    "limit_ms": 3520
+  },
+  {
+    "key": "m37_reel_beat",
+    "speaker": "Tsarev",
+    "text": "Только шумы. Каспер, запишем бит?",
+    "limit_ms": 3520
+  }
+]
