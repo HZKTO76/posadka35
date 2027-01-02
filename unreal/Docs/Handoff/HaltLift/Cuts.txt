@@ -1,0 +1,9 @@
+Halt 30 Hz: 715 -> 715, 37.889 cm, cuts=1
+Halt 30 Hz: 718 -> 718, 7.910 cm, cuts=1
+Halt 30 Hz: 716 -> 715, 112.964 cm, cuts=1
+Halt 60 Hz: 715 -> 715, 37.889 cm, cuts=1
+Halt 60 Hz: 718 -> 718, 7.910 cm, cuts=1
+Halt 60 Hz: 716 -> 715, 112.964 cm, cuts=1
+Halt 120 Hz: 715 -> 715, 37.889 cm, cuts=1
+Halt 120 Hz: 718 -> 718, 7.910 cm, cuts=1
+Halt 120 Hz: 716 -> 715, 112.964 cm, cuts=1

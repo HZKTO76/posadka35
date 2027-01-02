@@ -268,6 +268,79 @@ struct FrameStep
     }
 };
 
+// Один подход, затем окно подъёма с обоих краёв и промах.
+// Считаем оба рукава каждого героя, включая свободную руку у груди.
+// Для захватов проверяем также одежду Антона и взаимный зазор.
+void Lift(const Gait& G,const Props& Set,Sleeve& T,Sleeve& U,Sleeve& X,Sleeve& Y,int Hz,int Plan)
+{
+    using Phase=H::Phase;
+    H::Take V;
+    V.Cut(Phase::Entry);
+    FrameStep Step{Hz};
+    if (Plan==3) {V.Called=true;V.Pick=3;}
+    const double When=Plan==1 ? H::Take::FirstGap:H::Take::LastGap-.05;
+    const double Wait=Plan==1 ? 0.:2.6;
+    const auto Advance=[&]()
+    {
+        const bool Press=Plan!=2 && V.Now==Phase::Lift && V.T>=When-1.e-6;
+        const int Choice=V.Now==Phase::Choice && V.T>=Wait-1.e-6 ? Plan:0;
+        V.Advance(Step(),Choice,Press);
+    };
+    if (Plan) while (V.Now==Phase::Entry) Advance();
+    Row Pair[9];
+    for (auto& R:Pair) R.Best.D=1.f;
+    int Count=0,Supports=0;
+    float Shoulder=0.f,Palm=0.f,Speed=0.f;
+    const std::array<Sleeve*,4> Arms{&T,&U,&X,&Y};
+    for (auto* A:Arms) A->Angle=0.f;
+    std::array<Vec,4> Prev{};
+    double Last=0.;
+    while (Plan ? (V.Now!=Phase::Source || V.T<2.8-1.e-6):V.Now==Phase::Entry)
+    {
+        assert(V.Clock<23.);
+        for (int I=0;I<4;++I)
+        {
+            auto& A=*Arms[I];
+            const auto P=A.Pose(V,G,0)[0];
+            Pair[I].Check(A.Arm,A.Other,V.Clock);
+            if (Count) Speed=std::max(Speed,Length(P-Prev[I])/float(V.Clock-Last));
+            Prev[I]=P;
+        }
+        Last=V.Clock;
+        Pair[4].Check(T.Arm,U.Arm,V.Clock);
+        const auto Contact=[&](int I,const Tree& A,const Tree& B,float& Far)
+        {
+            Gap D;D.D=1.f;
+            A.Compare(B,D);
+            if (D.D<Pair[I].Best.D) Pair[I].Best=D;
+            if (!D.D) ++Pair[I].Hits;
+            if (V.Now!=Phase::Entry || V.T>=2.85-1.e-6)
+                Far=std::max(Far,10.f*std::sqrt(D.D));
+        };
+        Contact(5,T.Relative(V,H::Jacket),Set.Coat,Shoulder);
+        Contact(6,U.Relative(V,H::Knuckle),Set.Fingers,Palm);
+        Pair[7].Check(T.Relative(V,H::Knuckle),Set.Fingers,V.Clock);
+        Pair[8].Check(U.Relative(V,H::Jacket),Set.Coat,V.Clock);
+        Supports+=V.Now!=Phase::Entry || V.T>=2.85-1.e-6;
+        ++Count;
+        Advance();
+    }
+    if (Plan) assert(V.Pick==Plan && V.Caught==(Plan!=2));
+    assert(Count>0 && Supports>0);
+    std::printf("%d,%d,%d,%d,%.5f,%.5f,%.4f,%.3f,%.3f",Hz,Plan,Count,Supports,Shoulder,Palm,Speed,T.Angle,U.Angle);
+    [[maybe_unused]] int Hits=0;
+    for (const auto& R:Pair)
+    {
+        std::printf(",%.4f,%d",10.f*std::sqrt(R.Best.D),R.Hits);
+        Hits+=R.Hits;
+    }
+    std::puts("");
+    std::fflush(stdout);
+#ifndef P35_CRADLE_BASELINE
+    assert(!Hits && Shoulder<4.5f && Palm<4.5f && Speed<1.5f && T.Angle<70 && U.Angle<70);
+#endif
+}
+
 H::Take StartExit(FrameStep& Step,bool Caught)
 {
     H::Take V;
@@ -482,7 +555,8 @@ int main(int argc,char** argv)
     const bool TapMode=argc==4 && std::string_view(argv[3])=="--taps";
     const bool LeaveMode=argc==4 && std::string_view(argv[3])=="--withdraw";
     const bool LeverMode=argc==4 && std::string_view(argv[3])=="--lever";
-    if (argc!=3 && !TapMode && !LeaveMode && !LeverMode) return 2;
+    const bool LiftMode=argc==4 && std::string_view(argv[3])=="--lift";
+    if (argc!=3 && !LiftMode && !TapMode && !LeaveMode && !LeverMode) return 2;
     Gait G;Model M[2];
     Read(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Read(M[0],std::filesystem::path(argv[1])/"runtime/hero.rig");
@@ -503,6 +577,15 @@ int main(int argc,char** argv)
     Read(M[1],std::filesystem::path(argv[2])/"runtime/utug.rig");
     Sleeve U(M[1],true,true);
     const Props Set;
+    if (LiftMode)
+    {
+        Sleeve X(M[0],false,true),Y(M[1],true,false);
+        std::puts("hz,plan,frames,braced,shoulder_max_mm,palm_max_mm,elbow_m_s,t_deg,u_deg,"
+                  "t_right_mm,t_right_hits,u_left_mm,u_left_hits,t_left_mm,t_left_hits,u_right_mm,u_right_hits,"
+                  "arms_mm,arms_hits,coat_mm,coat_hits,palm_mm,palm_hits,fingers_mm,fingers_hits,jacket_mm,jacket_hits");
+        for (int Hz:{30,60,120,0}) for (int Plan:{0,1,2,3}) Lift(G,Set,T,U,X,Y,Hz,Plan);
+        return 0;
+    }
     if (LeaveMode)
     {
         std::puts("hz,caught,frames,space,joint,speed_m_s,peak_s,length_m,max_dv_m_s,accel_m_s2,start_dv_m_s,wrist_deg,"
