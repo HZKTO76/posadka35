@@ -112,6 +112,7 @@ bool APosadkaMode::RentCylinder()
         return false;
     }
 
+    ResetDoorPanels();
     CylinderState=MakeShared<FPosadkaCylinderCar>();
     CylinderState->Parking=Car->GetActorTransform();
     CylinderState->Collision=Car->GetActorEnableCollision();
