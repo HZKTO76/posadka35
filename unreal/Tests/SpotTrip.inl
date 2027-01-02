@@ -32,6 +32,8 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
         assert(Cold.WallOrder==M.WallOrder && Cold.LatchOrder==M.LatchOrder && Cold.SpareOrder==M.SpareOrder);
         assert(Cold.SidingOrder==M.SidingOrder && Cold.ConvoyOrder==M.ConvoyOrder);
         assert(Cold.ConcertOrder==M.ConcertOrder && Saved.BothNamed==B.BothNamed);
+        assert(Cold.ContractOrder==M.ContractOrder && Cold.WindowOrder==M.WindowOrder);
+        assert(Cold.StudioOrder==M.StudioOrder && Saved.Waiver==B.Waiver);
         assert(Saved.ShortCut==B.ShortCut && Saved.CoinTake==B.CoinTake);
         ++Reloads;
         Stops<<Path<<','<<Hz<<','<<Page<<','<<Label<<','<<(M.Story.Lead==Hero::Utyug ? "Утюг":"Царёв")<<','
@@ -248,4 +250,5 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
     if (StopPage>=43) ThroughLetter(M,Hz,Path,Step,Stop,Park,Wait,Together);
     if (StopPage>=46) ThroughLatch(M,Hz,Path,Step,Stop,Park,Wait,Together);
     if (StopPage>=49) ThroughOpenAir(M,Hz,Path,Step,Stop,Park,Wait,Together);
+    if (StopPage>=52) ThroughStudio(M,Path,Step,Stop,Park,Wait,Together);
 }

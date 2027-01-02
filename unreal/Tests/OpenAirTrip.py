@@ -1,10 +1,11 @@
-"""Сравнение проходов по журналу из ChapterMode --openair-trip."""
+"""Сравнение проходов по журналу из ChapterMode --openair-trip и --studio-trip."""
 import csv
 from pathlib import Path
 import sys
 
 
-def compare(path):
+def compare(path, last_page=49):
+    assert last_page in (49, 52)
     with Path(path).open(encoding="utf-8", newline="") as source:
         rows = list(csv.DictReader(source))
     runs = {}
@@ -15,9 +16,9 @@ def compare(path):
     largest = 0.
     for route in range(3):
         ref = runs[route, 30]
-        assert ref[0]["page"] == "1" and ref[-1]["page"] == "49"
-        assert ref[-1]["driver"] == "Утюг"
-        assert {int(r["page"]) for r in ref} >= {46, 47, 48, 49}
+        assert ref[0]["page"] == "1" and ref[-1]["page"] == str(last_page)
+        assert ref[-1]["driver"] == ("Утюг" if last_page == 49 or route == 1 else "Царёв")
+        assert {int(r["page"]) for r in ref} >= set(range(46, last_page + 1))
         assert all(r["reader"] == "0" for r in ref)
         for hz in (60, 120):
             for sample, other in zip(ref, runs[route, hz], strict=True):
@@ -32,4 +33,4 @@ def compare(path):
 
 
 if __name__ == "__main__":
-    compare(sys.argv[1])
+    compare(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 49)

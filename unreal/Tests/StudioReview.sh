@@ -10,17 +10,19 @@ mkdir -p "$w"
 read -ra opts <<< "${FLAGS:--O2}"
 cc=("${CXX:-c++}" -std=c++20 "${opts[@]}" -Wall -Wextra -Werror -Wshadow -pedantic -UNDEBUG -I"$src" -I"$w")
 bash Tests/Chapters.sh "$w/chapters"
-cp "$w/chapters/studio-runs.csv" "$w/"
+cp "$w/chapters/studio-runs.csv" "$w/chapters/studio-trip.csv" "$w/"
+python3 -B Tests/OpenAirTrip.py "$w/studio-trip.csv" 52
 sed '/^#include/d' "$src/PosadkaChapterSound.cpp" > "$w/ChapterAudio.inl"
 "${cc[@]}" Tests/ChapterAudio.cpp "$src/PosadkaMaster.cpp" -o "$w/ChapterAudio"
 "$w/ChapterAudio"
 bash Tests/StarletWorld.sh "$w" --studio
 for part in Window Studio; do bash Tests/DawnDirections.sh "$w" "$part" >/dev/null; done
-for name in Set Lines Cast Paths Timing Sound; do
+for name in Set Lines Cast Focus Paths Timing Sound Voice; do
     args=()
     link=()
     case "$name" in
-        Cast) args=("$data" "$utug");;
+        Cast|Focus) args=("$data" "$utug");;
+        Voice) link=("$src/PosadkaMaster.cpp"); args=(Content/PosadkaStory/Voices);;
         Lines) link=("$src/PosadkaMaster.cpp");;
         Sound) link=("$src/PosadkaMaster.cpp"); if [[ -f "$song" ]]; then args=("$song"); fi;;
     esac
