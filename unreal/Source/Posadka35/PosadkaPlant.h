@@ -44,13 +44,14 @@ class Feet
         Vec Toe{};
         Vec Normal{0,1,0};
         bool Held=false;
-        Vec Fixed{};
+        Vec Fixed{}; // цель ограничителя до инерции свободной ноги
+        float SwingZ=0;
         float Gap=1.f;
         float Allowance=0; // запас смещения внутрь на текущей опоре, м
     } Pair[2];
     Root Previous;
     bool HasPrevious=false;
-    float Pivot=0,StopTime=1;
+    float Pivot=0,StopTime=1,Steady=0;
     int SupportSide=0;
     bool Moving=false;
     static constexpr float Rad=.01745329252f;
@@ -97,6 +98,34 @@ class Feet
         A.X=I ? std::clamp(A.X,-.32f,-Limit):std::clamp(A.X,Limit,.32f);
     }
 
+    // Фаза переноса непрерывна через границу цикла (.25 .. 1.25).
+    // Возвращаем запас подъёма пятки для сгиба колена после отрыва.
+    float SwingFoot(const State& S,int I,Vec& A)
+    {
+        auto& P=Pair[I];
+        if (HasPrevious && S.Dt==0.f) {A.X=P.Fixed.X;A.Z=P.Fixed.Z;}
+        P.Fixed=A;
+        float Phase=S.Phase-.5f*I;
+        Phase-=std::floor(Phase-.25f);
+        const float Assist=Smooth((1.f-S.Amplitude)/.03f)*(1.f-S.Run)*(1.f-S.Air);
+        // Когда шаг снова удлиняется, ботинок догоняет клип на излёте.
+        // Сглаживаем только продольный вынос над землёй (время 9 мс).
+        // К касанию полностью возвращаем исходное положение пятки.
+        if (HasPrevious && S.Dt==0.f) A.Z=P.SwingZ;
+        else if (HasPrevious && S.Speed>1.f && Assist>0.f && Phase>.88f && Phase<1.08f)
+        {
+            const float Ease=Smooth((Phase-.88f)/.10f)*Smooth((1.08f-Phase)/.085f);
+            const float Free=Smooth((P.Gap-.021f)/.014f)*Smooth((S.Amplitude-.87f)/.07f);
+            const float Offset=(P.SwingZ-A.Z)*std::exp(-S.Dt/.009f);
+            A.Z+=Ease*Assist*Free*Smooth((A.Z-.15f)/.16f)*std::clamp(Offset,-.042f,.042f);
+        }
+        P.SwingZ=A.Z;
+        // Только у вытянутой сзади ноги на установившемся шаге.
+        const float Release=Smooth((Phase-.59f)/.07f)*Smooth((.825f-Phase)/.15f);
+        return .015f*Assist*Release*Smooth((Steady-.34f)/.16f)
+            *Smooth((S.StepWeight-.50f)/.25f)*Smooth((-A.Z-.26f)/.13f);
+    }
+
     static void Solve(float* B,int Side,Vec Goal,Axes Boot)
     {
         const int K=13+Side*4;
@@ -137,6 +166,9 @@ public:
             StopTime=0;
             SupportSide=Support(S.Phase,1,S.Run)>Support(S.Phase,0,S.Run) ? 1:0;
         }
+        // На старте и при переносе веса в торможении оставляем клип.
+        // Набираем запас за полсекунды полного шага, теряем за 100 мс.
+        Steady=std::clamp(Steady+Dt*(S.Speed<195.f ? -5.f:1.f),0.f,.5f);
         Moving=Travel;
         StopTime=Travel ? 1.f:std::min(1.f,StopTime+Dt);
         // При повороте на месте поочерёдно переставляем стопы.
@@ -146,7 +178,7 @@ public:
             Pivot=std::fmod(std::min(std::ceil(Pivot),Pivot+5.f*Dt),2.f);
 
         Vec Goal[2];
-        float Planted[2],Inside[2],Raised[2];
+        float Planted[2],Inside[2],Raised[2],HeelLift[2];
         Axes Boot[2];
         float Drop=.044f*S.Landing;
         const float BendStep=Travel ? Smooth((1.f-S.Amplitude)*2.4f):0.f;
@@ -285,8 +317,7 @@ public:
             // даже сдвиг в два сантиметра может поменять уровень земли.
             Vec& A=Goal[I];
             auto& P=Pair[I];
-            if (HasPrevious && Dt==0.f) {A.X=P.Fixed.X;A.Z=P.Fixed.Z;}
-            P.Fixed=A;
+            HeelLift[I]=SwingFoot(S,I,A);
             P.Gap=1.f;
             const Floor F=Sample(A);
             const bool Safe=std::abs(F.Height)<=.185f && F.Normal.Y>=.75f && F.Normal.Valid(1.01f);
@@ -303,7 +334,10 @@ public:
             A.Y+=Raised[I]+P.Height*Ground;
             const Vec Hip=Get(B,0).Point({Ankle(I).X,.94f,0});
             const Vec D=Hip+A*(-1);
-            const float Reach=std::sqrt(std::max(0.f,Extension*Extension-D.X*D.X-D.Z*D.Z));
+            // Сохраняем досягаемость и исходной, и смягчённой цели.
+            const float Forward=Hip.Z-P.Fixed.Z;
+            const float Span=std::max(D.Z*D.Z,Forward*Forward);
+            const float Reach=std::sqrt(std::max(0.f,Extension*Extension-D.X*D.X-Span));
             Drop=std::max(Drop,D.Y-Reach);
         }
         Previous=S.At;
@@ -328,6 +362,19 @@ public:
                 ((P.X-Goal[I].X)*N.X+(P.Z-Goal[I].Z)*N.Z)/N.Y;
             Pair[I].Gap=std::min(Pair[I].Gap,P.Y-Plane);
             Low=std::min(Low,P.Y-Plane);
+        }
+        // Таз и опорную ногу оставляем на месте. Начинаем сгибать
+        // свободное колено до полного распрямления, только если реальная
+        // подошва уже над полосой контакта. Для Brake сохраняем просвет
+        // до подъёма, чтобы сам подъём не снимал торможение на новом шаге.
+        for (int I:{0,1})
+        {
+            const float Raise=HeelLift[I]*Smooth((Pair[I].Gap-Low-.008f)/.016f);
+            if (Raise>0.f)
+            {
+                Goal[I].Y+=Raise;
+                Solve(B,I,Goal[I],Boot[I]);
+            }
         }
         // Пока нижняя подошва принимает вес, выбираем остаток просвета
         // под ней. До реального отталкивания плавно отпускаем корпус.
