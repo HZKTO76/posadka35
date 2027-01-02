@@ -672,6 +672,7 @@ struct APosadkaMode
     bool CanEnterStarlet() const;
     bool StartStarlet();
     bool StudioSetReady() const;
+    bool AdvanceSetReady() const;
     bool UpdateStarlet();
     void StopStarlet(bool bResume=true);
 };

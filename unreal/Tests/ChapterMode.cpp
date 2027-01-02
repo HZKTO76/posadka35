@@ -672,6 +672,9 @@ struct APosadkaMode
     bool TickEncoreProbe();
     int StudioProbeFrame=-1;
     bool TickStudioProbe();
+    int AdvanceProbeFrame=-1;
+    bool TickAdvanceProbe();
+    bool AdvanceSetReady() const {return Camera && Stage && Motel.Number==52 && Motel.Fund.Active();}
     bool StudioSetReady() const {return Camera && Stage && Motel.Number==51 && Motel.Studio.Active();}
     bool UpdateCafe()
     {
@@ -1462,6 +1465,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--wall") {WallRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--letter") {LetterRuns(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--duet") {DuetRuns(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--chapter-probe") {CheckChapterStart(argv[1]);return 0;}
     assert(argc==2);
     const fs::path Root(argv[1]);
     FPaths::Root=(Root/"disk").string();

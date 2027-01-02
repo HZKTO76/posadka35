@@ -68,6 +68,10 @@ if ($Chapters) {
     if ($Fault -eq 'studioNoHold') { $Message = $Message.Replace('grip=2','grip=1') }
     if ($Fault -eq 'studioShort') { $Message = $Message.Replace('frames=156','frames=155') }
     if ($Fault -eq 'studioWrongPage') { $Message += '0' }
+    if ($Fault -ne 'advanceMissing') { $Message += ' POSADKA_CHAPTER_ADVANCE_OK frames=360 slip=1 page=1' }
+    if ($Fault -eq 'advanceNoSlip') { $Message = $Message.Replace('slip=1','slip=0') }
+    if ($Fault -eq 'advanceShort') { $Message = $Message.Replace('frames=360','frames=359') }
+    if ($Fault -eq 'advanceWrongPage') { $Message += '0' }
     if ($Fault -eq 'chapterConflict') { $Message += ' POSADKA_SMOKE_FAILED' }
     [IO.File]::WriteAllText($Log, $Message)
     return 0
@@ -334,7 +338,8 @@ try {
     Test-Package $false pairOnly 'smoke test failed' $true
     Test-Package $false music 'smoke test failed' $true
     foreach ($Issue in 'voices','carry','shortBank','prefix','chapterLaunch','chapterSilent','chapterMissing','chapterWrongPage','chapterConflict','garageMissing','garageWrongPage','garageNoBell',
-        'studioMissing','studioNoHold','studioShort','studioWrongPage') {
+        'studioMissing','studioNoHold','studioShort','studioWrongPage',
+        'advanceMissing','advanceNoSlip','advanceShort','advanceWrongPage') {
         Test-Package $false $Issue 'smoke test failed' $true
     }
     Test-Package $false conflict 'smoke test failed' $true

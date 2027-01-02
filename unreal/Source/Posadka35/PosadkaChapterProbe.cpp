@@ -11,6 +11,7 @@
 // not a drive to the cafe. TickCafe's completion code also handles this take.
 bool APosadkaMode::TickChapterProbe()
 {
+    if (AdvanceProbeFrame>=0) return TickAdvanceProbe();
     if (StudioProbeFrame>=0) return TickStudioProbe();
     if (ChapterProbeCuts==63 && !Cafe.Open && Chapters.Book.Page==1) return TickEncoreProbe();
     const auto Fail=[this](const TCHAR* Message)
@@ -155,5 +156,47 @@ bool APosadkaMode::TickStudioProbe()
         !ChapterDisk.empty() || StudioOrder.Active() || Chapters.Book.Page!=1)
         return Fail(TEXT("Не подтверждён возврат из радиорубки"));
     UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_STUDIO_OK frames=156 grip=2 page=1"));
+    AdvanceProbeFrame=0;
+    return false;
+}
+
+// Сцена залога, без записи выбора в профиль. Запускается только по -PosadkaSmoke.
+bool APosadkaMode::TickAdvanceProbe()
+{
+    using P=PosadkaAdvance::Phase;
+    const auto Fail=[this](const TCHAR* Message)
+    {
+        if (Motel.Number==52 && Motel.Active()) StopStarlet();
+        Error=Message;
+        return true;
+    };
+    if (!bChapterProbe || !bChapters || !bStoryRehearsal || Chapters.Book.Page!=1 || !ChapterDisk.empty() ||
+        !ChapterWarning.IsEmpty() || Chapters.Open || AdvanceOrder.Active() || Story.Lead!=PosadkaStory::Hero::Tsarev ||
+        Driver->GetPawn()!=Car || Walker || !IsValid(Car->Pilot) || !Car->Pilot->HasRole(false))
+        return Fail(TEXT("Изменилось состояние кампании у верстака"));
+    auto& V=Motel.Fund;
+    if (!AdvanceProbeFrame)
+    {
+        if (Motel.Active() || Driver->GetViewTarget()!=Car || !Car->IsActorTickEnabled())
+            return Fail(TEXT("Перед сценой у верстака потеряно управление Читыркой"));
+        Motel={};Motel.Number=52;Motel.Now=PosadkaStarlet::Step::Bed;
+        V.Seen=3;V.Pick=2;V.Cut(P::Answer);
+        if (!StartStarlet()) return Fail(TEXT("Не загрузился бокс БПАН"));
+    }
+    if (V.Now!=P::Answer || V.Pick!=2 || V.Seen!=3 || !AdvanceSetReady())
+        return Fail(TEXT("Потерян актёр или реквизит на верстаке"));
+    V.Advance(1./60.,0,false);
+    Motel.Clock=V.Clock;Motel.T=V.T;
+    ++AdvanceProbeFrame;
+    if (!UpdateStarlet() || !AdvanceSetReady())
+        return Fail(TEXT("Не совпали камера, ящик или квитанция залога"));
+    if (AdvanceProbeFrame<360) return false;
+    if (V.Now!=P::Review || V.T!=0. || V.Pick!=2)
+        return Fail(TEXT("Не закончилась сцена залога инструмента"));
+    StopStarlet();
+    if (Motel.Active() || Driver->GetViewTarget()!=Car || !Car->IsActorTickEnabled() || !Car->DriverVisible() ||
+        !ChapterDisk.empty() || AdvanceOrder.Active() || Chapters.Book.Page!=1)
+        return Fail(TEXT("Не подтверждён возврат из бокса БПАН"));
+    UE_LOG(LogTemp,Display,TEXT("POSADKA_CHAPTER_ADVANCE_OK frames=360 slip=1 page=1"));
     return true;
 }

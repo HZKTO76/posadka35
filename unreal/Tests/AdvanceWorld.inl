@@ -67,6 +67,23 @@ static unsigned long long Run(int Hz,int Plan)
         assert(Props[X::Slip]->Visible==((V.Pick==1 || V.Pick==2) &&
             (Done || (V.Now==X::Phase::Answer && V.T>=3.86))));
         assert(Props[X::Live]->Visible==(V.Now==X::Phase::Live || (Test && V.Gain==V.Need() && V.T>=2.)));
+        if (Plan==2 && (V.Now==X::Phase::Answer || Done))
+        {
+            assert(M.AdvanceSetReady());
+            if (V.Now==X::Phase::Answer && V.T>=4. && V.T<4.5)
+            {
+                auto* Slip=Props[X::Slip];
+                const auto Saved=Slip->Location;
+                Slip->Location.Y+=.25;assert(!M.AdvanceSetReady());
+                Slip->Location=Saved;Slip->Visible=false;assert(!M.AdvanceSetReady());
+                Slip->Visible=true;assert(M.AdvanceSetReady());
+            }
+            if (Done)
+            {
+                Props[X::Kit]->Visible=true;assert(!M.AdvanceSetReady());
+                Props[X::Kit]->Visible=false;
+            }
+        }
         Seen|=Verify(M);
         AdvanceReview::Next(N,Plan,I*120/Hz,Hz);
         assert(M.UpdateStarlet());
