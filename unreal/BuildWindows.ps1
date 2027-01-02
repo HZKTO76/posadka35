@@ -62,8 +62,12 @@ foreach ($File in @($Exe,$Binary)) {
     if (-not (Test-PosadkaWin64Image $File)) { throw "Invalid Win64 executable header: $File" }
 }
 foreach ($Ext in @('pak','utoc','ucas')) {
-    $Containers = @(Get-ChildItem -LiteralPath $Paks -Filter "*.$Ext" -File | Where-Object { $_.Length -gt 0 })
+    $Containers = @(Get-ChildItem -LiteralPath $Paks -Filter "*.$Ext" -File -Force)
     if ($Containers.Count -eq 0) { throw "Missing .$Ext in $Paks" }
+    # A healthy first container must never hide an empty second chunk.
+    foreach ($Container in $Containers) {
+        if ($Container.Length -eq 0) { throw "Empty .$Ext container: $($Container.FullName)" }
+    }
 }
 
 # Keep the same launch options in the staged directory and in the download.
