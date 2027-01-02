@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <string_view>
 
 namespace
 {
@@ -52,6 +53,9 @@ void Drive(const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,bool Pa
         Cue F;
         V.React(F);
         assert(F.DriverBrake==0.f && F.DriverLift==0.f && F.Round==0.f && F.Smile==0.f);
+        assert(F.Downturn>=0.f && F.Downturn<=.93f && std::abs(F.Downturn-Prior.Downturn)*Hz<3.4f);
+        if (!Partner) assert(F.Downturn==0.f);
+        if (Partner && V.Age>=.48 && V.Age<1.57) assert(F.Downturn>.91f);
         if (V.Answered() && Answer<0) Answer=Count;
         if (!V.Answered()) assert(!F.Jaw && F.Brow<=0.f);
         const float T=float(V.Age),Steer=.67f*std::sin(T*4.f);
@@ -104,8 +108,13 @@ void Drive(const PosadkaGait::Library& Gait,const PosadkaRig::Model& Rig,bool Pa
 }
 int main(int argc,char** argv)
 {
-    assert(argc==3);
     Audio();
+    if (argc==2 && std::string_view(argv[1])=="--signal")
+    {
+        const auto Signal=Call::Signal();
+        return std::fwrite(Signal.data(),sizeof(int16_t),Signal.size(),stdout)==Signal.size() ? 0:1;
+    }
+    if (argc!=3) return 2;
     PosadkaGait::Library Gait;
     Load(Gait,fs::path(argv[1])/"runtime/hero.gait");
     std::puts("hz,utug,frames,answer_frame,max_yaw_deg,max_jaw,max_yaw_step_deg");

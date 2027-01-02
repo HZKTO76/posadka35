@@ -42,6 +42,10 @@ struct SpeakerCall
         const float Hear=W*Beat(A,.035f,.19f,.28f,.57f);
         const float Nod=W*Beat(A,.16f,.38f,.44f,.72f);
         const float Exhale=W*Beat(A,.31f,.54f,.67f,1.09f);
+        // У Утюга уголки приподняты в исходном слепке. Сдерживаем
+        // их на гудке и медленно отпускаем к концу выдоха.
+        if (Partner)
+            Face.Downturn=std::max(Face.Downturn,.92f*W*Beat(T,.015f,.43f,1.56f,2.13f));
         Face.Glance+=.25f*Check+.07f*Hear;
         Face.Pitch-=.18f*Check+.04f*Nod;
         Face.DriverYaw+=(Partner ? 6.2f:7.8f)*Turn;
