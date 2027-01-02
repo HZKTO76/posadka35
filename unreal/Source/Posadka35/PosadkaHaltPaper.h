@@ -44,7 +44,9 @@ inline void PaperPose(const Take& V,bool Friend,PosadkaFirst::Mark M,float* Bone
     const auto Axis=To.Unit();
     const float D=std::clamp(std::sqrt(To.Size2()),.0351f,.5449f);
     const auto Initial=Get(Bones,I).Point(Elbow)+Base*(-1.f);
-    const auto Pole=Initial*(1.f-Weight)+Vec{.14f*S,-.27f,-.12f}*Weight;
+    // Держим локти под плечами, пока встречаются и расходятся кисти.
+    // Направляющая не меняет положение запястья на краю билета.
+    const auto Pole=Initial*(1.f-Weight)+Vec{0.f,-.27f,-.12f}*Weight;
     const auto Bend=(Pole+Axis*(-Pole.Dot(Axis))).Unit();
     const float Along=(D*D+.29f*.29f-.255f*.255f)/(2.f*D);
     const Vec Upper=Axis*Along+Bend*std::sqrt(.29f*.29f-Along*Along);

@@ -35,7 +35,7 @@ for file in halt-lines.csv lines79.json; do cmp "$w/$file" "Docs/Handoff/Halt/$f
 "$w/HaltReturn" "$data" "$utug" > "$w/halt-return.csv"
 "${cc[@]}" Tests/HaltTicket.cpp -o "$w/HaltTicket"
 "$w/HaltTicket" > "$w/halt-ticket.csv"
-for part in Call Steps Clearance Door PaperHands; do
+for part in Call Steps Clearance Door PaperHands Cradle; do
     "${cc[@]}" "Tests/Halt$part.cpp" -o "$w/Halt$part"
     args=("$data" "$utug")
     if [[ $part == Door ]]; then args=(); fi
