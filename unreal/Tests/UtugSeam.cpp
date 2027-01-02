@@ -1,4 +1,5 @@
-// UtugSeam DATA UTUG [--measure]. Только брюки свадебного Утюга.
+// UtugSeam DATA UTUG [--hem] [--measure]. По умолчанию только брюки.
+// --hem считает инверсии пол пиджака и их пересечения с брюками.
 // CSV в stdout. В --measure номера проблемных треугольников Body (от 0)
 // и число кадров с инверсией выводятся отдельно в stderr.
 #include "../Source/Posadka35/PosadkaWarmStage.h"
@@ -33,22 +34,24 @@ template<class T> void Read(T& Out,const std::filesystem::path& File)
     if (!Input || !Out.Load(Data.data(),Data.size())) throw std::runtime_error(File.string());
 }
 
-struct Trousers
+struct Suit
 {
     struct Face {int Id,A,B,C;};
     R::Section Cloth;
-    std::vector<Face> Faces;
+    std::vector<Face> Faces,Pants;
     std::vector<Vec> Points,Normals;
 
     std::vector<int> Weld;
 
-    explicit Trousers(const R::Model& Pilot)
+    Suit(const R::Model& Pilot,bool Hem)
     {
         if (!PosadkaUtug::IsWitness(Pilot)) throw std::runtime_error("Expected Utug P35H");
         const auto& Body=Pilot.Parts[R::Body];
         // Тот же компонент, что в UtugClothes._Cut. Не захватывать
         // ботинки и пиджак при изменении порядка вершин в исходной сетке.
         constexpr int First=5658,End=6985;
+        constexpr int JacketEnd=13738;
+        if (Body.Rest.size()<JacketEnd) throw std::runtime_error("Missing suit");
         Cloth.Rest.assign(Body.Rest.begin()+First,Body.Rest.begin()+End);
         // Дубли UV с общей позицией в покое не образуют независимых граней.
         std::map<std::array<float,3>,int> Original;
@@ -67,6 +70,29 @@ struct Trousers
             Faces.push_back({int(I/3),A-First,B-First,C-First});
         }
         if (Faces.size()!=2187) throw std::runtime_error("Unexpected trouser topology");
+        if (Hem)
+        {
+            Pants.swap(Faces);
+            // У нижней границы рукава и пол близкая высота. Выбор по
+            // исходной позе и старшему суставу фиксирован для всех кадров.
+            const auto Sleeve=[&](int I)
+            {
+                const int J=Body.Rest[I].Joint[0];
+                return (J>=5 && J<=7) || (J>=9 && J<=11);
+            };
+            // Keep the original vertex indices for the runtime lap corrective.
+            Cloth=Body;
+            for (auto& F:Pants) {F.A+=First;F.B+=First;F.C+=First;}
+            for (size_t I=0;I<Body.Index.size();I+=3)
+            {
+                const int A=Body.Index[I],B=Body.Index[I+1],C=Body.Index[I+2];
+                if (std::min({A,B,C})<End || std::max({A,B,C})>=JacketEnd) continue;
+                if (std::min({Body.Rest[A].P.Y,Body.Rest[B].P.Y,Body.Rest[C].P.Y})>=1.15f) continue;
+                if (Sleeve(A) || Sleeve(B) || Sleeve(C)) continue;
+                Faces.push_back({int(I/3),A,B,C});
+            }
+            if (Faces.size()!=2804) throw std::runtime_error("Unexpected hem topology");
+        }
         Points.resize(Cloth.Rest.size());
         Normals.resize(Cloth.Rest.size());
     }
@@ -106,15 +132,17 @@ struct Trousers
 
     int Crossings() const
     {
-        struct Box {Vec Lo,Hi;const Face* F;};
+        struct Box {Vec Lo,Hi;const Face* F;bool Trousers;};
         std::vector<Box> Order;
-        Order.reserve(Faces.size());
-        for (const auto& F:Faces)
+        Order.reserve(Faces.size()+Pants.size());
+        const auto Add=[&](const Face& F,bool Trousers)
         {
             const Vec A=Points[F.A],B=Points[F.B],C=Points[F.C];
             Order.push_back({{std::min({A.X,B.X,C.X}),std::min({A.Y,B.Y,C.Y}),std::min({A.Z,B.Z,C.Z})},
-                             {std::max({A.X,B.X,C.X}),std::max({A.Y,B.Y,C.Y}),std::max({A.Z,B.Z,C.Z})},&F});
-        }
+                             {std::max({A.X,B.X,C.X}),std::max({A.Y,B.Y,C.Y}),std::max({A.Z,B.Z,C.Z})},&F,Trousers});
+        };
+        for (const auto& F:Faces) Add(F,false);
+        for (const auto& F:Pants) Add(F,true);
         std::sort(Order.begin(),Order.end(),[](const Box& A,const Box& B){return A.Lo.Z<B.Lo.Z;});
         int Pairs=0;
         for (auto I=Order.begin();I!=Order.end();++I)
@@ -123,11 +151,19 @@ struct Trousers
                 if (J->Lo.X>I->Hi.X || J->Hi.X<I->Lo.X || J->Lo.Y>I->Hi.Y || J->Hi.Y<I->Lo.Y) continue;
                 const auto& A=*I->F;
                 const auto& B=*J->F;
-                const auto Shared=[&](int K)
+                if (!Pants.empty())
                 {
-                    return Weld[K]==Weld[B.A] || Weld[K]==Weld[B.B] || Weld[K]==Weld[B.C];
-                };
-                if (Shared(A.A) || Shared(A.B) || Shared(A.C)) continue;
+                    // При полной сетке индексы вершин уже не локальные.
+                    if (I->Trousers==J->Trousers) continue;
+                }
+                else
+                {
+                    const auto Shared=[&](int K)
+                    {
+                        return Weld[K]==Weld[B.A] || Weld[K]==Weld[B.B] || Weld[K]==Weld[B.C];
+                    };
+                    if (Shared(A.A) || Shared(A.B) || Shared(A.C)) continue;
+                }
                 Pairs+=Pierce({Points[A.A],Points[A.B],Points[A.C]},{Points[B.A],Points[B.B],Points[B.C]});
             }
         return Pairs;
@@ -136,20 +172,22 @@ struct Trousers
 
 struct Sample
 {
-    Trousers& Mesh;
+    Suit& Mesh;
     std::vector<int> Hits;
     int Frames=0,Bad=0,Peak=0,PeakTick=-1,Cut=-1;
 
     int Probes=0,Pierced=0,MaxPairs=0,PairTick=-1;
 
-    explicit Sample(Trousers& M):Mesh(M),Hits(M.Faces.size()) {}
+    explicit Sample(Suit& M):Mesh(M),Hits(M.Faces.size()) {}
     void Check(const float* Bones,bool Probe=true,int Shot=-1)
     {
         auto& X=Mesh.Points;
         auto& N=Mesh.Normals;
-        R::Skin(Mesh.Cloth,Bones,0.f,[&](size_t I,Vec At,Vec Normal,Vec)
+        R::Skin(Mesh.Cloth,Bones,0.f,[&](size_t I,Vec At,Vec Normal,Vec Tangent)
         {
-            if (!At.Valid(300.f) || !Normal.Valid(1.01f)) throw std::runtime_error("Invalid skinning");
+            if (!At.Valid(300.f) || !Normal.Valid(1.01f) || Normal.Size2()<.99f ||
+                !Tangent.Valid(1.01f) || Tangent.Size2()<.99f || std::abs(Normal.Dot(Tangent))>.001f)
+                throw std::runtime_error("Invalid skinning");
             X[I]=At; N[I]=Normal;
         });
         int Flips=0;
@@ -176,29 +214,56 @@ struct Sample
         const auto Count=std::count_if(Hits.begin(),Hits.end(),[](int H){return H>0;});
         std::printf("%d,%s,%d,%zu,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",Hz,Name,Frames,Mesh.Faces.size(),Bad,
                     int(Count),Peak,PeakTick,Cut,Probes,Pierced,MaxPairs,PairTick);
-        if (Measure && Count && (Hz==0 || Hz==120))
+        if (Measure && Count && (!Mesh.Pants.empty() || Hz==0 || Hz==120))
         {
+            if (!Mesh.Pants.empty()) std::fprintf(stderr,"%d ",Hz);
             std::fprintf(stderr,"%s",Name);
             for (size_t I=0;I<Hits.size();++I) if (Hits[I])
                 std::fprintf(stderr," %d:%d",Mesh.Faces[I].Id,Hits[I]);
             std::fputc('\n',stderr);
         }
-        return Frames>0 && Probes>0 && !Bad && !Pierced;
+        // У пол уже в покое есть инверсии кромки. Зафиксировать предел
+        // для регрессий с запасом на округление в узких гранях пуговиц.
+        const bool Facing=Mesh.Pants.empty() ? Bad==0 : Peak<=32;
+        return Frames>0 && Probes>0 && !Pierced && Facing;
     }
 };
 }
 
 int main(int argc,char** argv)
 {
-    const bool Measure=argc==4 && std::string_view(argv[3])=="--measure";
-    if (argc!=3 && !Measure) return 2;
+    if (argc<3) return 2;
+    bool Hem=false,Measure=false;
+    for (int I=3;I<argc;++I)
+    {
+        const std::string_view Arg=argv[I];
+        if (!Hem && Arg=="--hem") Hem=true;
+        else if (!Measure && Arg=="--measure") Measure=true;
+        else return 2;
+    }
     Library G;
     R::Model Pilot;
     Read(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Read(Pilot,std::filesystem::path(argv[2])/"runtime/utug.rig");
     if (!G.SupportsFootIK()) return 2;
-    Trousers Mesh(Pilot);
+    Suit Mesh(Pilot,Hem);
     std::puts("hz,phase,frames,triangles,bad_frames,unique_flips,max_flips,peak_tick,peak_cut,probes,pierced_frames,max_pairs,pair_tick");
+    if (Hem)
+    {
+        // Контроль чувствительности. Сохраняем настоящие номера вершин
+        // обоих слоёв. Проверяем один пробой, затем две разнесённые грани.
+        auto Probe=Mesh;
+        Probe.Pants.resize(1);
+        Probe.Faces.resize(1);
+        const auto& A=Probe.Pants.front();
+        const auto& B=Probe.Faces.front();
+        auto& X=Probe.Points;
+        X[A.A]={0,0,0}; X[A.B]={4,0,0}; X[A.C]={0,4,0};
+        X[B.A]={1,1,-1}; X[B.B]={1,1,1}; X[B.C]={2,1,1};
+        if (Probe.Crossings()!=1) return 2;
+        X[B.A].Z=2.f;
+        if (Probe.Crossings()!=0) return 2;
+    }
     Sample Bind(Mesh);
     Bind.Check(nullptr);
     bool Pass=Bind.Report(0,"Bind",Measure);
