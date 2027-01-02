@@ -1,6 +1,7 @@
 // c++ -std=c++20 -O2 -Wall -Wextra -Werror -pedantic unreal/Tests/Panels.cpp -o Panels
 // ./Panels unreal/Content/PosadkaData/runtime
 #include "../Source/Posadka35/PosadkaPanels.h"
+#include "../Source/Posadka35/PosadkaDoorway.h"
 #include "../Source/Posadka35/PosadkaLineup.h"
 #include "../Source/Posadka35/PosadkaSamaraParts.h"
 #include <cstdlib>
@@ -502,16 +503,22 @@ struct Fixture
         {
             const int Door=Side<0 ? 9:8;
             Repair();
+            const auto Pull=PosadkaDoorway::Locate(PosadkaLineup::Torp,8.,-Side*148.5);
+            const auto Other=PosadkaDoorway::Locate(PosadkaLineup::Torp,8.,Side*148.5);
+            const auto Back=PosadkaDoorway::Locate(PosadkaLineup::Torp,-91.,-Side*148.5);
+            Require(Pull.Leaf()==Door && Back.Leaf()==Door+2 && Pull.Fixed(Parts),"repaired pull");
             Hit({Side*.83,.57,.12},{-1.*Side,0,0},16.,.27);
             Advance(20);
             Require(Parts.Get(Door,Road).Mode==1 && Parts.Broken(Door)==1,"door latch and hinges");
             Require(Parts.Get(Door,Road).Forward.X*Side<-.25,"wrong door swing");
+            Require(!Pull.Fixed(Parts) && Other.Fixed(Parts) && Back.Fixed(Parts),"reach on swinging door");
             for(int K=0;K<Rack::Count;++K)
                 if(K!=Door) Require(!Parts.Broken(K),"transferred door damage");
             // Повторный удар вдоль передней стойки рвёт оставшиеся петли.
             Hit({Side*.83,.58,.78},{-1.*Side,0,0},39.,.46);
             Advance(14);
             Require(Parts.Frozen(Door) && Parts.Broken(Door)==7,"door did not separate");
+            Require(!Pull.Fixed(Parts) && Other.Fixed(Parts),"reach on detached door");
             Independent(Door);
             Settle(0,0,0);
         }

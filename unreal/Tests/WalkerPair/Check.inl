@@ -155,6 +155,20 @@ static void CheckBoarding()
 int main()
 {
     CheckBoarding();
+    for (int side:{-1,1}) for (bool rear:{false,true})
+    {
+        Pair p;
+        const auto mark=PosadkaDoorway::Locate(p.Car.Model,rear ? -91.:8.,side*148.5);
+        const int leaf=(rear ? 10:8)+int(side>0);
+        assert(mark.Leaf()==leaf && !p.Mode.FixedDoor(mark));
+        p.Car.Skin[leaf]=&p.Box;
+        for (int mask:{0,1,2,4,7,0})
+        {
+            p.Car.Bodies.Bits[leaf]=mask;
+            assert(p.Mode.FixedDoor(mark)==(mask==0));
+            assert(p.Mode.CanBoard());
+        }
+    }
     Pair camera;
     FMinimalViewInfo aim{};
     aim.Location={20,30,170};

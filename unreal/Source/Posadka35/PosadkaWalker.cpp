@@ -393,7 +393,7 @@ void APosadkaWalker::Tick(float DeltaSeconds)
         const FVector Here=Frame.InverseTransformPosition(GetActorLocation());
         const auto Mark=PosadkaDoorway::Locate(Vehicle->VersionIndex(),Here.X,Here.Y);
         DoorPoint=Frame.TransformPosition(FVector(Mark.X,Mark.Y,Mark.Z));
-        AtPanel=Mark.Panel;
+        AtPanel=LiveMode->FixedDoor(Mark);
         Progress=LiveMode->Boarding.Progress();
     }
     DoorDip=Hero->DoorMotion(Progress,DoorPoint,AtPanel,DeltaSeconds);

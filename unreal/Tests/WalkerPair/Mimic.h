@@ -163,6 +163,13 @@ class APosadkaCar : public APawn
 {
 public:
     bool Parked=true,bGrounded=true;
+    Object* Skin[13]{};
+    struct Leaves
+    {
+        int Bits[13]{};
+        int Broken(int I) const {return Bits[I];}
+        Leaves& Panels(){return *this;}
+    } Bodies;
     UPosadkaHero* Pilot=nullptr;
     struct {double YawRate=0;} Drive{};
     struct Tyres {bool Overturned=false;} Tyre{};
@@ -269,6 +276,7 @@ public:
     bool TickDuo();
     void TickBoarding(float DeltaSeconds,PosadkaDoorway::Action Previous,bool Pressed);
     PosadkaDoorway::Action Boarding{};
+    bool FixedDoor(const PosadkaDoorway::Mark& Mark) const;
     bool CanBoard() const;
     bool TryReturn(bool bForce);
 };

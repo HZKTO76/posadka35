@@ -1977,6 +1977,11 @@ void APosadkaMode::TickBoarding(float DeltaSeconds,PosadkaDoorway::Action Previo
     if (Boarding.Step(DeltaSeconds,Pressed,Abort,Clear,Still)) TryReturn(false);
 }
 
+bool APosadkaMode::FixedDoor(const PosadkaDoorway::Mark& Mark) const
+{
+    return IsValid(Car) && Car->Skin[Mark.Leaf()] && Mark.Fixed(Car->Bodies.Panels());
+}
+
 bool APosadkaMode::CanBoard() const
 {
     return IsValid(Walker) && Walker->ReadyToBoard(Car) && (!IsValid(Companion) || Companion->ReadyToBoard(Car));

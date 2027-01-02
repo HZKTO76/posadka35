@@ -139,6 +139,7 @@ public:
     UPROPERTY(Transient) APosadkaWalker* Companion = nullptr;
     PosadkaDoorway::Action Boarding;
     void TickBoarding(float DeltaSeconds,PosadkaDoorway::Action Previous,bool Pressed);
+    bool FixedDoor(const PosadkaDoorway::Mark& Mark) const;
     bool CanBoard() const;
     FString Error, Route, Quality, Model;
     int32 Selection = 0, Variant = 0;

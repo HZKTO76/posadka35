@@ -19,7 +19,7 @@ mkdir -p "$out"
         /^void APosadkaWalker::CalcCamera\(/,/^}/p
         /^void APosadkaWalker::EndPlay\(/,/^}/p' "$src/PosadkaWalker.cpp"
     sed -En '/^void APosadkaMode::TickBoarding\(/,/^}/p' "$src/PosadkaMode.cpp"
-    sed -En '/^bool APosadkaMode::(CanBoard|TryReturn)\(/,/^}/p' "$src/PosadkaMode.cpp"
+    sed -En '/^bool APosadkaMode::(FixedDoor|CanBoard|TryReturn)\(/,/^}/p' "$src/PosadkaMode.cpp"
     sed '/^#include/d' "$src/PosadkaDuo.cpp"
     sed -En '/^void APosadkaMode::TickProof\(/,/^}/p' "$src/PosadkaProof.cpp"
     echo '#include "Check.inl"'

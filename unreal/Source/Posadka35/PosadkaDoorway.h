@@ -11,6 +11,15 @@ struct Mark
 {
     double X,Y,Z;
     bool Panel;
+    bool Rear;
+
+    // Rack uses X left, UE uses Y right. The latch is bit zero and
+    // hinges are bits one and two. Any release invalidates a fixed pull.
+    int Leaf() const {return (Rear ? 10:8)+int(Y>0.);}
+    template<class Rack> bool Fixed(const Rack& Panels) const
+    {
+        return Panel && Panels.Broken(Leaf())==0;
+    }
 };
 
 // Car-local centimetres. Only the Samara 2114 has surveyed pulls here.
@@ -25,7 +34,7 @@ inline Mark Locate(int Model,double X,double Y)
     const double Pull=X< -43.25 ? -86.2 : -.3;
     const double At=Torp ? Pull:std::clamp(X+10.,Shape.Driver.X-36.,Shape.Driver.X+57.);
     return {At,Side*(Torp ? 82.16:Shape.Parked.Y),Torp ? 79.5:1.5*Shape.Parked.Z,
-            std::abs(Y)>Shape.Parked.Y && std::abs(X-At)<35.};
+            std::abs(Y)>Shape.Parked.Y && std::abs(X-At)<35.,Torp && X< -43.25};
 }
 
 enum class Phase { Idle, Braking, Approach, Outside };
