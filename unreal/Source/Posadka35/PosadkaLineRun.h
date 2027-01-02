@@ -100,7 +100,6 @@ struct Run
         if (!std::isfinite(Dt) || Dt<=0.) return;
         if (Turned) Elapsed+=Dt;
         Retry=std::max(0.,Retry-Dt);
-        if (Tap>=0.) Tap+=Dt;
         if (!Speaking()) return;
         Time+=SpeechDt;
         if (Time+1.e-6<Parts(Playing)*SlotSeconds) return;
@@ -112,8 +111,11 @@ struct Run
     static double First(const Reading& B){return B.FatherRow() ? .96:.18;}
     static double Last(const Reading& B){return B.FatherRow() ? 1.52:.86;}
     bool Window(const Reading& B) const {return Tap+1.e-6>=First(B) && Tap+1.e-6<Last(B);}
-    bool Signal(const Reading& B,bool E)
+    bool Signal(const Reading& B,bool E,double Dt)
     {
+        // На E смотрим на уже показанную полосу. Сдвигать её перед оценкой
+        // нельзя даже в длинном кадре. При спорном вводе отсчёт продолжается.
+        if (!E && Tap>=0. && std::isfinite(Dt) && Dt>0.) Tap+=Dt;
         if (Tap+1.e-6>=Last(B)) {Tap=-1.;Retry=.65;}
         if (!E) return false;
         if (!B.FatherRow() && !B.Extra(45)) return true;

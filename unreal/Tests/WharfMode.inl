@@ -19,8 +19,8 @@ void WharfRuns(const fs::path& Root)
         assert(V.Matched==On);
     }
     {
-        X::Take V;V.Cut(P::Listen);V.Advance(6.,0,false);
-        assert(V.Now==P::Listen && V.Repeated && !V.T);
+        X::Take V;V.Cut(P::Listen);V.Advance(6.,0,false,true);
+        assert(V.Now==P::Listen && V.Repeated && !V.T && !V.Passed && V.PassAt<0.);
         V.Advance(6.,0,false);
         assert(V.Now==P::After && !V.Matched);
     }
@@ -95,6 +95,7 @@ void WharfRuns(const fs::path& Root)
             M.Steady=false;Park(.1);Key(K::E);assert(!V.Active());M.Steady=true;
             M.Pursuit.Stars=1;Key(K::E);assert(!V.Active());M.Pursuit.Stars=0;
             M.Walker=true;Key(K::E);assert(!V.Active());M.Walker=false;
+            BankChords(M,Hz,V,O);BankChord(M,Hz,V,O,K::Tab,K::M);
             if (!Pause && Trial==0)
             {
                 M.Stage=false;Key(K::E);M.Stage=true;
@@ -113,6 +114,7 @@ void WharfRuns(const fs::path& Root)
             }
             Wait(12*Hz);assert(V.Now==P::Choice && O.Valid(B) && !O.Pick);
             if (Pause) Resume(P::Choice);
+            BankChords(M,Hz,V,O);BankChord(M,Hz,V,O,K::E,K::I);
             if (Trial==5)
             {
                 Key(K::BackSpace);Key(K::BackSpace);
@@ -161,6 +163,7 @@ void WharfRuns(const fs::path& Root)
             Wait(18*Hz);
             assert(V.Ready() && V.Heard && V.Matched==Hit && V.Pick==Pick);
             if (Pause) {Resume(P::After);Wait(18*Hz);}
+            BankChords(M,Hz,V,O);BankChord(M,Hz,V,O,K::Tab,K::G);
             const auto Old=Read();
             const bool Fail=Pause && Hz==60 && Trial==1;
             IFileManager::Get().FailMove=Fail;

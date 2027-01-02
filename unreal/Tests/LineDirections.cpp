@@ -67,9 +67,20 @@ int main()
                 M.Pursuit.Lost=2.;Draw("Сменить");M.Pursuit={};
             }
             if (Pick==2) Draw("км/ч");
-            if (Pick==3 && Flag)
+            if (Pick==3)
             {
-                V.Tap=.6;Draw("Дождись");V.Tap=1.1;Draw("Третий");V.Tap=-1.;
+                B.Choice[45]=Flag ? 1:3;
+                assert(!V.Signal(B,true,1.f/Hz));
+                for (int I=0;V.Tap>=0.;++I)
+                {
+                    assert(I<2*Hz);
+                    const bool Lit=V.Window(B);
+                    Draw(Lit ? (Flag ? "Третий":"второй короткий"):"Дождись");
+                    auto Press=V;
+                    assert(Press.Signal(B,true,1.f/Hz)==Lit);
+                    assert(!V.Signal(B,false,1.f/Hz));
+                }
+                Draw(Flag ? "Слушать стук":"Два коротких");
             }
             At(X::Venue);
             O.Result=Pick==1 ? X::Pass::Swap:Pick==2 ? X::Pass::Clean:X::Pass::Box;

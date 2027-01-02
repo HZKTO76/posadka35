@@ -74,7 +74,15 @@ void LineRuns(const fs::path& Root)
             };
             const auto Digit=Pick==1 ? K::One:Pick==2 ? K::Two:K::Three;
             At(X::Start);
-            Key(Digit,K::Tab);Key(K::One,K::Two);assert(!O.Active() && M.Auto.DriverSeat.Partner==Friend);
+            constexpr K Keys[]={K::E,K::Tab,K::R,K::BackSpace,K::Enter,K::One,K::Two,K::Three,
+                                K::M,K::I,K::F,K::G,K::F6,K::PageDown};
+            for (K A:Keys) for (K Other:Keys) if (A<Other)
+            {
+                M.User.Key=A;M.User.Chord=Other;
+                assert(M.TickChapters(1.f/Hz));
+                M.User.Key=M.User.Chord=K::None;
+                assert(!O.Active() && !M.Chapters.Open && M.Auto.DriverSeat.Partner==Friend);
+            }
             if (Pick!=3) {Key(K::Three);assert(!O.Active());}
             M.Steady=false;Key(Digit);assert(!O.Active());M.Steady=true;
             C.SetStars(1);Key(Digit);assert(!O.Active());C.Reset();
@@ -137,7 +145,12 @@ void LineRuns(const fs::path& Root)
                     Key(K::E);Key(K::M);assert(V.Tap<0.);
                     Key(K::E);C.InSight=true;Key(K::None);assert(V.Tap<0.);
                     C.InSight=false;Key(K::E);
-                    Wait(int(std::ceil(V.First(B)*Hz))-1);Key(K::E);
+                    Wait(int(std::ceil(V.First(B)*Hz))-1);
+                    assert(!V.Window(B));Key(K::E);assert(!O.Past() && V.Tap<0.);
+                    Key(K::E);assert(V.Tap==0.);
+                    Key(K::E,K::M);assert(!O.Past() && V.Tap>0.);
+                    Wait(int(std::ceil((Pause ? V.Last(B):V.First(B))*Hz))-1-int(Pause));
+                    assert(V.Window(B));Key(K::E);
                 }
                 assert(O.Result==Pass::Box && M.LineTaps.back()==(Trial==7 ? 1:Trial==8 ? 2:4));
             }
