@@ -17,12 +17,12 @@ inline auto Start(int Plan)
     N.Studio.Begin(Book(Plan),{},Plan==1);
     return N;
 }
-constexpr int Length=43;
+constexpr int Length=46;
 inline void Next(PosadkaStarlet::Night& N,int Plan,int Tick,int Hz)
 {
     const int End=Tick+120/Hz;
-    const int Key=End==2160 ? 1:Plan==1 && End==2580 ? 2:End==(Plan==1 ? 3660:3480) ? Plan:0;
-    const bool E=End==1020 || End==1620 || (Plan==1 ? End==2280:Tick==2400);
+    const int Key=End==2520 ? 1:Plan==1 && End==2940 ? 2:End==(Plan==1 ? 4020:3840) ? Plan:0;
+    const bool E=End==1020 || End==1980 || (Plan==1 ? End==2640:Tick==2760);
     N.Studio.Advance(1./Hz,Key,E,End==1560);
     N.T=N.Studio.T;N.Clock=N.Studio.Clock;
 }

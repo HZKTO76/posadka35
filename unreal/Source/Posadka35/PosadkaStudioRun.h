@@ -58,6 +58,54 @@ struct Take : Order
 {
     Phase Now=Phase::Idle;
     double T=0.,Clock=0.,FromCard=-1.;
+    // Только для показа, без изменения S51. Кисти используют общий ход часов.
+    double TransferStart=-1.;
+    bool TransferFrom=false;
+    static constexpr double TransferLength=2.6;
+    static constexpr double ReachDelay=.12;
+    Phase NextChannel=Phase::Idle;
+    bool Passing() const {return TransferStart>=0. && Clock-TransferStart+1.e-6<TransferLength;}
+    void Pass()
+    {
+        NextChannel=Phase::Idle;
+        if (!Passing())
+        {
+            TransferFrom=Friend;
+            TransferStart=Clock;
+        }
+        else if (Clock-TransferStart+1.e-6<ReachDelay) TransferStart=-1.;
+        Friend=!Friend;
+    }
+    void StartChannel(Phase Work)
+    {
+        TransferStart=-1.;
+        NextChannel=Phase::Idle;
+        if (Work==Phase::Mix) Assisted=true;
+        Cut(Work);
+    }
+    // Обе руки заняты. До начала движения можно сразу перейти к каналу.
+    // После захвата запоминаем одну команду. Отсчёт QTE пойдёт только на пульте.
+    void AtDesk(double Step,int Key,bool E,bool Switch)
+    {
+        if (Switch) Pass();
+        const auto Work=Key==1 && Heard==3 ? Phase::Cue:
+            Key==2 && Heard==3 ? Phase::Mix:E ? Phase::Listen:Phase::Idle;
+        if (Work!=Phase::Idle)
+        {
+            if (!Passing() || Clock-TransferStart+1.e-6<ReachDelay) {StartChannel(Work);return;}
+            NextChannel=Work;
+        }
+        Clock+=Step;T+=Step;
+        if (TransferStart<0. || Passing()) return;
+        if (TransferFrom==Friend)
+        {
+            // Tab в середине движения возвращает предмет, когда обе руки освободятся.
+            TransferFrom=!Friend;
+            TransferStart=Clock;
+        }
+        else if (NextChannel!=Phase::Idle) StartChannel(NextChannel);
+        else TransferStart=-1.;
+    }
     int Deal=1;
     bool Coin=false,PassPhones=false,Reconsider=false;
     Phase Again=Phase::Idle;
@@ -154,10 +202,8 @@ struct Take : Order
         if (!Active() || !std::isfinite(Dt) || Dt<0. || (Dt==0. && !AudioHold)) return;
         if (Now==Phase::Desk)
         {
-            if (Switch) {Friend=!Friend;return;}
-            if (KeyNumber==1 && Heard==3) {Cut(Phase::Cue);return;}
-            if (KeyNumber==2 && Heard==3) {Assisted=true;Cut(Phase::Mix);return;}
-            if (E) {Cut(Phase::Listen);return;}
+            AtDesk(std::min(.1,Dt),KeyNumber,E,Switch);
+            return;
         }
         else if (Now==Phase::Listen && Switch) PassPhones=!PassPhones;
         else if (Now==Phase::Miss)
@@ -173,7 +219,7 @@ struct Take : Order
         }
         else if (Now==Phase::Choose)
         {
-            if (Switch) {Mixed=false;Friend=!Friend;FromCard=Clock;Cut(Phase::Desk);return;}
+            if (Switch) {Mixed=false;Pass();FromCard=Clock;Cut(Phase::Desk);return;}
             if (KeyNumber>=1 && KeyNumber<=(Apology() ? 3:2)) {Pick=KeyNumber;Cut(Phase::Answer);return;}
             if (E) {Cut(Phase::Mix);return;}
         }
@@ -186,7 +232,7 @@ struct Take : Order
         {
             Heard|=Bit();
             // Наушники переходят после последнего слова, водитель остаётся за рулём.
-            if (PassPhones) Friend=!Friend;
+            if (PassPhones) Pass();
             Cut(Phase::Desk);
         }
         else if (Ready() && Reconsider) {Pick=0;Cut(Phase::Choose);}

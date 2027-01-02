@@ -77,6 +77,12 @@ struct Report
         if (Cut==303 || Cut==288)
             for (float Y:{-48.f,48.f}) for (float Z:{209.f,239.f})
                 Insert=std::max(Insert,L.Project({-212,Y,Z}));
+        if (V.Passing() && Cut==301)
+        {
+            const auto P=Place(V,Phones);
+            for (float Z:{-5.3f,16.f})
+                Insert=std::max(Insert,L.Box(float(P.X),float(P.Y),float(P.Z)+Z,4.5f,10.f));
+        }
         if (Cut==296) Insert=std::max(Insert,L.Box(77,0,101.6f,3,6.4f));
         if (Cut==297 || Cut==300)
         {
@@ -174,7 +180,7 @@ unsigned Run(const Cast& R,int Hz,int Deal,int Pick,bool Coin)
         if (V.Ready() && V.T>=4.25) break;
         int Key=0;
         bool Act=false,Swap=false;
-        if (V.Now==Phase::Desk && V.T>.25)
+        if (V.Now==Phase::Desk && V.T>.25 && !V.Passing())
         {
             if (V.Heard==3) Key=1;
             else if (V.Heard&V.Bit()) Swap=true;

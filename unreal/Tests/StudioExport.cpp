@@ -1,7 +1,7 @@
 // №51. Экспорт игровых сеток, поз, движения фейдеров, камер и звука без озвучки.
 #include "StarletCast.h"
 #include "StudioReview.h"
-#include "PosadkaStudioSet.h"
+#include "PosadkaStudioPhones.h"
 #include "PosadkaStudioSound.h"
 
 int main(int argc,char** argv)
@@ -23,7 +23,7 @@ int main(int argc,char** argv)
         namespace C=X::Set;
         auto N=StudioReview::Start(Plan);
         Add(C::Room());Add(C::Desk());Add(C::Slider());Add(C::Slider());
-        Add(C::Credits(true));Add(C::Credits(false));
+        Add(C::Credits(true));Add(C::Credits(false));Add(C::Headphones());
         assert(Part==X::Total);
         if (argc!=7) return 2;
         PosadkaSound::Master Music;

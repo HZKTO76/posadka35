@@ -1,7 +1,7 @@
 // №51. Геометрия радиорубки, ход обоих фейдеров и видимость предметов.
 #include "../Source/Posadka35/PosadkaStudioProps.h"
 #include "../Source/Posadka35/PosadkaStudioStage.h"
-#include "../Source/Posadka35/PosadkaStudioSet.h"
+#include "../Source/Posadka35/PosadkaStudioPhones.h"
 #include <cassert>
 #include <cstdio>
 
@@ -89,6 +89,10 @@ void Visible(const Mesh& Room,const Mesh& Desk,const X::Take& V,int Cut,Point P,
     const auto Half=Dot(Dir,Ray)*std::tan(Cam.Fov*Pi/360.);
     assert(Cut==Cam.Cut && std::abs(Dot(Ray,Right))<Half && std::abs(Dot(Ray,Up))<Half*9./16.);
     assert(First(Desk,Eye,P)>1.);
+    // Линия зрения на рукоятки и подписи проходит мимо оголовья.
+    static const auto Headset=Set::Headphones();
+    const auto Offset=Convert(X::Place(V,X::Phones));
+    assert(First(Headset,Minus(Eye,Offset),Minus(P,Offset))>1.);
     const auto D=First(Room,Eye,P);
     if (Sign) assert(std::abs(D-1.)<.001);
     else assert(D>1.);
@@ -193,7 +197,14 @@ int main()
     Bytes+=Check(Slider,"right",X::Right);
     Bytes+=Check(Set::Credits(true),"credits",X::Card);
     Bytes+=Check(Set::Credits(false),"solo",X::Solo);
+    Bytes+=Check(Set::Headphones(),"phones",X::Phones);
     assert(Bytes<=4*1024*1024);
+    // Кожаные кромки опираются на пульт при старте и после передачи.
+    for (double Side:{-1.,1.})
+    {
+        const Point Rim{46.,6.04*Side,106.3+Bounds[X::Phones].Z0};
+        Close(First(Desk,Plus(Rim,{0.,0.,5.}),Rim),1.);
+    }
     Surface(Room,Desk);
     Travel(Room,Desk);
     Inserts(Room,Desk);
