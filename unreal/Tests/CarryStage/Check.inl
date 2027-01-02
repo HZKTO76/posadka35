@@ -10,6 +10,7 @@ static void run(int hz,int mode)
     car.tick=pc.hud.bShowHUD=mode!=4;
     fail=mode==4?Fault::FirstSpot:Fault::None;
     assert(actor.Start(&car,&pc));
+    assert(!actor.CheckPackagedCast());
     assert(pc.target==&actor&&pc.hud.bShowHUD&&!car.tick&&!actor.hidden);
     assert(world.floor==(mode==4?2:1)&&world.feet>16&&world.sweep>20);
     auto* witness=dynamic_cast<UProceduralMeshComponent*>(actor.components[1].get());
@@ -80,6 +81,16 @@ int main(int argc,char** argv)
 {
     assert(argc==2);
     carry=argv[1];
+    for(Fault issue:{Fault::None,Fault::NoRoad,Fault::Seated,Fault::Tsarev,Fault::Material})
+    {
+        fail=issue;world={};loads=0;
+        APosadkaKros probe;
+        const bool ok=issue==Fault::None||issue==Fault::NoRoad;
+        assert(probe.CheckPackagedCast()==ok);
+        assert(probe.hidden&&world.floor==0&&world.sweep==0);
+        assert(loads==(issue==Fault::Tsarev?1:4));
+        probe.EndPlay(EEndPlayReason::Destroyed);
+    }
     for(Fault issue:{Fault::Seated,Fault::Tsarev,Fault::Material,Fault::NoRoad,Fault::Kerb,
                      Fault::Gap,Fault::Tilt,Fault::Obstruction,Fault::Arc,Fault::Sight,Fault::ViewTarget})
     {
