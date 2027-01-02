@@ -230,6 +230,86 @@ struct Sample
 };
 }
 
+template<class Sweep>
+int RunSeam(Suit& Mesh,Library& G,R::Model& Pilot,bool Measure)
+{
+    Sweep Bind(Mesh);
+    Bind.Check(nullptr);
+    bool Pass=Bind.Report(0,"Bind",Measure);
+    float Bones[27*12]{};
+    for (int Hz:{30,60,120})
+    {
+        // Два полных цикла и более, скорость и длина шага из hero.gait.
+        for (int Run:{0,1})
+        {
+            Sweep Steps(Mesh);
+            for (int I=0;I<2*Hz;++I)
+            {
+                const float T=float(I)/Hz;
+                const float Phase=T*(Run ? 550.f:200.f)/Library::StrideCm(float(Run));
+                G.Sample(T,Phase,1.f,float(Run),0.f,0.f,2.f,Bones);
+                Steps.Check(Bones);
+            }
+            Pass&=Steps.Report(Hz,Run ? "Run":"Walk",Measure);
+        }
+        // Переходы 0 → 2 → 5.5 → 0 м/с с плавным разгоном и опорой стоп
+        // на ровной дороге. Фазу задаёт реальный путь капсулы в см.
+        Sweep Travel(Mesh);
+        L::State Walk;
+        L::Feet Soles;
+        L::Root Root;
+        for (int I=0;I<=6*Hz;++I)
+        {
+            const float T=float(I)/Hz;
+            const float Speed=200.f*L::Smooth(T)+350.f*L::Smooth(T-2.f)-550.f*L::Smooth(T-4.f);
+            Root.X+=Speed/Hz;
+            Walk.Advance(Root,1.f/Hz,false,0.f);
+            if (I && Walk.Cut) return 2;
+            auto Motion=PosadkaDuoPose::State{}.Frame(T,true,false).Posture;
+            Walk.Act(Motion);
+            G.Sample(T,Walk.Phase,Walk.Move*Walk.Amplitude,Walk.Run,Walk.Air,0.f,2.f,Bones,&Motion);
+            PosadkaFooting::Align(Pilot,Bones,Walk.Run,Walk.Air,2.f);
+            Soles.Apply(Walk,Bones,Pilot,2.f,[](Vec){return L::Floor{};});
+            Travel.Check(Bones);
+        }
+        if (Walk.Current!=L::Mode::Rest) return 2;
+        Pass&=Travel.Report(Hz,"Travel",Measure);
+
+        Sweep Steer(Mesh);
+        for (int I=0;I<=4*Hz;++I)
+        {
+            const float T=float(I)/Hz;
+            G.Sample(T,0.f,0.f,0.f,0.f,0.f,std::sin(T*1.570796327f),Bones);
+            Steer.Check(Bones,I%(Hz/2)==0);
+        }
+        Pass&=Steer.Report(Hz,"Steer",Measure);
+
+        W::Take V;
+        V.Cut(P::Arrival);
+        Sweep Film(Mesh);
+        int Cuts=0;
+        for (int I=0;I<42*Hz && V.Now!=P::Wait;++I)
+        {
+            if (V.Filming())
+            {
+                W::Pose(V,true,G,Pilot,Bones);
+                const int Cut=W::ReelCamera(V).Cut;
+                if (Cut<124 || Cut>137) return 2;
+                Cuts|=1<<(Cut-124);
+                // По одному кадру в середине каждой из восьми фаз съёмки.
+                const double Span=W::Take::Duration(V.Now);
+                const bool Probe=Span>0 && std::lround(V.T*Hz)==std::lround(Span*.5*Hz);
+                Film.Check(Bones,Probe,Cut);
+            }
+            V.Advance(1./Hz,V.Now==P::Edit && V.T+1.e-6>=1. ? 3:0,V.Now==P::Choose);
+        }
+        if (V.Now!=P::Wait || Cuts!=0x3fff || Film.Probes!=8) return 2;
+        Pass&=Film.Report(Hz,"Film37",Measure);
+    }
+    return Pass || Measure ? 0:1;
+}
+
+#ifndef P35_SEAM_LIBRARY
 int main(int argc,char** argv)
 {
     if (argc<3) return 2;
@@ -264,78 +344,6 @@ int main(int argc,char** argv)
         X[B.A].Z=2.f;
         if (Probe.Crossings()!=0) return 2;
     }
-    Sample Bind(Mesh);
-    Bind.Check(nullptr);
-    bool Pass=Bind.Report(0,"Bind",Measure);
-    float Bones[27*12]{};
-    for (int Hz:{30,60,120})
-    {
-        // Два полных цикла и более, скорость и длина шага из hero.gait.
-        for (int Run:{0,1})
-        {
-            Sample Steps(Mesh);
-            for (int I=0;I<2*Hz;++I)
-            {
-                const float T=float(I)/Hz;
-                const float Phase=T*(Run ? 550.f:200.f)/Library::StrideCm(float(Run));
-                G.Sample(T,Phase,1.f,float(Run),0.f,0.f,2.f,Bones);
-                Steps.Check(Bones);
-            }
-            Pass&=Steps.Report(Hz,Run ? "Run":"Walk",Measure);
-        }
-        // Переходы 0 → 2 → 5.5 → 0 м/с с плавным разгоном и опорой стоп
-        // на ровной дороге. Фазу задаёт реальный путь капсулы в см.
-        Sample Travel(Mesh);
-        L::State Walk;
-        L::Feet Soles;
-        L::Root Root;
-        for (int I=0;I<=6*Hz;++I)
-        {
-            const float T=float(I)/Hz;
-            const float Speed=200.f*L::Smooth(T)+350.f*L::Smooth(T-2.f)-550.f*L::Smooth(T-4.f);
-            Root.X+=Speed/Hz;
-            Walk.Advance(Root,1.f/Hz,false,0.f);
-            if (I && Walk.Cut) return 2;
-            auto Motion=PosadkaDuoPose::State{}.Frame(T,true,false).Posture;
-            Walk.Act(Motion);
-            G.Sample(T,Walk.Phase,Walk.Move*Walk.Amplitude,Walk.Run,Walk.Air,0.f,2.f,Bones,&Motion);
-            PosadkaFooting::Align(Pilot,Bones,Walk.Run,Walk.Air,2.f);
-            Soles.Apply(Walk,Bones,Pilot,2.f,[](Vec){return L::Floor{};});
-            Travel.Check(Bones);
-        }
-        if (Walk.Current!=L::Mode::Rest) return 2;
-        Pass&=Travel.Report(Hz,"Travel",Measure);
-
-        Sample Steer(Mesh);
-        for (int I=0;I<=4*Hz;++I)
-        {
-            const float T=float(I)/Hz;
-            G.Sample(T,0.f,0.f,0.f,0.f,0.f,std::sin(T*1.570796327f),Bones);
-            Steer.Check(Bones,I%(Hz/2)==0);
-        }
-        Pass&=Steer.Report(Hz,"Steer",Measure);
-
-        W::Take V;
-        V.Cut(P::Arrival);
-        Sample Film(Mesh);
-        int Cuts=0;
-        for (int I=0;I<42*Hz && V.Now!=P::Wait;++I)
-        {
-            if (V.Filming())
-            {
-                W::Pose(V,true,G,Pilot,Bones);
-                const int Cut=W::ReelCamera(V).Cut;
-                if (Cut<124 || Cut>137) return 2;
-                Cuts|=1<<(Cut-124);
-                // По одному кадру в середине каждой из восьми фаз съёмки.
-                const double Span=W::Take::Duration(V.Now);
-                const bool Probe=Span>0 && std::lround(V.T*Hz)==std::lround(Span*.5*Hz);
-                Film.Check(Bones,Probe,Cut);
-            }
-            V.Advance(1./Hz,V.Now==P::Edit && V.T+1.e-6>=1. ? 3:0,V.Now==P::Choose);
-        }
-        if (V.Now!=P::Wait || Cuts!=0x3fff || Film.Probes!=8) return 2;
-        Pass&=Film.Report(Hz,"Film37",Measure);
-    }
-    return Pass || Measure ? 0:1;
+    return RunSeam<Sample>(Mesh,G,Pilot,Measure);
 }
+#endif
