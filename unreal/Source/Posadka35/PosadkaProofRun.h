@@ -60,6 +60,15 @@ struct Take : Order
     bool Bell() const {return Source==3;}
     bool HeardAll() const {return Heard==7;}
     bool Has(int I) const {return I>=1 && I<=3 && (Heard&(1<<(I-1)))!=0;}
+    // Примеряем монтаж к следующей сцене. Журнал меняется только после E.
+    const char* ExtraAtClub(const Reading& B) const
+    {
+        if (Now!=Phase::Review || !Edit || B.Page!=40) return nullptr;
+        auto Next=B;
+        if (!Next.Record(Pick,true)) return nullptr;
+        Next.MaskedVoices=Edit==2;
+        return Next.OptionsNow().C;
+    }
     Order Progress() const {return *this;}
     void Cut(Phase Next){Now=Next;T=0.;}
     void Begin(const Reading& B,const Order& Saved)
@@ -186,6 +195,7 @@ struct Take : Order
             break;
         case Phase::Review:
             if (Key==1) {Edit=0;Pick=0;Cut(Phase::Choose);return;}
+            if (Key==2) {Edit=0;Cut(Phase::Consent);return;}
             break;
         default:break;
         }

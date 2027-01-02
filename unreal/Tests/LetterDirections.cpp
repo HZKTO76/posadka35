@@ -46,6 +46,10 @@ void Run(int Hz,int Show,bool Joint,bool Fire,int Pick,int Width,int Height)
         {
             assert(H.Lines.empty() && H.Has("Сначала") && H.Has("К машине") && H.Has(V.Line()));
             if (*V.Who()) assert(H.Has(V.Who()));
+            using Action=PosadkaChapters::RetryLine::Action;
+            assert(H.Has("[E    Повторить]")== (V.Retry.Pending==Action::Repeat));
+            assert(H.Has("[2    ")== (V.Retry.Pending==Action::Assist));
+            assert(H.Has("[1    ")== (V.Retry.Pending==Action::Change));
             assert(Panel.X+.5*Panel.W==H.W0*.5 && Panel.Y+Panel.H==H.H0-12.);
             assert(!H.Has("Стрелка") && !H.Has("Читка"));
             assert(H.Has("Передумать")== (V.Now==Phase::Review));
@@ -146,7 +150,7 @@ void Run(int Hz,int Show,bool Joint,bool Fire,int Pick,int Width,int Height)
         const int Before=Signals;
         while (V.Now==Part) {Meter();Step();}
         assert(V.Now==Phase::Miss && Signals-Before==6*Hz/10);
-        Draw("С Мамой без таймера");Step(0,true);
+        Draw("С Мамой без таймера");Step(0,true);Wait(Phase::Miss);
         assert(V.Now==Part && !V.Assist);
         const int End=int(std::ceil((V.CueTime()+.35)*Hz-1.e-6));
         for (int I=0;I<End;++I) {Meter();Step(0,I+1==End);}
@@ -156,7 +160,7 @@ void Run(int Hz,int Show,bool Joint,bool Fire,int Pick,int Width,int Height)
         else Resume("Калитка исправна",Phase::Open);
     }
     // Раннее нажатие, затем два длинных ожидания в помощи.
-    V.Begin(B,{});Wait(Phase::Arrival);Step(0,true);Draw("Повторить");Step(2);
+    V.Begin(B,{});Wait(Phase::Arrival);Step(0,true);Draw("Повторить");Step(2);Wait(Phase::Miss);
     for (Phase Part:{Phase::Lift,Phase::Pin})
     {
         assert(V.Now==Part && V.Assist);

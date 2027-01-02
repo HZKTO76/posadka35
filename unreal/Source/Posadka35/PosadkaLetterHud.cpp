@@ -46,7 +46,14 @@ void APosadkaHud::LetterDirection(const APosadkaMode& Mode,float Top,float W,flo
             }
         }
         else if (V.Now==Phase::Miss)
-            Label(TEXT("E    Повторить       2    С Мамой без таймера"),X+20,Y+63,18,Amber,785);
+        {
+            using Action=PosadkaChapters::RetryLine::Action;
+            const auto Queued=V.Retry.Pending;
+            Label(
+                Queued==Action::Repeat ? TEXT("[E    Повторить]       2    С Мамой без таймера"):
+                Queued==Action::Assist ? TEXT("E    Повторить       [2    С Мамой без таймера]"):
+                TEXT("E    Повторить       2    С Мамой без таймера"),X+20,Y+63,18,Queued==Action::None ? Amber:Mint,785);
+        }
         else if (V.Now==Phase::Choose)
         {
             for (int I=1;I<=V.Methods;++I)

@@ -125,7 +125,25 @@ void ProofRuns(const fs::path& Root)
                 Key(Digit(Pick));Until(P::Consent);Key(Digit(Edit));
                 assert(V.Now==P::Close && V.Edit==Edit && !Book.MaskedVoices);Last(Cue::Close);
             };
-            Decide();Until(P::Review);Key(K::One);
+            // Перед эфиром можно перемонтировать голоса, сохранив сведение и улику.
+            const auto Preview=[&](int Voices)
+            {
+                assert(V.Now==P::Review && Order.Pick==Pick && Order.Edit==Voices);
+                auto Projected=Book;
+                assert(Projected.Record(Pick,true));
+                Projected.MaskedVoices=Voices==2;
+                const auto* ExtraAct=V.ExtraAtClub(Book);
+                assert(bool(ExtraAct)==(Clue==2 || Pick>1 || Voices==2));
+                if (ExtraAct) assert(std::string_view(ExtraAct)==Projected.OptionsNow().C);
+                assert(Book.Encode()==Original && !Book.MaskedVoices);
+                assert(Read()=="D40/"+Partial+char('0'+Voices)+"/"+Original);
+            };
+            Decide();Until(P::Review);Preview(Edit);
+            Key(K::Two);
+            assert(V.Now==P::Consent && !V.ExtraAtClub(Book) && Order.Pick==Pick && !Order.Edit);
+            assert(Order.Heard==7 && Order.Step==2 && Read()=="D40/"+Partial+"0/"+Original);
+            Key(Digit(3-Edit));assert(V.Now==P::Close);Last(Cue::Close);
+            Until(P::Review);Preview(3-Edit);Key(K::One);
             assert(V.Now==P::Choose && Order.Step==2 && !Order.Pick && !Order.Edit);
             Decide();Resume(Partial+char('0'+Edit),P::Close,K::BackSpace);
             const auto Slot=Read();
@@ -140,7 +158,7 @@ void ProofRuns(const fs::path& Root)
             }
             else Copy.Key(K::BackSpace,Hz);
             assert(Read()==Original);Store(Slot);
-            Until(P::Review);
+            Until(P::Review);Preview(Edit);
             Key(K::E);assert(!V.Ready() && Book.Page==40 && Read()==Slot);
             Wait(8*Hz/10-1);
             const int Ready=int(std::lround(V.T*Hz));

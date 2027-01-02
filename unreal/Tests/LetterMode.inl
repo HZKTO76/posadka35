@@ -96,6 +96,9 @@ void LetterRuns(const fs::path& Root)
                     assert(Read()==(I ? Slot(1,0):Original));
                     ++Misses;
                     Key(Method==1 ? K::E:K::Two);
+                    Wait(23*Hz/10-2);
+                    assert(V.Now==P::Miss && V.Progress()==Order);Last(Cue::Miss);
+                    Wait(1);
                     assert(V.Now==Fix && !V.T && V.Assist==(Method==2));Last(Sound);
                 }
                 const int Tap=Method==0 ? First:Method==1 ? After-1:15*Hz;

@@ -43,6 +43,10 @@ void Run(int Hz,Case Facts,bool Utug,int Pick,int Edit,int Width,int Height)
         {
             assert(H.Lines.empty() && H.Has("Сначала") && H.Has("К машине") && H.Has(V.Line()));
             if (*V.Who()) assert(H.Has(V.Who()));
+            using Action=PosadkaChapters::RetryLine::Action;
+            assert(H.Has("[E    Повторить]")== (V.Retry.Pending==Action::Repeat));
+            assert(H.Has("[2    ")== (V.Retry.Pending==Action::Assist));
+            assert(H.Has("[1    ")== (V.Retry.Pending==Action::Change));
             assert(Panel.X+.5*Panel.W==H.W0*.5 && Panel.Y+Panel.H==H.H0-12.);
             assert(!H.Has("Стрелка") && !H.Has("Читка"));
         }
@@ -164,10 +168,10 @@ void Run(int Hz,Case Facts,bool Utug,int Pick,int Edit,int Width,int Height)
     if (Pick!=1)
     {
         Step(0,true);Draw("Вдвоём без таймера");assert(H.Has("Повторить") && H.Has("Другой способ"));
-        Step(1);Choose();Step(Pick);Wait(Phase::Brief);
+        Step(1);Wait(Phase::Miss);Choose();Step(Pick);Wait(Phase::Brief);
         while (V.Now==Phase::Start) {Meter();Step();}
         assert(V.Now==Phase::Miss && Signals==Hz/2);
-        Step(0,true);
+        Step(0,true);Wait(Phase::Miss);
         for (int I=0;I<48*Hz/10;++I)
         {
             Meter();
@@ -178,7 +182,7 @@ void Run(int Hz,Case Facts,bool Utug,int Pick,int Edit,int Width,int Height)
         }
         assert(V.Now==Phase::Play && Signals==2*Hz && Holding==9*Hz/10);
         // Независимый дубль с помощью напарника без отсчёта и без таймера.
-        V.Begin(B,{Pick,false,0},Utug);Wait(Phase::Brief);Step(0,true);Step(2);
+        V.Begin(B,{Pick,false,0},Utug);Wait(Phase::Brief);Step(0,true);Step(2);Wait(Phase::Miss);
         for (int Beat=0;Beat<3;++Beat)
         {
             for (int I=0;I<5*Hz;++I) {Meter();Step();}
