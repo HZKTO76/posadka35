@@ -1,4 +1,5 @@
 #include "PosadkaMode.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaCar.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -11,37 +12,42 @@ bool APosadkaMode::TickEscape(float Dt)
     auto& V=EscapeRun;
     auto& B=Chapters.Book;
     const auto Hit=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
-    const bool Tab=Hit(EKeys::Tab),Act=Hit(EKeys::E),Back=Hit(EKeys::BackSpace);
+    const bool Back=Hit(EKeys::BackSpace),Map=Hit(EKeys::M),Journal=Hit(EKeys::I);
+    const int Other=int(Back)+int(Map)+int(Journal)+int(Hit(EKeys::Enter))+int(Hit(EKeys::G))+
+        int(Hit(EKeys::F))+int(Hit(EKeys::F6))+int(Hit(EKeys::PageDown));
+    const PosadkaChapters::EarlyChoice Keys(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Other!=0,{.Tab=Hit(EKeys::Tab)});
+    const bool Conflict=Keys.Conflict || Other>1;
+    const bool Tab=Keys.Transfer,Act=Keys.Use;
     const bool IsUtug=Story.Lead==PosadkaStory::Hero::Utyug;
-    const auto Silence=[&](){if (V.Speaking()) StopEscapeSound();V.Speak(Event::None);};
-    // M+Tab не должен провалиться в TickDuo при ожидании возобновления.
-    if (O.Active() && Hit(EKeys::M) && (Tab || Hit(EKeys::G) || Hit(EKeys::F) || Hit(EKeys::F6))) return true;
-    if (Hit(EKeys::R) || Hit(EKeys::PageDown))
+    const auto Silence=[&](){if (V.Speaking()) StopEscapeSound();V.Silence();};
+    if (Conflict && (!O.Active() || V.Pending(O))) return true;
+    if (Keys.Retry || (!Conflict && Hit(EKeys::PageDown)))
     {
         Silence();V={};
         return false; // GoToStart сбрасывает ДПС. Не считать это отрывом.
     }
-    if (Hit(EKeys::M) || !IsValid(Car) || Walker || Variant!=PosadkaLineup::Torp || Car->TyreState().Overturned)
+    if ((!Conflict && Map) || !IsValid(Car) || Walker || Variant!=PosadkaLineup::Torp || Car->TyreState().Overturned)
     {
         Silence();
         V.Arrived=false;
-        return false;
+        return Conflict;
     }
     const auto P=Car->GetActorLocation();
     const X::Point At{P.X*.01,P.Y*.01};
     const bool Park=AtRestForKey();
     const auto End=[&](){Silence();V={};O={};SaveChapters();};
-    if (O.Active() && Back && Park && !Pursuit.Stars) {End();return true;}
-    if (Hit(EKeys::G) || Hit(EKeys::F) || Hit(EKeys::F6)) return O.Active();
+    if (O.Active() && !Conflict && Back && Park && !Pursuit.Stars) {End();return true;}
+    const bool Block=Hit(EKeys::G) || Hit(EKeys::F) || Hit(EKeys::F6);
     if (O.Active() && IsUtug!=O.Swapped)
     {
         Silence();
         if (Tab && CanPassKey()) PassKey();
-        return Tab;
+        return Conflict || Tab || Block;
     }
     if (!O.Active() || V.Pending(O))
     {
-        if (Tab || Hit(EKeys::I)) return O.Active();
+        if (Tab || Journal || Block) return O.Active();
         if (!Act || !Park || Pursuit.Stars || IsUtug!=O.Swapped ||
             !(X::Road::Distance(At,O.Anchor())<=X::StopRadius)) return false;
         const int Heat=O.Active() ? O.Stars:3;
@@ -61,42 +67,37 @@ bool APosadkaMode::TickEscape(float Dt)
     const int OldHeat=O.Stars;
     V.Live=true;
     O.Stars=Pursuit.Stars;
-    V.Tick(V.Playing==Event::Keys ? VoiceTail.Step(V.Time,Dt):Dt,O,B);
-    V.Observe(O,At,Pursuit.InSight,Pursuit.Lost);
-    const int Pick=Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:0;
+    // Резерв звукового выхода относится только к голосу. Наблюдения ДПС,
+    // выбор пути и передача руля обрабатываются и в этот момент.
+    V.Tick(VoiceTail.Step(V.Time,Dt),O,B);
+    V.Observe(O,At,Pursuit.InSight,Pursuit.Lost,Park);
+    const int Pick=Keys.Pick==3 ? 0:Keys.Pick;
     if (!O.Swapped)
     {
         if (!Tab && Pick && Pick!=O.Route)
         {
             O.Route=Pick;
-            if (!V.Speaking()) V.Speak(Pick==1 ? Event::Yard:Event::Bypass);
+            V.Suggest(Pick==1 ? Event::Yard:Event::Bypass);
         }
         const int Yard=X::AtYard(At);
         if (Tab && Yard)
         {
-            if (!X::Hidden(O.Stars,Pursuit.InSight,Pursuit.Lost))
-            {
-                if (!V.Speaking() || V.Playing==Event::Near) V.Speak(Event::Seen);
-            }
-            else if (!Park)
-            {
-                if (!V.Speaking() || V.Playing==Event::Near) V.Speak(Event::Slow);
-            }
+            if (!X::Hidden(O.Stars,Pursuit.InSight,Pursuit.Lost)) V.Suggest(Event::Seen);
+            else if (!Park) V.Suggest(Event::Slow);
             else if (SwapStoppedDriver())
             {
                 O.Route=Yard;O.Swapped=true;V.Introduced=true;
-                V.Speak(Event::Switch);
+                V.Direction=Event::None;
+                V.Handoff=true;
             }
         }
     }
-    else
+    if (O.Swapped && WasWanted && !O.Stars) V.Report=Event::Clear;
+    V.Dispatch();
+    if (O.Swapped)
     {
-        if (WasWanted && !O.Stars) V.Speak(Event::Clear);
         if (!Park || O.Stars || !(X::Road::Distance(At,X::Road::Finish)<=X::StopRadius))
-        {
             V.Arrived=false;
-            if (V.Playing==Event::Arrive || (O.Stars && V.Playing==Event::Clear)) V.Speak(Event::None);
-        }
         else if (!V.Speaking())
         {
             if (!V.Arrived) {V.Arrived=true;V.Speak(Event::Arrive);}
@@ -114,5 +115,5 @@ bool APosadkaMode::TickEscape(float Dt)
         if (V.Speaking()) EscapeSound(V.Playing);
     }
     // При обычном движении не останавливать Tick мира, трафик и ДПС.
-    return Tab || Hit(EKeys::I);
+    return Conflict || Tab || Journal || Block;
 }

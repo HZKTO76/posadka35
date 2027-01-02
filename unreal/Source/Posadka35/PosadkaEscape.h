@@ -18,6 +18,7 @@ struct Order
     int Route=0,Stars=0;
     bool Swapped=false;
     bool Active() const {return Route==1 || Route==2;}
+    bool LocksGarage(bool Chityrka) const {return Active() && Chityrka;}
     Point Anchor() const {return Swapped ? Road::Yard(Route):Road::Start;}
     std::string Save(const Reading& B,const std::string& Prior) const
     {
@@ -53,11 +54,28 @@ inline int AtYard(Point P)
 }
 struct Run
 {
-    Event Playing=Event::None;
+    // Короткие подсказки устаревают в пути. Смена руля, напротив, уже
+    // состоялась и должна прозвучать даже при снятии последней звезды.
+    Event Playing=Event::None,Direction=Event::None,Report=Event::None;
+    bool Handoff=false;
     double Time=0.;
     bool Live=false,Introduced=false,HadSight=false,Searching=false,Close=false,Arrived=false;
     bool Speaking() const {return Playing!=Event::None;}
     void Speak(Event E) {Playing=E;Time=0.;}
+    void Silence()
+    {
+        Speak(Event::None);
+        Direction=Report=Event::None;
+        Handoff=false;
+    }
+    void Suggest(Event E) {Direction=Playing==E ? Event::None:E;}
+    void Dispatch()
+    {
+        if (Speaking()) return;
+        if (Handoff) {Handoff=false;Speak(Event::Switch);}
+        else if (Direction!=Event::None) {Speak(Direction);Direction=Event::None;}
+        else if (Report!=Event::None) {Speak(Report);Report=Event::None;}
+    }
     void Start(const Order& O,const Reading& B)
     {
         *this={};
@@ -76,17 +94,22 @@ struct Run
         }
         else Speak(Event::None);
     }
-    void Observe(const Order& O,Point At,bool Seen,double Lost)
+    void Observe(const Order& O,Point At,bool Seen,double Lost,bool Park)
     {
-        const bool Near=!O.Swapped && Hidden(O.Stars,Seen,Lost) && (Road::Distance(At,Road::Yard(1))<17. ||
+        const bool Safe=Hidden(O.Stars,Seen,Lost);
+        const bool Near=!O.Swapped && Safe && (Road::Distance(At,Road::Yard(1))<17. ||
             Road::Distance(At,Road::Yard(2))<17.);
-        const bool Blind=O.Stars && Hidden(O.Stars,Seen,Lost);
-        if (!Speaking())
-        {
-            if (Seen && Searching) Speak(Event::Found);
-            else if (Near && !Close) Speak(Event::Near);
-            else if (Blind && HadSight && !Searching) Speak(Event::Lost);
-        }
+        const bool Blind=O.Stars && Safe;
+        // Уточняем именно то, что ещё не произнесено. Очередь не отменяет
+        // начатую реплику, даже если за поворотом уже другой экипаж.
+        if ((Report==Event::Lost && (!Blind || Near)) || (Report==Event::Found && !Seen) ||
+            (Report==Event::Clear && O.Stars)) Report=Event::None;
+        if ((Direction==Event::Near && !Near) ||
+            (Direction==Event::Seen && (Safe || !AtYard(At))) ||
+            (Direction==Event::Slow && (Park || !Safe || !AtYard(At)))) Direction=Event::None;
+        if (O.Stars && Seen && Searching && Playing!=Event::Found) Report=Event::Found;
+        else if (Blind && HadSight && !Searching && !Near && Playing!=Event::Lost) Report=Event::Lost;
+        if (Near && !Close) Suggest(Event::Near);
         HadSight|=Seen;
         if (Seen || !O.Stars) Searching=false;
         else if (Blind) Searching=true;

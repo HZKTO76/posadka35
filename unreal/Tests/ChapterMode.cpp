@@ -433,14 +433,14 @@ struct APosadkaMode
     void BraceRatchet(int Quarter){Clicks.push_back(Quarter);}
     std::vector<int> Taps;
     void EightTap(int I,bool Hit){Taps.push_back(Hit ? I:-I-1);}
-    void EightSound(){EightCues.push_back(Motel.Eight.Now);}
+    void EightSound(){EightCues.push_back(Motel.Eight.Now);QueueTime(Motel.Eight);}
     void BraceSound(){QueueTime(Motel.Brace);BraceCues.push_back(Motel.Brace.Now);}
     void CourtesySound(){QueueTime(Motel.Courtesy);CourtesyCues.push_back(Motel.Courtesy.Now);}
     void BusStopSound(){if (WithOutput) VoiceTail.Arm(.001*Motel.BusStop.DurationMs());BusStopCues.push_back(Motel.BusStop.Now);}
     void AdvanceSound(){QueueTime(Motel.Fund);AdvanceCues.push_back(Motel.Fund.Now);}
     void StudioSound(){QueueTime(Motel.Studio);StudioCues.push_back(Motel.Studio.Now);}
     void WindowSound(){QueueTime(Motel.Window);WindowCues.push_back(Motel.Window.Now);}
-    void StopEightSound(){EightCues.clear();}
+    void StopEightSound(){EightCues.clear();VoiceTail={};}
     void StopBraceSound(){VoiceTail={};BraceCues.clear();}
     void StopCourtesySound(){VoiceTail={};CourtesyCues.clear();}
     void StopBusStopSound(){VoiceTail={};BusStopCues.clear();}
