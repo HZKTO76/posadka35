@@ -7,6 +7,7 @@ out=${4:?expected hero.rig utug.rig hero.gait output_dir}
 mkdir -p "$out"
 sed '/^#/d' "$src/PosadkaRigStreams.h" > "$out/Streams.inl"
 sed -En '/^struct FPosadkaHeroPose$/,/^};/p
+    /^float UPosadkaHero::DoorMotion\(/,/^}/p
     /^bool UPosadkaHero::(Ready|HasRole|HasCaptain|RebuildAvatar|Photograph|ForEncore)\(/,/^}/p
     /^PosadkaLocomotion::(Root|Floor) UPosadkaHero::(FootOrigin|GroundAt)\(/,/^}/p
     /^void UPosadkaHero::(Advance|ShowForShot|PerformMoment|LookAtPartner|Drive|ForRecording|RecordTake|SpotterTake|RowTake|GateTake|UpdatePose)\(/,/^}/p' "${P35_HERO_CPP:-$src/PosadkaHero.cpp}" > "$out/Hero.inl"

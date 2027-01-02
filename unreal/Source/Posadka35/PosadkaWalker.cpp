@@ -148,7 +148,13 @@ void APosadkaWalker::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
         Hero->SetVisibility(bThirdPerson,true);
         bMomentVisible=false;
     }
-    if (!bThirdPerson) return;
+    if (!bThirdPerson)
+    {
+        // Local camera only. Preserve the player's aim across the cut.
+        OutResult.Location.Z-=4.0*DoorDip;
+        OutResult.Rotation.Pitch-=7.0*DoorDip;
+        return;
+    }
     const FRotator View = GetControlRotation();
     // При приближении смещаем оптическую ось с плеча к лицу, сужаем угол
     // и оставляем запас для дыхания и поворота головы в анимации.
@@ -374,6 +380,23 @@ void APosadkaWalker::Tick(float DeltaSeconds)
     const auto* LiveMode=GetWorld()->GetAuthGameMode<APosadkaMode>();
     if (LiveMode && LiveMode->bChapters && LiveMode->Walker==this && (LiveMode->Motel.Active() || LiveMode->Broadcast.Active() || LiveMode->Duty.Active() || LiveMode->BillRun.Active())) return;
     if (ActWest(LiveMode) || ActWard(LiveMode)) return;
+    // Sample each actor independently. They can stand on opposite sides,
+    // or both on one side if a fence blocked the passenger exit.
+    FVector DoorPoint=GetActorLocation();
+    bool AtPanel=false;
+    float Progress=0.f;
+    if (LiveMode && LiveMode->Boarding.Acting() && IsValid(LiveMode->Car) &&
+        (LiveMode->Walker==this || LiveMode->Companion==this))
+    {
+        const auto* Vehicle=LiveMode->Car;
+        const auto Frame=Vehicle->GetActorTransform();
+        const FVector Here=Frame.InverseTransformPosition(GetActorLocation());
+        const auto Mark=PosadkaDoorway::Locate(Vehicle->VersionIndex(),Here.X,Here.Y);
+        DoorPoint=Frame.TransformPosition(FVector(Mark.X,Mark.Y,Mark.Z));
+        AtPanel=Mark.Panel;
+        Progress=LiveMode->Boarding.Progress();
+    }
+    DoorDip=Hero->DoorMotion(Progress,DoorPoint,AtPanel,DeltaSeconds);
     const bool Speaking=LiveMode && LiveMode->bStory && LiveMode->StreetTalk.Words();
     Hero->Converse(Speaking ? PosadkaFace::Passing(LiveMode->Story,
         bWaiting ? LiveMode->Story.Partner():LiveMode->Story.Lead,LiveMode->StreetTalk):PosadkaFace::Cue{});

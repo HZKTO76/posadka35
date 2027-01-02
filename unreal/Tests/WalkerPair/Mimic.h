@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <string>
 #include "PosadkaProof.h"
+#include "PosadkaDoorway.h"
 #include "PosadkaFollow.h"
 #include "PosadkaHaltRun.h"
 #include "PosadkaRoofRun.h"
@@ -14,7 +15,8 @@ template<class T> void Swap(T& a,T& b){std::swap(a,b);}
 using FKey=int;
 namespace EKeys {enum Key {Tab=1,F6=2,PageDown=4,R=8,F=16,E=32,M=64,Q=128,
                            BackSpace=256,SpaceBar=512,V=1024,O=2048,
-                           I=4096,G=8192,One=16384,Two=32768,Three=65536};}
+                           I=4096,G=8192,One=16384,Two=32768,Three=65536,
+                           W=131072,A=262144,S=524288,D=1048576};}
 #include "PosadkaLineup.h"
 
 #define UCLASS(...)
@@ -265,6 +267,8 @@ public:
     void RestoreLead();
     void RecordLead();
     bool TickDuo();
+    void TickBoarding(float DeltaSeconds,PosadkaDoorway::Action Previous,bool Pressed);
+    PosadkaDoorway::Action Boarding{};
     bool CanBoard() const;
     bool TryReturn(bool bForce);
 };

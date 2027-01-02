@@ -84,6 +84,7 @@
 #include "PosadkaWalkTalk.h"
 #include "PosadkaPastime.h"
 #include "PosadkaKrosCue.h"
+#include "PosadkaDoorway.h"
 #include "PosadkaMode.generated.h"
 
 class SWidget;
@@ -136,6 +137,8 @@ public:
     UPROPERTY() APosadkaCar* Car = nullptr;
     UPROPERTY() APosadkaWalker* Walker = nullptr;
     UPROPERTY(Transient) APosadkaWalker* Companion = nullptr;
+    PosadkaDoorway::Action Boarding;
+    void TickBoarding(float DeltaSeconds,PosadkaDoorway::Action Previous,bool Pressed);
     bool CanBoard() const;
     FString Error, Route, Quality, Model;
     int32 Selection = 0, Variant = 0;

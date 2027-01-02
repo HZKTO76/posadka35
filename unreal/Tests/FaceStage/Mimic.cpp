@@ -10,6 +10,7 @@
 #include "PosadkaTwoYearsPose.h"
 #include "PosadkaTermsPose.h"
 #include "PosadkaDitchPose.h"
+#include "PosadkaDoorwayPose.h"
 #include "PosadkaShotRelease.h"
 #include "PosadkaWardPose.h"
 #include "PosadkaWestStage.h"
@@ -184,6 +185,7 @@ struct UPosadkaHero
     FVector GetComponentLocation()const{return Transform.Location;}
     PosadkaLocomotion::Root FootOrigin()const;
     PosadkaLocomotion::Floor GroundAt(float,float)const;
+    float DoorMotion(float,const FVector&,bool,float);
     void Advance(float,float,bool,const FVector&,float,float,bool);
     void ShowForShot();
     void SetVisibility(bool V,bool){Visible=V;}
@@ -215,6 +217,7 @@ struct UPosadkaHero
 };
 #include "Hero.inl"
 #include "Walking.inl"
+#include "DoorMotion.inl"
 #include "Release.inl"
 
 std::vector<uint8_t> Read(const char* Name)
@@ -529,6 +532,7 @@ int main(int argc,char** argv)
 #endif
     std::puts("actor,face_vertices,brow_vertices,teeth_vertices,face_updates,brow_updates,teeth_updates");
     for (bool U:{false,true}) Check(Data,U);
+    for (bool U:{false,true}) for (int Hz:{30,60,120}) AtDoor(Data,U,Hz);
     for (bool U:{false,true}) for (int Hz:{30,60,120}) Walking(Data,U,Hz);
     for (bool U:{false,true}) for (int Hz:{30,60,120}) for (int Beat:{2,4}) MomentFeet(Data,U,Hz,Beat);
 #if !defined(P35_BEFORE_RELEASE) && !defined(P35_BEFORE_MOMENT) && !defined(P35_CURB_BASELINE)

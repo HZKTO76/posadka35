@@ -1685,6 +1685,13 @@ void APosadkaMode::LookAround(float DeltaSeconds)
 void APosadkaMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    // A mission, menu or ownership change that consumes this tick must
+    // also consume the request. Never finish a delayed F after a cut.
+    const auto DoorBefore=Boarding;
+    auto* const OnFoot=Walker;
+    auto* const MateBefore=Companion;
+    auto* const ParkedBefore=Car;
+    Boarding={};
     if (KeysPlayer && (bTakingShots || !Driver || !Car || !Error.IsEmpty() || bLeadPending ||
         bMap || bGarage || Typing() || bLetterGate || DeltaSeconds<=0.f))
         StopKeysAudio();
@@ -1852,13 +1859,25 @@ void APosadkaMode::Tick(float DeltaSeconds)
     {
         ToggleCompanion();
     }
-    if (!CylinderOwn && !bMap && !bBrake && Press(EKeys::F) && (Walker || (!EscapeOrder.Active() && !LineOrder.Active())))
+    if (!CylinderOwn && !bMap && !bBrake)
     {
-        if (Walker) TryReturn(false);
-        else if (Car->GetSpeedKmh() < 1.0f) Walker = APosadkaWalker::Leave(Car, Driver,
-            (bStory || bFreeDuo) && !(bChapters && ((Chapters.Book.Page>0 && Chapters.Book.Page<=8) ||
-                (Chapters.Book.Page>=19 && Chapters.Book.Page<=21) || Chapters.Book.Page==28 || WardRun.Ready))
-                ? &Companion : nullptr,Story.Lead==PosadkaStory::Hero::Utyug);
+        const bool Pressed=Press(EKeys::F);
+        if (IsValid(Walker) && Walker==OnFoot && Companion==MateBefore && Car==ParkedBefore &&
+            (Pressed || DoorBefore.Now!=PosadkaDoorway::Phase::Idle))
+        {
+            TickBoarding(DeltaSeconds,DoorBefore,Pressed);
+        }
+        else if (!Walker && !OnFoot && Pressed && !EscapeOrder.Active() && !LineOrder.Active() &&
+            !Press(EKeys::R) && !Press(EKeys::PageDown) && !Press(EKeys::Tab) && !Press(EKeys::F6) &&
+            PosadkaDoorway::MayLeave(Car->bGrounded,Car->TyreState().Overturned,
+                .036*Car->GetVelocity().Size(),Car->Drive.YawRate))
+        {
+            Walker=APosadkaWalker::Leave(Car, Driver,
+                (bStory || bFreeDuo) && !(bChapters && ((Chapters.Book.Page>0 && Chapters.Book.Page<=8) ||
+                    (Chapters.Book.Page>=19 && Chapters.Book.Page<=21) || Chapters.Book.Page==28 || WardRun.Ready))
+                    ? &Companion : nullptr,Story.Lead==PosadkaStory::Hero::Utyug);
+            if (Walker) Boarding.Leave();
+        }
     }
     if (Walker && PhoneTake.Active) HidePassenger();
     if (Walker && bBeatRider) TickBeatRider(0.f);
@@ -1939,6 +1958,23 @@ void APosadkaMode::EndPlay(const EEndPlayReason::Type Reason)
     if (IsValid(Shower)) Shower->Destroy();
     if (Driver) Upscale.Init();
     Super::EndPlay(Reason);
+}
+
+void APosadkaMode::TickBoarding(float DeltaSeconds,PosadkaDoorway::Action Previous,bool Pressed)
+{
+    const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
+    const bool Abort=Press(EKeys::R) || Press(EKeys::PageDown) || Press(EKeys::Tab) ||
+        Press(EKeys::F6) || Press(EKeys::Q) || Press(EKeys::O) || Press(EKeys::E) ||
+        Driver->IsInputKeyDown(EKeys::SpaceBar) || Driver->IsInputKeyDown(EKeys::W) ||
+        Driver->IsInputKeyDown(EKeys::S) || Driver->IsInputKeyDown(EKeys::A) ||
+        Driver->IsInputKeyDown(EKeys::D) || Driver->GetPawn()!=Walker ||
+        Driver->GetViewTarget()!=Walker || !Walker->HoldsCar(Car);
+    Boarding=Previous;
+    const bool PartnerReady=!Abort && (!IsValid(Companion) || Companion->ReadyToBoard(Car));
+    const bool Still=PartnerReady && Walker->ReadyToBoard(Car);
+    const bool Clear=Still || (PartnerReady && Boarding.Now!=PosadkaDoorway::Phase::Approach &&
+        (Pressed || Boarding.Waiting()) && Walker->CanReturn(Car));
+    if (Boarding.Step(DeltaSeconds,Pressed,Abort,Clear,Still)) TryReturn(false);
 }
 
 bool APosadkaMode::CanBoard() const
