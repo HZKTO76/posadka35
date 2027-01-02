@@ -1,0 +1,2 @@
+WestStream: route failure, 2 shared-tile rebuilds, two ground checks, retry and 6 unsafe returns OK
+WestStream: 3875.689 m, 1762 poses, 4 base tiles retained, traffic restored, cancellation and failures OK

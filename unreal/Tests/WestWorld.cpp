@@ -1,6 +1,7 @@
 // bash Tests/WestWorld.sh Saved/WestWorld. Проверяем нативные вызовы режима
 // на модели компонентов. Растеризация, физический контакт и свет требуют UE.
 #include "PosadkaWestDrive.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaMedicLift.h"
 #include "PosadkaRiverProps.h"
 #include "PosadkaWestStage.h"
@@ -219,7 +220,7 @@ struct UWorld
         return int(std::count_if(Actors.begin(),Actors.end(),[](const auto& A){return A.Alive;}));
     }
 };
-enum class EKeys {None,E,H,W,S,A,D,F,F6,PageDown,G,M,I,R,One,Two,Three,BackSpace};
+enum class EKeys {None,E,H,W,S,A,D,F,F6,PageDown,G,M,I,R,One,Two,Three,BackSpace,Tab,Enter};
 using FKey=EKeys;
 struct APosadkaWalker : AActor
 {
@@ -260,11 +261,12 @@ struct APosadkaMode
     PosadkaWard::Rescue WardRun;
     struct {PosadkaChapters::Reading Book;} Chapters;
     struct {int Stars=0;} Pursuit;
-    bool Role=true,bWestStream=false;
+    bool Role=true,bWestStream=false,FailRoad=false;
     int Variant=PosadkaLineup::Torp;
     UWorld* GetWorld(){return &Scene;}
     bool ChapterRole() const{return Role;}
-    void WestStream(bool Set){bWestStream=Set;}
+    // Саму загрузку и проверку опоры вызывает отдельный WestStream.cpp.
+    void WestStream(bool Set){bWestStream=Set && !FailRoad;}
     TArray<UProceduralMeshComponent*> WestMarkers;
     UPointLightComponent* WestLamp=nullptr;
     void UpdateWestSignals();
@@ -485,6 +487,35 @@ void SignalFailures()
     std::fprintf(stderr,"WestWorld: %d missing markers and lamp failures recovered\n",2*N+1);
 }
 
+void StreamFailure()
+{
+    APosadkaMode M;
+    M.UpdateWestWorld(.016f);
+    assert(M.Frame(K::E));
+    auto& V=M.WestRun;
+    V.Now=Stage::Roadway;
+    V.At=350.;
+    M.UpdateWestWorld(.016f);
+    auto* Lost=M.WestVan;
+    assert(M.bWestStream && M.WestMarkers.Num() && M.WardPatient->InVan);
+    const int Poses=M.WardPatient->Lays;
+    M.WestNote.Pick=1;
+    M.FailRoad=true;
+    assert(M.Frame(K::W));
+    Empty(M);
+    assert(!IsValid(Lost) && M.Chapters.Book.Page==22 && M.WestNote.Pick==1);
+    assert(M.WardPatient->Returns==1 && !M.WardPatient->InVan && M.WardPatient->Lays==Poses);
+    assert(!M.WardBase->Absolute && Same(M.WardBase->At,{0.,225.,0.}));
+    M.FailRoad=false;
+    assert(!M.Frame(K::None));
+    Valid(M);
+    assert(M.WestVan!=Lost && M.Frame(K::E) && V.Now==Stage::Reply && V.Pick==1);
+    assert(M.bWestStream && V.At==V.Stop && M.WardPatient->InVan);
+    M.ClearWest();
+    Empty(M);
+    std::fprintf(stderr,"WestWorld: failed stream, gurney returned, scene reset, checkpoint resumed OK\n");
+}
+
 void Trip(int Hz,bool Belt)
 {
     APosadkaMode M;
@@ -560,6 +591,7 @@ int main()
     FailureCases();
     SignalEdges();
     SignalFailures();
+    StreamFailure();
     std::puts("hz,secured,trip_frames,patient_poses,pilot_poses,returns,remaining_vans");
     for (int Hz:{30,60,120}) for (bool Belt:{false,true}) Trip(Hz,Belt);
 }

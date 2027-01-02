@@ -129,6 +129,10 @@ void SmokeRuns(const fs::path& Root)
         };
         if (Method==2)
         {
+            Pull(Hz/5);
+            assert(V.Now==Step::Miss && V.Roll()>-3.30 && V.Roll()<-3.27);
+            Key(K::R);
+            assert(V.Now==Step::Listen && V.Roll()>-3.30 && V.Roll()<-3.);
             Pull(First-1); assert(!V.Outcome && V.Now==Step::Miss);
             Reload(20);
             Key(K::R);
@@ -137,7 +141,12 @@ void SmokeRuns(const fs::path& Root)
         Pull(Held);
         if (Method==3)
         {
-            assert(!V.Outcome && V.Now==Step::Miss); Key(K::One);
+            assert(!V.Outcome && V.Now==Step::Miss);
+            Wait(Hz*3/10);
+            M.User.Chord=K::Two; Key(K::One); M.User.Chord=K::None;
+            assert(!V.Outcome && V.Now==Step::Miss && !V.Roll());
+            Key(K::One);
+            assert(!V.Roll());
             ++Missed;
         }
         const int Outcome=Method==3 ? 1:FirstBag ? 2:3;
@@ -148,6 +157,9 @@ void SmokeRuns(const fs::path& Root)
         Walk(Outside,0.,0.,0.); Wait(2*Hz); assert(!V.Along && !V.Safe);
         Walk(Outside,-9.,2.,0.); Key(K::None); assert(!V.Along);
         Walk(Outside,-9.,0.,0.); Wait(Hz/2); assert(V.Along>.7);
+        const double Led=V.Along;
+        Key(K::M);
+        assert(V.Now==Step::Lead && V.Along==Led);
         Key(K::BackSpace);
         assert(!V.Along && V.Now==Step::Street && V.Outcome==Outcome);
         Reload(20);

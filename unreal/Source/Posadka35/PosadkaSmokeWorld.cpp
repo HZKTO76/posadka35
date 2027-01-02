@@ -100,10 +100,7 @@ void APosadkaMode::UpdateSmokeWorld(float Dt)
     // Пока человек в секторе хода, не вращать ни сетку, ни её дочерний коллайдер.
     const double A=Wicket.Ahead(P,Q),R=Wicket.Right(P,Q);
     const bool Swept=Foot && A>-.40 && R>-1.16 && std::hypot(A,R+.56)<1.56;
-    YardGrip->SetRelativeRotation(FRotator(0.,0.,Here ? V.Roll():0.));
     V.Blocked=Swept || ToCar<=3.8;
-    if (!V.Blocked)
-        YardLeaf->SetRelativeRotation(FRotator(0.,Here ? V.Angle():N>20 ? -98.:0.,0.));
     if (!Here) return;
     V.Ready=true;
     if (Foot)
@@ -118,4 +115,15 @@ void APosadkaMode::UpdateSmokeWorld(float Dt)
             FMath::DegreesToRadians(double(View.Yaw)),
             Ground,Walker->GetVelocity().SizeSquared()<100.);
     }
+}
+
+void APosadkaMode::PoseSmokeGate()
+{
+    if (bGarage || bMap || Chapters.Open || !IsValid(YardLeaf) || !IsValid(YardGrip)) return;
+    const auto& V=AshYard;
+    const int N=Chapters.Book.Page;
+    const bool Here=PosadkaSmoke::Page(N);
+    YardGrip->SetRelativeRotation(FRotator(0.,0.,Here ? V.Roll():0.));
+    if (!V.Blocked)
+        YardLeaf->SetRelativeRotation(FRotator(0.,Here ? V.Angle():N>20 ? -98.:0.,0.));
 }

@@ -776,9 +776,11 @@ public:
     bool bWardAnimated=false;
     bool PlacePatient();
     void UpdateWardWorld();
+    void PoseWard();
     PosadkaSmoke::Yard AshYard;
     bool TickSmoke(float Dt);
     void UpdateSmokeWorld(float Dt);
+    void PoseSmokeGate();
     void ClearSmokeWorld();
     UPROPERTY(Transient) AActor* YardFence=nullptr;
     UPROPERTY(Transient) UProceduralMeshComponent* YardLeaf=nullptr;

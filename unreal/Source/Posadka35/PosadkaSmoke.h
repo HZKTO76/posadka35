@@ -17,12 +17,18 @@ struct Yard
     Step Now=Step::Street;
     int Pick=0,Outcome=0;
     bool Bag=false,Safe=false;
-    double T=0.,Along=0.;
+    double T=0.,Along=0.,GripStart=0.;
     double Distance=-1.,Ahead=0.,Right=0.,Heading=0.,Bearing=0.;
     bool Blocked=false,Parked=false,Ready=false,Foot=false,AtDoor=false,AtGate=false,AtExit=false,Walking=false;
     double DoorM=-1.,GateM=-1.,ExitM=-1.,Gap=0.,Across=0.;
     static constexpr double Length=9.9; // соседка в 1,1 м за проёмом
-    void Start(Step Next){Now=Next;T=0.;}
+    void Start(Step Next)
+    {
+        // Сохраняем фактический угол ручки и при слишком раннем отпускании.
+        GripStart=Roll();
+        Now=Next;
+        T=0.;
+    }
     void Cancel(){Start(Step::Street);Pick=0;Along=0.;}
     void Road(double X,double Y,double Fx,double Fy,double Z)
     {
@@ -68,8 +74,12 @@ struct Yard
     {
         const auto Ease=[](double A){A=std::clamp(A,0.,1.);return A*A*(3.-2.*A);};
         if (Now==Step::Hold) return -26.*Ease(T/.90);
-        if (Now==Step::Miss) return -26.*(1.-Ease(T/.20));
-        if (Now==Step::Swing) return -26.*(1.-Ease((T-.12)/.29));
+        if (Now==Step::Miss || Now==Step::Listen) return GripStart*(1.-Ease(T/.20));
+        if (Now==Step::Swing)
+        {
+            if (T<.12) return GripStart-(26.+GripStart)*Ease(T/.12);
+            return -26.*(1.-Ease((T-.12)/.29));
+        }
         return 0.;
     }
     bool Insert() const

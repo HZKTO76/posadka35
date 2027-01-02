@@ -66,7 +66,10 @@ void WestRuns(const fs::path& Root)
         assert(!M.WestStarts && !V.Active());
         Key(K::E);
         assert(V.Now==Stage::Loading && V.Hurt==!Hit && V.Duet==Song);
-        Wait(2*Hz);Key(K::E);assert(V.Strapped);
+        Wait(2*Hz);
+        M.User.Chord=K::R;Key(K::E);M.User.Chord=K::None;
+        assert(!V.Strapped && V.Time>2. && M.WestStarts==1);
+        Key(K::E);assert(V.Strapped);
         Key(K::R);assert(!V.Strapped && !V.Time && M.WestStarts==2 && M.WestEnds==1);
         Key(K::BackSpace);
         assert(!V.Active() && M.WestEnds==2 && Read()==Before);

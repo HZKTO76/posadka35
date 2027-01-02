@@ -1360,12 +1360,14 @@ void Disk()
 }
 #include "ChapterStart.inl"
 #include "BusRoute.inl"
+#include "ClinicJourney.inl"
 #include "FirstShift.inl"
 #include "TwoMics.inl"
 #include "ChapterWrite.inl"
 int main(int argc,char** argv)
 {
     if (argc==3 && std::string_view(argv[2])=="--chapter-write") {CheckChapterWrite(argv[1]);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--clinic-journey") {CheckFirstShift(argv[1],true,true,true);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--bus-route") {CheckFirstShift(argv[1],true,true);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--two-mics") {CheckTwoMics(argv[1]);CheckFirstShift(argv[1],true);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--first-shift") {CheckFirstShift(argv[1]);CheckShiftMap(argv[1]);return 0;}
@@ -1442,6 +1444,7 @@ int main(int argc,char** argv)
     CheckTwoMics(Root);
     CheckFirstShift(Root,true);
     CheckFirstShift(Root,true,true);
+    CheckFirstShift(Root,true,true,true);
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);

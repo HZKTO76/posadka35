@@ -47,14 +47,29 @@ static void Failures()
         APosadkaMode M;
         Park(M);
         M.PartnerDriving=false;
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Missing(M);
         M.PartnerDriving=true;
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Assembled(M);
         M.PartnerDriving=false;
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Missing(M);
+    }
+    {
+        APosadkaMode M;
+        Park(M,22);
+        Walk(M,-2.25); // персонаж на месте уже выкаченной кровати
+        M.StepRiverWorld();
+        Missing(M);
+        Walk(M,-.6);   // на месте старой кровати стоять безопасно
+        M.UpdateRiverWorld();
+        Assembled(M);
+        assert(M.WardBase->At.Y==225. && M.WardRun.Ready);
+        M.WardPatient->Alive=false;
+        M.StepRiverWorld();
+        Assembled(M);
+        assert(M.WardBase->At.Y==225. && M.Scene.Spawns==2);
     }
     int Failed=0;
     for (int Ray=1;Ray<=4;++Ray) for (auto F:{Fault::Miss,Fault::Inside,Fault::Wall,Fault::NaN})
@@ -63,10 +78,10 @@ static void Failures()
         Park(M);
         M.Scene.FailRay=Ray;
         M.Scene.Error=F;
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Missing(M);
         assert(M.Scene.Traces==Ray && !M.Scene.Spawns);
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Assembled(M);
         Clear(M);
         Missing(M);
@@ -79,9 +94,9 @@ static void Failures()
         if (I==0) M.Scene.FailSpawn=1;
         if (I==1) M.Scene.FailMesh=1;
         if (I==2) M.Scene.FailPatient=1;
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Missing(M);
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Assembled(M);
         assert(M.Scene.Spawns==2 && M.WardRun.Ready && !M.WardRun.AtGrip);
         Clear(M);
@@ -94,10 +109,10 @@ static void Failures()
         auto& W=M.Scene;
         auto& Rise=Lateral ? W.CartCrossfall:W.CartGrade;
         Rise=Sign*16.;
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Missing(M);
         Rise=Sign*4.;
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Assembled(M);
         const auto& Angle=M.ClinicCart->Root->Angle;
         assert(Close(Angle.Pitch,FMath::RadiansToDegrees(std::atan(W.CartGrade*.01))));
@@ -110,28 +125,28 @@ static void Failures()
         APosadkaMode M;
         Park(M);
         M.Car->Location=Point(Cot,3.69,-25.);
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Missing(M);
         Park(M);
         Walk(M);
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Missing(M);
         assert(M.Scene.Traces==0);
         Walk(M,2.5);
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Assembled(M);
         Walk(M);
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         assert(M.WardRun.AtGrip);
         auto* Cart=M.ClinicCart;
         if (Lost==0) Cart->Destroy();
         if (Lost==1) M.WardBase->Alive=false;
         if (Lost==2) M.WardPatient->Alive=false;
         if (Lost==3) M.WardPatient->Available=false;
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         assert(!IsValid(Cart) && !M.WardRun.Ready && !M.WardRun.AtGrip && !M.Scene.Live());
         Walk(M,2.5);
-        M.UpdateRiverWorld();
+        M.StepRiverWorld();
         Assembled(M);
         assert(M.ClinicCart!=Cart && M.Scene.Spawns==2 && !M.WardRun.AtGrip);
         Clear(M);
@@ -145,7 +160,7 @@ static void Run(int Hz,bool Hit,std::ofstream& Report)
     APosadkaMode M;
     auto& W=M.Scene;
     auto& V=M.WardRun;
-    const auto Frame=[&](){M.UpdateRiverWorld();W.Time+=1./Hz;};
+    const auto Frame=[&](){M.StepRiverWorld();W.Time+=1./Hz;};
     Park(M,18);
     M.Car->Location=Point(Cot,80.1,-25.);
     Frame();

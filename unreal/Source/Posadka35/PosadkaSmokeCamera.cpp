@@ -16,6 +16,8 @@ bool APosadkaWalker::YardCamera(FMinimalViewInfo& Out)
         bYardBlocked=false;
         return false;
     }
+    // R из фазы промаха начинает новую попытку без выхода из вставки.
+    if (Mode->AshYard.Now==PosadkaSmoke::Step::Listen && Mode->AshYard.T==0.) bYardBlocked=false;
     if (bYardBlocked) return false;
     const auto& Root=Mode->YardFence->GetActorTransform();
     const auto Shot=Mode->AshYard.Frame();

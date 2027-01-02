@@ -5,7 +5,7 @@ out=${1:?Usage: bash Tests/WardCamera.sh output-directory}
 src=Source/Posadka35
 mkdir -p "$out"
 {
-    sed -n '/^void APosadkaMode::UpdateWardWorld()/,/^}/p' "$src/PosadkaWardWorld.cpp"
+    sed -n '/^void APosadkaMode::UpdateWardWorld()/,/^}/p; /^void APosadkaMode::PoseWard()/,/^}/p' "$src/PosadkaWardWorld.cpp"
     sed '/^#include/d' "$src/PosadkaWardCamera.cpp"
 } > "$out/WardCamera.inl"
 read -ra opts <<< "${FLAGS:--O2}"

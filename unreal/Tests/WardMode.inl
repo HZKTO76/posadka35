@@ -141,6 +141,7 @@ void WardRuns(const fs::path& Root)
         M.Car->Overturned=true; Key(K::E); M.Car->Overturned=false;
         V.Ready=false; Key(K::E); V.Ready=true;
         M.Variant=0; Key(K::E); M.Variant=PosadkaLineup::Torp;
+        M.User.Chord=K::One; Key(K::E); M.User.Chord=K::None;
         assert(!V.Open() && !M.WardStarts);
         Key(K::E); Wait(Hz*3/2); Key(K::E);
         assert(V.Knock && V.LastGrip()==4.55 && M.WardStarts==1);

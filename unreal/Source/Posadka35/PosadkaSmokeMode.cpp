@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaSmokeSound.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -11,7 +12,9 @@ bool APosadkaMode::TickSmoke(float Dt)
     auto& V=AshYard;
     auto& B=Chapters.Book;
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
-    const bool Phone=B.Page==19,Action=Press(EKeys::E),Repeat=Press(EKeys::R);
+    const PosadkaChapters::EarlyChoice Decision(Press(EKeys::One),Press(EKeys::Two),Press(EKeys::Three),
+        Press(EKeys::E),Press(EKeys::R),Press(EKeys::Tab) || Press(EKeys::Enter));
+    const bool Phone=B.Page==19,Action=Decision.Use,Repeat=Decision.Retry;
     const bool Leave=Press(EKeys::F6) || Press(EKeys::PageDown) || Press(EKeys::F) ||
         Press(EKeys::G) || Press(EKeys::M) || Press(EKeys::I);
     if (IsValid(Car))
@@ -23,6 +26,8 @@ bool APosadkaMode::TickSmoke(float Dt)
         Variant==PosadkaLineup::Torp && !Car->TyreState().Overturned &&
         (Phone ? !Walker && Driver->GetPawn()==Car && CanPassKey():Walker && V.Foot && V.GateM<=20.);
     const bool OnBolt=V.Now==Step::Listen || V.Now==Step::Hold || V.Now==Step::Miss;
+    // Карта ставит сопровождение на паузу. Явная отмена возвращает к калитке.
+    if (Usable && V.Now==Step::Lead && Press(EKeys::M) && !Press(EKeys::BackSpace)) return false;
     if (Leave || !Usable || Press(EKeys::BackSpace) || (OnBolt && !V.AtGate) ||
         (V.Now==Step::Bag && !V.AtDoor))
     {
@@ -37,9 +42,9 @@ bool APosadkaMode::TickSmoke(float Dt)
         V.Start(Step::Reply);
         SmokeSound(V.Pick==1 ? Cue::Roma:Cue::Neighbours);
     };
-    const auto Accept=[&](int Decision)
+    const auto Accept=[&](int Result)
     {
-        if (B.Record(Decision,true))
+        if (B.Record(Result,true))
         {
             StopRowSound();
             V={};
@@ -57,12 +62,12 @@ bool APosadkaMode::TickSmoke(float Dt)
         }
         else if (V.Now==Step::Call)
         {
-            const int Pick=Press(EKeys::One) ? 1:Press(EKeys::Two) ? 2:Press(EKeys::Three) ? 3:0;
+            const int Pick=Decision.Pick;
             if (Pick && Pick<=B.OptionsNow().Count()) {V.Pick=Pick;Ring();}
         }
         else if (V.Now==Step::Reply && (V.T+=Delta)>=4.8-1.e-6) V.Start(Step::Review);
         else if (V.Now==Step::Review && Action) return Accept(V.Pick);
-        return Repeat && V.Now!=Step::Street;
+        return Press(EKeys::R) && V.Now!=Step::Street;
     }
 
     const auto OpenLatch=[&](int Result)
@@ -118,7 +123,7 @@ bool APosadkaMode::TickSmoke(float Dt)
     case Step::Miss:
         V.T+=Delta;
         if (Repeat) Listen();
-        else if (Press(EKeys::One)) OpenLatch(1);
+        else if (Decision.Pick==1) OpenLatch(1);
         break;
     case Step::Swing:
         if (V.Blocked) break;
@@ -146,5 +151,5 @@ bool APosadkaMode::TickSmoke(float Dt)
         break;
     default: break;
     }
-    return Repeat && V.Now!=Step::Street;
+    return Press(EKeys::R) && V.Now!=Step::Street;
 }

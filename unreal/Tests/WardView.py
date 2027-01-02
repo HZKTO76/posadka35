@@ -18,6 +18,8 @@ def show(args, name, eye, at, lens):
            lens=lens, samples=args.samples, threads=args.threads)
     studio.actor(Source(args.data, 'hero'), args.poses/(name+'.bin'), 'hero')
     scene = bpy.context.scene
+    if args.no_denoise:
+        scene.cycles.use_denoising = False
     scene.view_settings.exposure = -1.43
     scene.render.resolution_percentage = args.percent
     scene.render.image_settings.quality = 89
@@ -30,14 +32,17 @@ if __name__ == '__main__':
     cli.add_argument('data', type=Path)
     cli.add_argument('poses', type=Path)
     cli.add_argument('--samples', type=int, default=20)
+    cli.add_argument('--no-denoise', action='store_true', help='For Blender builds without OpenImageDenoise')
     cli.add_argument('--threads', type=int, default=4)
     cli.add_argument('--percent', type=int, default=100)
-    cli.add_argument('--shot', choices=['knock', 'speech', 'rest', 'shock'])
+    cli.add_argument('--shot', choices=['knock', 'speech', 'rest', 'shock', 'miss'])
     options = cli.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:])
     if options.shot in (None, 'knock'):
         show(options, 'knock', (-244, -35, 323), (0, 0, 94), 47)
     if options.shot in (None, 'speech'):
         show(options, 'speech', (-67, -71, 206), (1, -69, 109), 76)
+    if options.shot == 'miss':
+        show(options, 'miss', (70, -29, 192), (1, -35, 107), 38)
     if options.shot == 'shock':
         show(options, 'shock', (126, -4, 215), (3, -34, 106), 49)
     if options.shot == 'rest':

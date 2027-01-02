@@ -1,6 +1,7 @@
 // Tests/RiverShot.sh извлекает игровую логику. Вместо UE записываем
 // команды компонентам и результат трассировки, не выводим изображение.
 #include "PosadkaRiver.h"
+#include "PosadkaSmoke.h"
 #include "PosadkaEarlyChoice.h"
 #include <cassert>
 #include <cstdio>
@@ -61,6 +62,8 @@ struct APosadkaWalker
     Stage* World; Part* Hero; bool bRiverBlocked=false;
     Stage* GetWorld() {return World;}
     bool RiverCamera(FMinimalViewInfo&);
+    bool bYardBlocked=false;
+    bool YardCamera(FMinimalViewInfo&);
     void Shoulder(FVector,double);
 };
 enum class EKeys {None,One,Two,Three,E,Enter,I,R,Tab,F6,PageDown,F,G,M,BackSpace};
@@ -85,6 +88,8 @@ struct APosadkaMode
     APosadkaWalker* Walker=nullptr;
     bool bChapters=true,bMap=false,bGarage=false;
     PosadkaRiver::Visit River;
+    PosadkaSmoke::Yard AshYard;
+    Part* YardFence=&Door;
     struct {PosadkaChapters::Reading Book;} Chapters;
     Input Keys,*Car=&Keys,*Driver=&Keys;
     int Variant=PosadkaLineup::Torp;
@@ -178,6 +183,33 @@ static void Run(int Hz)
         W.Shoulder({100.,0.,0.},.4); assert(!Hero.Visible);
         W.Shoulder({100.,0.,0.},1.); assert(Hero.Visible);
     }
-    std::printf("%d Hz: hazards, obstruction, two knocks, bag, ramp, camera, R and review OK\n",Hz);
+    auto& Yard=M.AshYard;
+    using Gate=PosadkaSmoke::Step;
+    Yard.AtGate=Yard.Ready=true;
+    Yard.Start(Gate::Listen);
+    M.World.Blocked=true;
+    assert(!W.YardCamera(View) && W.bYardBlocked);
+    M.World.Blocked=false;
+    Yard.T=.55;
+    assert(!W.YardCamera(View));
+    Yard.Start(Gate::Hold);
+    Yard.T=.2;
+    Yard.Start(Gate::Miss);
+    assert(!W.YardCamera(View));
+    Yard.Start(Gate::Listen);
+    assert(W.YardCamera(View) && !W.bYardBlocked && View.FOV==44.f);
+    Yard.T=.55;
+    Yard.Start(Gate::Hold);
+    for (int I=0;I<Hz;++I)
+    {
+        Yard.T=double(I)/Hz;
+        const auto Shot=Yard.Frame();
+        assert(W.YardCamera(View) && View.Location==M.Door.At.TransformPositionNoScale({Shot.X,Shot.Y,Shot.Z}));
+    }
+    Yard.Start(Gate::Swing);
+    assert(W.YardCamera(View) && View.FOV==73.f && Yard.Roll()==-26.);
+    Yard.Start(Gate::Lead);
+    assert(!W.YardCamera(View));
+    std::printf("%d Hz: hazards, obstruction, two knocks, bag, ramp, gate, camera, R and review OK\n",Hz);
 }
 int main(){for (int Hz:{30,60,120}) Run(Hz);}

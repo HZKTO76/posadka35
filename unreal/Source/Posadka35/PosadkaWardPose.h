@@ -21,6 +21,16 @@ inline float Tap(float T)
     return Beat(T,1.015f,1.15f,1.16f,1.282f)+Beat(T,1.301f,1.43f,1.44f,1.61f);
 }
 inline float Shock(float T){return Beat(T,3.45f,3.552f,3.58f,3.93f);}
+// При промахе в Rescue::Travel рама откатывается к изголовью с 5 до 5,3 с.
+// Рука отстаёт в сторону ног, при торможении уходит обратно и успокаивается.
+inline float Recoil(float T,bool Caught)
+{
+    return Caught ? 0.f:Beat(T,5.f,5.11f,5.14f,5.31f)-.48f*Beat(T,5.22f,5.34f,5.37f,5.62f);
+}
+inline float Flinch(float T,bool Caught)
+{
+    return Caught ? 0.f:Beat(T,5.043f,5.118f,5.183f,5.31f);
+}
 inline float Brace(float T,bool Caught)
 {
     return Ramp(T,3.45f,3.66f)*(1.f-(Caught ? .96f:.53f)*Ramp(T,5.f,6.29f));
@@ -73,10 +83,11 @@ inline PosadkaFace::Cue Face(float Seconds,bool Caught)
 {
     using namespace Patient;
     const float T=Clock(Seconds),Jolt=Shock(T),Hold=Brace(T,Caught),Seek=Call(T);
+    const float Reflex=Flinch(T,Caught);
     const float Release=Beat(T,5.f,5.43f,5.67f,6.58f)*(Caught ? 1.f:.44f);
     PosadkaFace::Cue C;
-    C.Tension=.45f+.19f*Seek+.13f*Tap(T)+.36f*Hold+.18f*Jolt-.25f*Release;
-    C.Brow=-.32f+.46f*Beat(T,1.68f,2.12f,2.52f,3.28f)-.43f*Hold-.21f*Jolt+.22f*Release;
+    C.Tension=.45f+.19f*Seek+.13f*Tap(T)+.36f*Hold+.18f*Jolt-.25f*Release+.12f*Reflex;
+    C.Brow=-.32f+.46f*Beat(T,1.68f,2.12f,2.52f,3.28f)-.43f*Hold-.21f*Jolt+.22f*Release-.13f*Reflex;
     C.Squint=.29f-.17f*Seek+.30f*Hold+.17f*Jolt+.14f*Release;
     C.Jaw=.042f*(1.f-Hold)+.25f*Release;
     C.Round=.21f*Release;
@@ -125,8 +136,11 @@ inline float Pose(float Seconds,bool Caught,const PosadkaGait::Library& Gait,
         Turn(I+2,-.195f-1.06f*Bend-.245f+.044f*Hold,Angle*1.66f);
     }
     if (!Gait.Keyframe(.94f,Q,Bones)) Gait.Sample(0,0,0,0,0,0,2,Bones);
-    Arm(Bones,true,{.14f,1.084f,.276f+.007f*Breath+.002f*Appeal+.018f*Hold+.019f*Kick},
-        {-.98f,-.37f,-.063f},{0,0,1},Riding ? .944f-.856f*Relax:.082f+.226f*Hold);
+    const float Lag=Riding ? 0.f:Recoil(T,Caught);
+    const float Reflex=Riding ? 0.f:Flinch(T,Caught);
+    const float PalmHeight=.276f+.007f*Breath+.002f*Appeal+.018f*Hold+.019f*Kick;
+    Arm(Bones,true,{.14f,1.084f-.012f*Lag,PalmHeight+.006f*Reflex},
+        {-.98f,-.37f,-.063f},{0,0,1},Riding ? .944f-.856f*Relax:.082f+.226f*Hold+.17f*Reflex);
     Arm(Bones,false,{-.285f+.011f*Lift-.04877f*Tap(T),.88f+.015f*Lift+.033f*Kick,
         -.01f+.064f*Lift+.064f*Kick+.020f*Hold},{-.05f-.245f*Lift-.314f*Tap(T),-1,.04f+.23f*Lift},{1,0,0},.19f+.69f*Lift+.4f*Hold);
     // В UE (+X, +Y, +Z) = (левая рука, ноги, лицо). Глаза остаются
@@ -148,7 +162,8 @@ inline float Pose(float Seconds,bool Caught,const PosadkaGait::Library& Gait,
     Layer.EyePitch=Cue.Pitch;
     Layer.Gaze(Avatar,Bones,2.f);
     if (Riding) return PosadkaRig::Blink(ClockTime);
-    return Beat(T,-.1f,0,.04f,.34f)+Beat(T,1.58f,1.64f,1.67f,1.8f)+
+    const float Closed=Beat(T,-.1f,0,.04f,.34f)+Beat(T,1.58f,1.64f,1.67f,1.8f)+
         Beat(T,3.45f,3.514f,3.69f,3.98f)+Beat(T,5.08f,5.21f,5.39f,5.9f)*(Caught ? 1.f:.45f);
+    return Closed+(1.f-Closed)*Reflex;
 }
 }

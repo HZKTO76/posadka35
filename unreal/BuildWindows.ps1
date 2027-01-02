@@ -30,10 +30,36 @@ $Game = Join-Path $Root 'Posadka35'
 $Exe = Join-Path $Root 'Posadka35.exe'
 $Binary = Join-Path $Game 'Binaries/Win64/Posadka35.exe'
 $Paks = Join-Path $Game 'Content/Paks'
+# The packaged probes launch the inner binary. Also inspect the bootstrap
+# the player starts. Read only the PE headers, even for multi-GB builds.
+# https://learn.microsoft.com/windows/win32/debug/pe-format
+function Test-PosadkaWin64Image([string]$Path) {
+    $Reader = [IO.BinaryReader]::new([IO.File]::OpenRead($Path))
+    try {
+        $Stream = $Reader.BaseStream
+        if ($Stream.Length -lt 64 -or $Reader.ReadUInt16() -ne 0x5a4d) { return $false }
+        $Stream.Position = 0x3c
+        $Offset = [long]$Reader.ReadUInt32()
+        if ($Offset -lt 64 -or $Offset + 24 -gt $Stream.Length) { return $false }
+        $Stream.Position = $Offset
+        # PE signature, AMD64 machine, COFF section count.
+        if ($Reader.ReadUInt32() -ne 0x4550 -or $Reader.ReadUInt16() -ne 0x8664) { return $false }
+        $Sections = $Reader.ReadUInt16()
+        $Stream.Position = $Offset + 20
+        $Optional = $Reader.ReadUInt16()
+        $Flags = $Reader.ReadUInt16()
+        # Complete PE32+ header and section table, executable image, not a DLL.
+        return ($Sections -gt 0 -and $Optional -ge 112 -and
+            $Offset + 24 + $Optional + 40 * $Sections -le $Stream.Length -and
+            ($Flags -band 0x2002) -eq 2 -and $Reader.ReadUInt16() -eq 0x20b)
+    } finally { $Reader.Dispose() }
+}
+
 foreach ($File in @($Exe,$Binary)) {
     if (-not (Test-Path -LiteralPath $File -PathType Leaf) -or (Get-Item -LiteralPath $File).Length -eq 0) {
         throw "Missing executable: $File"
     }
+    if (-not (Test-PosadkaWin64Image $File)) { throw "Invalid Win64 executable header: $File" }
 }
 foreach ($Ext in @('pak','utoc','ucas')) {
     $Containers = @(Get-ChildItem -LiteralPath $Paks -Filter "*.$Ext" -File | Where-Object { $_.Length -gt 0 })

@@ -1,0 +1,6 @@
+30 Hz miss: wrist mm +12.000 / -5.760, peak mm/s 165.06, blink 1.000
+30 Hz caught: wrist mm +0.000 / -0.000, peak mm/s 23.13, blink 1.000
+60 Hz miss: wrist mm +12.000 / -5.760, peak mm/s 181.16, blink 1.000
+60 Hz caught: wrist mm +0.000 / -0.000, peak mm/s 23.15, blink 1.000
+120 Hz miss: wrist mm +12.000 / -5.760, peak mm/s 185.96, blink 1.000
+120 Hz caught: wrist mm +0.000 / -0.000, peak mm/s 23.16, blink 1.000

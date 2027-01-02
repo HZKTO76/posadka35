@@ -7,11 +7,12 @@ namespace PosadkaChapters
 struct EarlyChoice
 {
     int Pick=0;
-    bool Use=false;
-    constexpr EarlyChoice(bool First,bool Second,bool Third,bool Confirm)
+    bool Use=false,Retry=false;
+    constexpr EarlyChoice(bool First,bool Second,bool Third,bool Confirm,bool Replay=false,bool Blocked=false)
     {
-        if (int(First)+int(Second)+int(Third)+int(Confirm)!=1) return;
+        if (Blocked || int(First)+int(Second)+int(Third)+int(Confirm)+int(Replay)!=1) return;
         Use=Confirm;
+        Retry=Replay;
         Pick=First ? 1:Second ? 2:Third ? 3:0;
     }
 };

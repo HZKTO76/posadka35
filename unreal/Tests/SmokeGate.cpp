@@ -133,7 +133,13 @@ void Shoot(const fs::path& Out)
         {
             if (I<12*Hz/10) {V.Now=Step::Listen; V.T=double(I)/Hz;}
             else if (I<23*Hz/10) {V.Now=Step::Hold;V.T=double(I-12*Hz/10)/Hz;}
-            else {V.Now=Step::Swing;V.T=double(I-23*Hz/10)/Hz;V.Outcome=3;}
+            else
+            {
+                if (V.Now!=Step::Swing) V.Start(Step::Swing);
+                V.T=double(I-23*Hz/10)/Hz;
+                V.Outcome=3;
+                if (V.T<=.12) assert(V.Roll()==-26.);
+            }
             const auto C=V.Frame();
             assert(V.Insert() && C.X>=58. && C.Z>=115. && C.Fov>40. && C.Fov<80.);
             assert(V.Roll()>=-26. && V.Roll()<=0. && V.Angle()>=-98. && V.Angle()<=0.);
