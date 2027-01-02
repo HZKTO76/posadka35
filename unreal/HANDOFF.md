@@ -1,5 +1,7 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
+[№51, передача наушников и проверка Win64](Docs/Handoff/StudioHeadphones.md) · [Три секунды в Blender со звуком](Docs/Handoff/StudioHeadphones/handoff.mp4)
+
 [От договора до аванса, №49–52](Docs/Handoff/StudioTrip.md) · [8 секунд с озвучкой в Blender](Docs/Handoff/StudioTrip/contract.mp4) · [969 остановок](Docs/Handoff/StudioTrip/studio-trip.csv). Для теста с №49 в пакет добавлен `Play-Studio.cmd`. Реальный клиент Win64 ещё предстоит собрать.
 
 [От переезда до двух подписей, №46–48](Docs/Handoff/OpenAirTrip.md) · [8 с со звуком вне UE](Docs/Handoff/OpenAirTrip/beat.mp4) · [912 проверок журнала](Docs/Handoff/OpenAirTrip/stops.csv). Девять прохождений до входа в №49, сохранён выбор обоих героев. Дальше провести Утюга через договор с Антоном и проверить последствия в студии на тех же профилях. Win64 остаётся без проверки на Windows.
