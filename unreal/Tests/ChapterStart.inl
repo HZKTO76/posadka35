@@ -80,7 +80,10 @@ void CheckChapterStart(const fs::path& Root)
         assert(ReadChapters(After) && After==Again.ChapterDisk);
     }
     // Real packaged launch flow, simulated actors and viewport.
-    for (int Fault=0;Fault<=46;++Fault)
+    FPaths::Root=(Root/"prologue-1").string();
+    std::string Prior;
+    assert(ReadChapters(Prior) && !Prior.empty());
+    for (int Fault=0;Fault<=60;++Fault)
     {
         APosadkaMode M;
         M.bChapterProbe=M.bLeadPending=true;
@@ -135,17 +138,42 @@ void CheckChapterStart(const fs::path& Root)
             if (Calls==2856 && Fault==44) M.Motel.Suite.Reply=2;
             if (Calls==2901 && Fault==45) M.Motel.Suite.Cut(PosadkaSuite::Phase::Review);
             if (Calls==2988 && Fault==46) M.Car->HidePilot=true;
-            assert(Calls<=2988);
+            if (Calls>2988)
+            {
+                using P=PosadkaApron::Phase;
+                auto& V=M.Motel.Apron;
+                const int Frame=Calls-2989;
+                assert(M.ApronProbeFrame==Frame);
+                if (Frame==0 && Fault==47) M.Stage=false;
+                if (Frame==13 && Fault==48) V.T=.8;
+                if (Frame==48 && Fault==49) M.Camera=false;
+                if (Frame==71 && Fault==50) V.Mute=2;
+                if (Frame==72 && Fault==51) V.RunoutSeconds=0.;
+                if (Frame==220 && Fault==52) V.Mute=2;
+                if (Frame==340 && Fault==53) M.Auto.DriverSeat.Partner=true;
+                if (Frame==504 && Fault==54) V.Mechanic=false;
+                if (Frame==517 && Fault==55) V.Side=2;
+                if (Frame==577 && Fault==56) V.Guided=false;
+                if (Frame==591 && Fault==57) V.City=false;
+                if (Frame==721 && Fault==58) V.Cut(P::Choose);
+                if (Frame==865 && Fault==59) V.Heard=true;
+                if (Frame==1152 && Fault==60) M.Car->HidePilot=true;
+                if (!Fault && Frame==1152)
+                    assert((M.ApronCues==std::vector<P>{P::Signal,P::Cut,P::Turn,P::Call}));
+            }
+            assert(Calls<=4141);
         } while (!M.TickChapterProbe());
-        assert(M.Error.IsEmpty()==(Fault==0));
+        std::string After;
+        assert(ReadChapters(After) && After==Prior);
+        assert(M.Error.IsEmpty()==(Fault==0) && M.ApronCues.empty() && !M.ApronOrder.Active());
         assert(!M.Lives && !M.Cafe.Open && !M.Motel.Active() && M.Car->Ticking && M.ChapterDisk.empty());
         if (!Fault)
-            assert(Calls==2988 && M.SuiteProbeFrame==432 && M.CourtesyProbeFrame==480 && M.AdvanceProbeFrame==360 && M.StudioProbeFrame==156 && M.ChapterProbeCuts==63 && M.EncoreProbeCuts==127 && M.Chapters.Book.Page==1 &&
+            assert(Calls==4141 && M.ApronProbeFrame==1153 && M.SuiteProbeFrame==432 && M.CourtesyProbeFrame==480 && M.AdvanceProbeFrame==360 && M.StudioProbeFrame==156 && M.ChapterProbeCuts==63 && M.EncoreProbeCuts==127 && M.Chapters.Book.Page==1 &&
                    M.Car->Pilot->HasRole(false) && M.User.View==M.Car);
         else if (Fault>=11) assert(M.Chapters.Book.Page==1 && !M.Remix.Open() && !M.FirstRoom);
         else assert(!M.Chapters.Book.Page);
     }
     FPaths::Root=Old;
-    std::puts("Packaged probe mock: 6 cafe and 7 garage shots, studio handoff, pawn receipt, guard rescue, hotel knocks, 46 failures, no profile writes");
+    std::puts("Packaged probe mock: 6 cafe and 7 garage shots, studio handoff, pawn receipt, guard rescue, hotel knocks, apron signal and call (1153 frames), 60 failures, no profile writes");
     std::printf("Prologue: %d runs, 30/60/120 Hz, driver, QTE, failed handover, replay, saves OK\n",Count);
 }
