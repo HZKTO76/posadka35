@@ -16,6 +16,7 @@ namespace Action
 struct Move
 {
     float Startle=0,Shield=0,Duck=0,Look=0,Point=0,Pivot=0,Walk=0,Run=0,Cm=0;
+    float Eyes=0,Chest=0,Accent=0;
     Move(const Take& V,bool Friend)
     {
         using PosadkaFace::Beat;
@@ -39,9 +40,17 @@ struct Move
             Duck=.20f+.52f*Beat(R,0,.24f,.44f,1.17f)+.22f*Ramp(R,.48f,1.25f);
             break;
         case Phase::Decide:
+        {
             Duck=.2f-.16f*Ramp(R,0,.85f);
-            Look=Beat(R,.17f,.65f,1.87f,2.35f);
+            // «Брат, а Данк?» Утюг ищет глаза Царёва. Тот отвечает
+            // взглядом с задержкой. Шея опережает плечи, глаза — шею.
+            const float D=T-(Friend ? 0.f:.105f);
+            Eyes=Beat(D,.08f,.23f,1.84f,2.12f);
+            Look=Beat(D,.16f,.61f,1.91f,2.36f);
+            Chest=Beat(D,.23f,.69f,1.98f,2.43f);
+            Accent=Friend ? Beat(T,.56f,.74f,.80f,1.07f):Beat(T,1.21f,1.42f,1.48f,1.78f);
             break;
+        }
         case Phase::Signal:
             Point=Friend ? 0.f:Beat(T,.04f,.44f,.73f,float(V.Cue()-.22));
             Look=Beat(T,.02f,.31f,.68f,1.04f);
@@ -124,8 +133,16 @@ inline PosadkaFace::Cue Face(const Take& V,bool Friend)
         (V.Now==Phase::Decide ? .13f*M.Look:0.f));
     C.Brow=(Friend ? -.56f:-.41f)-.32f*M.Duck+.45f*M.Startle+(Speaking ? .25f:-.12f)*M.Look;
     C.Squint=.13f+.62f*M.Startle+.16f*M.Shield+.059f*M.Duck;
-    C.Glance=Sign*(.08f+.30f*M.Look-.07f*M.Startle)+.035f*std::sin(float(std::fmod(V.Clock,2512.))*2.6f);
+    const float Scan=.035f*std::sin(float(std::fmod(V.Clock,2512.))*2.6f);
+    C.Glance=Sign*(.08f+.30f*M.Look-.07f*M.Startle)+Scan;
     C.Pitch=-.045f-.16f*M.Startle-.13f*M.Duck+.04f*M.Look-.29f*Gate;
+    if (V.Now==Phase::Decide)
+    {
+        C.Brow+=(Friend ? .26f:-.12f)*M.Accent;
+        const float Fix=(Friend ? .358f:-.289f)+.014f*std::sin(5.f*T);
+        C.Glance=(Sign*.08f+Scan)*(1.f-M.Eyes)+Fix*M.Eyes;
+        C.Pitch+=((Friend ? .009f:.056f)+(Friend ? .046f:-.062f)*M.Accent)*M.Look;
+    }
     if (Speaking && *V.Line())
     {
         const bool Long=V.Now==Phase::Alarm || V.Now==Phase::Decide || V.Now==Phase::Clear;
@@ -150,6 +167,13 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     P.Shoulders=Sign*(.18f*M.Look-.14f*M.Shield)+.18f*M.Point;
     Layer.EyeYaw=C.Glance;
     Layer.EyePitch=C.Pitch;
+    if (V.Now==Phase::Decide)
+    {
+        // В плане 75 актёры стоят уступом. До линии глаз партнёра
+        // Утюгу нужно развернуться на ~96°, Царёву — только на ~68°.
+        P.Turn=(Friend ? .90f:-.60f)*M.Look;
+        P.Shoulders=(Friend ? .42f:-.30f)*M.Chest;
+    }
     const float Stride=M.Cm/PosadkaGait::Library::StrideCm(.38f);
     Gait.Sample(Clock,Stride,M.Walk,M.Run,0.f,0.f,2.f,Bones,&P);
     PosadkaCrouch::Lower(Bones,Friend,M.Duck,.227f,.134f);
@@ -167,7 +191,29 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
     }
     if (M.Point>0)
         Reach(Bones,-1,{-.32f,1.33f,.43f},{-.90f,.17f,.39f},{0,.93f,-.20f},M.Point,.16f);
-    Layer.Gaze(Rig,Bones,2.f);
+    if (V.Now==Phase::Decide && M.Look>0.f)
+    {
+        // Кивок не уводит глаза с лица собеседника на пол. Учитываем
+        // фактический наклон головы после дыхания P35G и наклона от пояса.
+        const auto Head=PosadkaFirst::Get(Bones,4);
+        const auto Aim=Head.Rotate({-std::sin(C.Glance),0,std::cos(C.Glance)});
+        Layer.EyePitch+=(-std::atan2(Aim.Y,Head.M[5])-C.Pitch)*M.Look;
+    }
+    // При встрече глаз приглушаем случайные саккады, при ожидании
+    // выбора возвращаем их. Моргание живёт по прежним часам.
+    if (M.Eyes>0.f && M.Eyes<1.f)
+    {
+        float Idle[27*12]{};
+        Layer.Gaze(Rig,Idle,2.f);
+        Layer.Clock=0.f;
+        Layer.Gaze(Rig,Bones,2.f);
+        PosadkaReunion::Gesture::BlendEyes(Rig,Idle,Bones,M.Eyes);
+    }
+    else
+    {
+        if (M.Eyes==1.f) Layer.Clock=0.f;
+        Layer.Gaze(Rig,Bones,2.f);
+    }
     return std::max(Layer.Closed,.71f*M.Startle);
 }
 }
