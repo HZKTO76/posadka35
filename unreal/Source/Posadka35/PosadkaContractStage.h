@@ -25,9 +25,16 @@ inline Shot Camera(const Take& V)
     {
         return Shot{{X-14.+K*3.,Y,140.-K*2.},{X,Y,Z},Fov,Cut};
     };
-    const auto Utug=[](double K)
+    const auto Utug=[&](double K)
     {
-        return Shot{{115.-K*12.,11.+K*3.,157.+K*4.},{7.,42.,160.},42.,257};
+        // Сохраняем место для подбородка, пока взгляд следует за строками.
+        double Down=0.;
+        if (V.Now==Phase::Answer)
+            Down=!I ? Ease((V.T-.21)/.75)*(1.-Ease((V.T-1.31)/.68)):
+                V.Pair() ? 1.:1.-Ease((V.T-5.34)/.81);
+        else if (V.Now==Phase::Case || V.Now==Phase::Tape || V.Now==Phase::Seal)
+            Down=1.-Ease((V.T-1.73)/.96);
+        return Shot{{115.-K*12.,11.+K*3.,157.+K*4.},{7.,42.,160.-10.5*Down},48.,257};
     };
     const auto Side=[](double K)
     {
@@ -63,16 +70,7 @@ inline Shot Camera(const Take& V)
     case Phase::Answer:
         // В кадре каждый раз уже подписанная строка. Не показываем
         // появление чернил без кончика ручки или подпись за товарища.
-        if (!I)
-        {
-            // Утюг склоняется над договором. Оператор заранее даёт запас
-            // снизу и сопровождает кивок, сохраняя лицо в кадре до склейки.
-            auto Reply=Utug(U);
-            const double Down=Ease((V.T-.21)/.75)*(1.-Ease((V.T-1.31)/.68));
-            Reply.Target.Z-=10.5*Down;
-            Reply.Fov=48.;
-            return Reply;
-        }
+        if (!I) return Utug(U);
         if (I==4) return V.Pair() ? Shot{{192.+19.*U,42.+18.*U,168.},{0.,-1.,146.},64.,271}:Side(U);
         if (V.T<4.6)
         {

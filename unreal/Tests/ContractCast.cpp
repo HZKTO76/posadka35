@@ -115,7 +115,7 @@ void Visit(const PosadkaStarlet::Night& N,const StarletReview::Cast& R,bool Frie
     if ((C.Cut==256 || C.Cut==257 || C.Cut==264 || C.Cut==266) ? Friend:
          C.Cut==268 ? !Friend:C.Cut==267 || C.Cut==271)
     {
-        if (C.Cut==257 && V.Now==Phase::Answer && !V.Part())
+        if (C.Cut==257)
         {
             // Крупный план. Оставляем место ниже рта вдоль оси головы
             // и проверяем обе стороны лица при наклоне к строке.
