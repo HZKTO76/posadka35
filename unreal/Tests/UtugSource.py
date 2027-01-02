@@ -116,10 +116,10 @@ def check(out, sources=SRC):
     x, y, z = p.T
     vent = (abs(x) < .045) & (z < -.066)
     front = (abs(x) < .065) & (y < .94) & (z > .126)
-    region = (hem & (vent | front) & (y > .79)) | np.isin(i, [13597, 9658])
-    np.testing.assert_array_equal(actual[[13597, 9658], 2], [1329, 1242])
+    region = (hem & (vent | front) & (y > .79)) | np.isin(i, [13597, 9658, 9659, 9665])
+    np.testing.assert_array_equal(actual[[13597, 9658, 9659, 9665], 2], [1329, 1242, 1247, 1252])
     np.testing.assert_array_equal(p[~(allowed | region)], body['p'][~(allowed | region)])
-    if delta[coat].max() > .018 or np.count_nonzero(delta[coat]) != 281:
+    if delta[coat].max() > .018 or np.count_nonzero(delta[coat]) != 283:
         raise ValueError('Unexpected jacket fit')
     np.testing.assert_array_equal(actual[[13381, 13382, 9569, 13248]], [
         [-54, 6769, -1064], [-52, 6768, -1063], [-224, 6576, 1244], [-222, 6531, 1243]])

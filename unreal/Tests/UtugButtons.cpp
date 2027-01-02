@@ -1,5 +1,5 @@
 // UtugButtons DATA UTUG [--measure]. Та же походка, руление и 14 планов №37, что в UtugSeam.
-// В каждой позе измеряем обе пуговицы и все дубли по швам UV.
+// В каждой позе проверяем ткань, обе пуговицы и все дубли по швам UV.
 #define P35_SEAM_LIBRARY
 #include "UtugSeam.cpp"
 
@@ -24,7 +24,8 @@ struct Buttons
     std::vector<Patch> Parts;
     std::vector<int> Disk[2],Weld;
     std::vector<Pair> Pairs[2];
-    int Probes=0,Frames=0,CapHits=0,SelfHits=0,Flips=0,BackHits=0;
+    int Probes=0,Frames=0,CapHits=0,SelfHits=0,Flips=0,BackHits=0,ClothHits=0,Pierced=0;
+    std::map<std::pair<int,int>,int> Hits;
     float Error[2]{},Separation=1.e6f;
 
     // Индексы всей сетки Body, включая разрезы UV вдали от основной группы.
@@ -52,11 +53,11 @@ struct Buttons
         }
         if (std::count(Cap.begin(),Cap.end(),true)!=157) throw std::runtime_error("Button cap topology");
         std::map<std::array<float,3>,int> Nodes;
-        for (int I=0;I<int(V.size());++I) if (Which(I)>=0)
+        for (int I=6985;I<13738;++I)
         {
             const auto At=V[I].P;
             Weld[I]=Nodes.emplace(std::array<float,3>{At.X,At.Y,At.Z},I).first->second;
-            Disk[Which(I)].push_back(I);
+            if (Which(I)>=0) Disk[Which(I)].push_back(I);
         }
         for (int D:{0,1})
             for (int A:Disk[D]) for (int B:Disk[D]) if (A<B)
@@ -101,7 +102,7 @@ struct Buttons
         for (int I:Disk[1]) Bottom=std::min(Bottom,X[I].Dot(Axis));
         Separation=std::min(Separation,10.f*(Bottom-Top));
 
-        int Turned=0,Cap=0,Back=0,Self=0;
+        int Turned=0,Cap=0,Back=0,Self=0,Fabric=0;
         const auto Tri=[&](const Face& F){return Triangle{X[F.A],X[F.B],X[F.C]};};
         for (auto& S:Parts)
         {
@@ -115,9 +116,10 @@ struct Buttons
         for (auto I=Parts.begin();I!=Parts.end();++I)
             for (auto J=I+1;J!=Parts.end() && J->Bounds.Lo.X<=I->Bounds.Hi.X;++J)
             {
-                if ((I->Layer<0 && J->Layer<0) || !I->Bounds.Overlap(J->Bounds)) continue;
+                if (!I->Bounds.Overlap(J->Bounds)) continue;
+                const bool BothCloth=I->Layer<0 && J->Layer<0;
                 const bool Inside=I->Layer>=0 && J->Layer>=0;
-                if (Inside)
+                if (Inside || BothCloth)
                 {
                     const auto& A=I->F;
                     const auto& B=J->F;
@@ -128,21 +130,34 @@ struct Buttons
                     if (Shared(A.A) || Shared(A.B) || Shared(A.C)) continue;
                 }
                 if (!Suit::Pierce(Tri(I->F),Tri(J->F))) continue;
-                if (Inside) ++Self;
+                if (BothCloth)
+                {
+                    ++Fabric;
+                    ++Hits[std::minmax(I->F.Id,J->F.Id)];
+                }
+                else if (Inside) ++Self;
                 else if (std::max(I->Layer,J->Layer)%2) ++Cap;
                 else ++Back; // Тыльная сторона пришита к ткани.
             }
+        ClothHits=std::max(ClothHits,Fabric);
+        Pierced+=Fabric>0;
         Flips=std::max(Flips,Turned);
         CapHits=std::max(CapHits,Cap);
         BackHits=std::max(BackHits,Back);
         SelfHits=std::max(SelfHits,Self);
     }
-    bool Report(int Hz,const char* Name,bool) const
+    bool Report(int Hz,const char* Name,bool Measure) const
     {
-        std::printf("%d,%s,%d,%.6f,%.6f,%d,%d,%d,%d,%.4f\n",Hz,Name,Frames,Error[0],Error[1],Flips,
-                    CapHits,SelfHits,BackHits,Separation);
+        if (Measure && Pierced)
+        {
+            std::fprintf(stderr,"%d %s",Hz,Name);
+            for (auto [Ids,N]:Hits) std::fprintf(stderr," %d/%d:%d",Ids.first,Ids.second,N);
+            std::fputc('\n',stderr);
+        }
+        std::printf("%d,%s,%d,%.6f,%.6f,%d,%d,%d,%d,%.4f,%d,%d\n",Hz,Name,Frames,Error[0],Error[1],Flips,
+                    CapHits,SelfHits,BackHits,Separation,Pierced,ClothHits);
         return Frames>0 && std::max(Error[0],Error[1])<.002f && Separation>0.f &&
-               !Flips && !CapHits && !SelfHits;
+               !Flips && !CapHits && !SelfHits && !Pierced;
     }
 };
 }
@@ -157,6 +172,6 @@ int main(int argc,char** argv)
     Read(Pilot,std::filesystem::path(argv[2])/"runtime/utug.rig");
     if (!G.SupportsFootIK()) return 2;
     Suit Mesh(Pilot,true);
-    std::puts("hz,phase,frames,lower_error_mm,upper_error_mm,max_flips,max_cap_pairs,max_self_pairs,max_back_pairs,min_axis_gap_mm");
+    std::puts("hz,phase,frames,lower_error_mm,upper_error_mm,max_flips,max_cap_pairs,max_self_pairs,max_back_pairs,min_axis_gap_mm,cloth_frames,max_cloth_pairs");
     return RunSeam<Buttons>(Mesh,G,Pilot,Measure);
 }

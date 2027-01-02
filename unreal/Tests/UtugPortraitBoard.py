@@ -79,8 +79,11 @@ def compare_suit(before, after):
             x, y, z = struct.unpack_from('<fff', old, u)
             check(old[u+40:u+52] == new[u+40:u+52], 'jacket UV or colour')
             if y >= 1.06:
-                check(i in (13594, 13596, 13597, 13598, 13697) and old[u+52:u+60] == new[u+52:u+60],
-                      'lapel fold')
+                # Only the lapel tip moves. The five neighbours change
+                # shading frames, including the top of the inner facing.
+                check(i in (9685, 13594, 13596, 13597, 13598, 13697)
+                      and (i == 13597 or old[u:u+12] == new[u:u+12])
+                      and old[u+52:u+60] == new[u+52:u+60], 'lapel fold')
             if old[u:u+40] != new[u:u+40]:
                 check(.79 < y and abs(x) < .09 and (z < -.04 or z > .09), 'jacket surface')
             continue

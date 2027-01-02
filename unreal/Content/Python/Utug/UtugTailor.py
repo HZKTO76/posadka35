@@ -126,9 +126,9 @@ def _jacket(body):
     posed = (np.rint(q*8.)/8000.).astype('<f4')
     # Two returns of the front seam. Lift the tiny lapel fold away from
     # its facing and recess the underlap where the waist flexes in a run.
-    lapel, underlap = weld[np.array([13597, 9658])-END]
-    posed[lapel, 2] = 1329/8000.  # 165.500 -> 166.125 mm
-    posed[underlap, 2] = 1242/8000.  # 156.375 -> 155.250 mm
+    returns = weld[np.array([13597, 9658, 9659, 9665])-END]
+    # Offsets in steps of 1/8 mm on the original packing grid.
+    posed[returns, 2] = (np.rint(posed[returns, 2]*8000.) + [5, -9, -12, -12])/8000.
     update, normals = _surface(points, posed, tri, weld)
     body['positions'][ids] = posed[weld]
     body['normals'][ids[update]] = normals[weld[update]]
