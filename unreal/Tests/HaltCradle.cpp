@@ -1,9 +1,11 @@
 // №79. До подъёма, на отходе за врачом и после Tab. Из unreal/
 // c++ -std=c++20 -O2 -UNDEBUG -I Source/Posadka35 Tests/HaltCradle.cpp -o /tmp/cradle
 // /tmp/cradle <PosadkaData> <UtugData> > cradle.csv
-// Для сравнения добавить -I <исходный PosadkaHaltStage.h> первым и -DP35_CRADLE_BASELINE.
+// Для сравнения добавить -I <каталог с PosadkaHaltStage.h и PosadkaHaltPaper.h> первым
+// и -DP35_CRADLE_BASELINE. Для проверки двух касаний добавить аргумент --taps.
 #define P35_HALT_PAPER_LIBRARY
 #include "HaltPaperHands.cpp"
+#include <string_view>
 
 namespace
 {
@@ -201,16 +203,68 @@ void Run(const Gait& G,const Props& Set,Sleeve& T,Sleeve& U,int Hz)
         Check(G,Set,T,U,V,Hz,Choice==1 ? "retry_2":"retry_1",2*Hz+1,3-Choice);
     }
 }
+
+// Вариант со звонком. Проверяем каждый удар отдельно, в том числе
+// между соседними отсчётами типичных частот, и со сменой длительности кадра.
+void Taps(const Gait& G,const Props& Set,Sleeve& U,bool Caught,bool Vary)
+{
+    H::Take V;
+    V.Cut(H::Phase::Entry);
+    V.Called=true;
+    V.Pick=3;
+    constexpr double Cycle[]={1./30.,1./91.,1./120.,1./53.,1./60.,1./77.};
+    int I=0;
+    const auto Next=[&](){return Cycle[I++%std::size(Cycle)];};
+    for (int J=0;J<30*120 && V.Now!=H::Phase::Listen;++J)
+    {
+        const bool E=Caught && V.Now==H::Phase::Lift && V.T>=1.20;
+        V.Advance(Vary ? Next():1./60.,0,E);
+    }
+    assert(V.Now==H::Phase::Listen && V.Caught==Caught);
+    if (!Vary) V.Advance(.96,0,false);
+    Row Touches[2];
+    int Samples[2]{};
+    U.Prior={};
+    while (V.Now==H::Phase::Listen && V.T<1.68-1.e-6)
+    {
+        if (V.T>=.96-1.e-6)
+        {
+            const int K=V.T>=1.29;
+            // Здесь измеряем только расстояния между сетками.
+            U.Pose(V,G,0);
+            auto& R=Touches[K];
+            R.Check(U.Relative(V,H::Knuckle),Set.Fingers,V.T);
+            ++Samples[K];
+        }
+        V.Advance(Vary ? Next():.001,0,false);
+    }
+    for (int K:{0,1})
+    {
+        const auto& R=Touches[K];
+        const float GapMm=10.f*std::sqrt(R.Best.D);
+        std::printf("%s,%d,%d,%d,%.5f,%d\n",Vary ? "variable":"1ms",int(Caught),K+1,Samples[K],GapMm,R.Hits);
+#ifndef P35_CRADLE_BASELINE
+        assert(Samples[K]>0 && !R.Hits && GapMm>.15f && GapMm<1.2f);
+#endif
+    }
+}
 }
 int main(int argc,char** argv)
 {
-    if (argc!=3) return 2;
+    const bool TapMode=argc==4 && std::string_view(argv[3])=="--taps";
+    if (argc!=3 && !TapMode) return 2;
     Gait G;Model M[2];
     Read(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Read(M[0],std::filesystem::path(argv[1])/"runtime/hero.rig");
     Read(M[1],std::filesystem::path(argv[2])/"runtime/utug.rig");
     Sleeve T(M[0],false),U(M[1],true);
     const Props Set;
+    if (TapMode)
+    {
+        std::puts("dt,caught,tap,samples,min_mm,hits");
+        for (bool Hit:{false,true}) for (bool Vary:{false,true}) Taps(G,Set,U,Hit,Vary);
+        return 0;
+    }
     std::puts("hz,path,frames,wrist_deg,tip_m_s,t_coat_mm,t_coat_hits,u_coat_mm,u_coat_hits,"
               "t_fingers_mm,t_fingers_hits,u_fingers_mm,u_fingers_hits,arms_mm,arms_hits,t_self_mm,t_self_hits,u_self_mm,u_self_hits");
     for (int Hz:{30,60,120}) Run(G,Set,T,U,Hz);

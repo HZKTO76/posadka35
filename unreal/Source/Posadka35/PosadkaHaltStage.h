@@ -235,7 +235,9 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     if (Friend)
     {
         // Ладонь неподвижна до удара. В момент касания она чуть уступает.
-        Target.Z+=3.80+1.39*Pull(V)-1.07*Touch(V);
+        // В нижней точке двух касаний оставляем четверть миллиметра
+        // для округления координат сетки в мире.
+        Target.Z+=3.80+1.39*Pull(V)-1.045*Touch(V);
     }
     else Target.Z+=9.33-.70*Pull(V);
     auto Tip=PosadkaFirst::Local(Where(V,Friend),{float(Target.X),float(Target.Y),float(Target.Z)});

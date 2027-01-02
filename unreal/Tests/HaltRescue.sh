@@ -14,6 +14,7 @@ for part in Call Steps Clearance Door Sound PaperHands Cradle Ticket; do
     if [[ $part == Sound || $part == Door || $part == Ticket ]]; then args=(); fi
     "$out/Halt$part" "${args[@]}" > "$out/halt-${part,,}.csv"
 done
+"$out/HaltCradle" "$data" "$utug" --taps > "$out/halt-taps.csv"
 "${cc[@]}" -I"$src" Tests/HaltExport.cpp -o "$out/HaltExport"
 for plan in 1 2 3 4 5 6; do
     "$out/HaltExport" "$data" "$utug" "$out" "$plan" --cuts > "$out/plan$plan.csv"
@@ -36,6 +37,7 @@ if [[ ${ENTRY:-0} == 1 ]]; then
     done
     "${cc[@]}" -I"$old" -I"$src" Tests/HaltCradle.cpp -DP35_CRADLE_BASELINE -o "$old/base"
     "$old/base" "$data" "$utug" > "$out/cradle-before.csv"
+    "$old/base" "$data" "$utug" --taps > "$out/taps-before.csv"
     "${cc[@]}" -I"$old" -I"$src" Tests/HaltExitView.cpp -o "$out/pre"
     "${cc[@]}" -I"$src" Tests/HaltExitView.cpp -o "$out/post"
     show=("${BPY:-python3}" -B Tests/HaltExitView.py)
