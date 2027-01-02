@@ -1,6 +1,8 @@
 # Посадка 35 · Передача работ по Unreal Engine 5.6
 
-[№79 · Звонок и путь к двери](Docs/Handoff/HaltRescue.md) · [Монтаж, 382 КиБ](Docs/Handoff/HaltRescue/Scene.mp4) · [До и после, 442 КиБ](Docs/Handoff/HaltRescue/HaltExit.mp4) · [Водители](Docs/Handoff/HaltRescue/HaltCall.jpg). Сетки и позы проекта в Blender 4.3 вне UE. Дверь пока статична. Проход за порог и Win64 остаются на проверку.
+[№79 · Проход за порог](Docs/Handoff/HaltDoor.md) · [Монтаж, 249 КиБ](Docs/Handoff/HaltDoor/Scene.mp4) · [До и после, 491 КиБ](Docs/Handoff/HaltDoor/HaltExit.mp4). Поворот за стеной, подвижная дверь, шаги и речь в одной очереди. Стенды C++ и Blender вне UE. Дальше проверить стык планов с Рокко в №87 и клиент Win64.
+
+[№79 · Звонок и путь к двери](Docs/Handoff/HaltRescue.md) · [Монтаж, 382 КиБ](Docs/Handoff/HaltRescue/Scene.mp4) · [До и после, 442 КиБ](Docs/Handoff/HaltRescue/HaltExit.mp4) · [Водители](Docs/Handoff/HaltRescue/HaltCall.jpg). Сетки и позы проекта в Blender 4.3 вне UE. В этой версии дверь ещё статична. Продолжение в разделе про проход за порог.
 
 [Катсцены №78, 79 и 90](Docs/Handoff/SpoolActing.md) · [Клавиша, 71 КиБ](Docs/Handoff/SpoolActing/SpoolTap.mp4) · [Возврат к Антону](Docs/Handoff/SpoolActing/Halt.jpg) · [Билет](Docs/Handoff/SpoolActing/Ticket.jpg) · [Телефон](Docs/Handoff/SpoolActing/Pardon.jpg). Ветка codex/ue56-spool-acting, база #320. C++ и Blender вне UE. Дальше поставить звонок врачу и уход Царёва из будки, проверить в Win64 взгляд, кисти и рукава в игровом свете при 30, 60 и 120 Гц.
 

@@ -13,7 +13,7 @@ inline constexpr int FirstTapMs=1100,SecondTapMs=1470,TicketMs=300;
 inline int SpanMs(const Take& V)
 {
     if (V.Now==Phase::Lift) return LiftMs;
-    if (V.Now==Phase::Listen) return ListenMs;
+    if (V.Now==Phase::Listen) return int(V.Pause()*1000.+.5);
     return V.Waiting() ? LoopMs:V.Parts()*BeatMs;
 }
 
@@ -114,20 +114,62 @@ inline void Crossing(Pcm& Out,int Begin,int End)
         {
             const int When=Exit::Land(Back,I);
             if (When<Begin || When>=End) continue;
-            const double U=double(I)/Count,Far=Back ? 1.-U:U;
+            // На крыльце вес переносится с пятки на носок. Внутри
+            // шаг приближается к койке лишь после обратного порога.
+            const bool Outside=Back && I>=3 && I<=8;
+            const bool Pivot=Outside && (I==5 || I==6);
+            const double Far=Back ? std::min(1.,double(Count-I)/(Count-9)):double(I)/Count;
             const double Load=(I==1 || I==Count ? .53:.92)+.08*Noise(When);
             const double Pan=-.34+.84*Far+(I%2 ? -.037:.037);
-            const double Gain=Load*(1.-.58*Far);
+            const double Gain=Load*(1.-.58*Far)*(Pivot ? .64:Outside ? .84:1.);
             Place(Out,When-Begin,103,Pan,[=,Dust=Air{}](int N) mutable
             {
                 const double Sole=Soft(N,2*Ms)*Soft(103*Ms-N,31*Ms);
-                const double Board=std::sin(N*(.0107+.0012*Noise(When+3)))*std::exp(-N/1310.);
+                const double Board=std::sin(N*((Outside ? .0141:.0107)+.0012*Noise(When+3)))*std::exp(-N/1310.);
                 const double Rub=Dust.Band(Noise(N+When*59),.046,.69);
                 return Gain*Sole*(1140.*Board+2070.*Rub*(std::exp(-N/495.)+
-                    .40*std::exp(-std::abs(N-46*Ms)/370.)));
+                    (Pivot ? .92:.40)*std::exp(-std::abs(N-46*Ms)/(Pivot ? 1040.:370.))));
             });
         }
     }
+}
+
+// Трение в петле прерывистое. При замедлении падает высота скрипа,
+// заедание пальца слышно и при обратном ходе, с другого края.
+inline void Creak(Pcm& Out,int At,int Span,double Gain,double Hz,double Change)
+{
+    Place(Out,At,Span,.58,[=,Bearing=Air{},Drag=Air{},PhaseRad=0.](int N) mutable
+    {
+        const double White=Noise(At*71+N);
+        const double Stick=Drag.Band(White,.00031,.0036);
+        const double Speed=Hz+Change*N/(Span*Ms)+317.*Stick;
+        PhaseRad+=Cafe::Tau*Speed/Cafe::Rate;
+        const double Strain=std::sin(PhaseRad)+.37*std::sin(2.07*PhaseRad);
+        const double Pressure=Soft(N,21*Ms)*Soft(Span*Ms-N,67*Ms)*(.3+std::abs(Stick)*12.);
+        return Gain*Pressure*(412.*Strain+887.*Bearing.Band(White,.025,.21));
+    });
+}
+
+// Первое касание ручки, утапливание язычка, возврат пружины.
+// Два отдельных плана по обе стороны склейки на девятой секунде.
+inline void Door(Pcm& Out,bool Listening)
+{
+    if (!Listening)
+    {
+        Tap(Out,Exit::GripMs,.58,.16,227.);
+        Rustle(Out,Exit::GripMs,216,.58,.24);
+        Tap(Out,8220,.57,.23,491.,true);
+        Tap(Out,Exit::ReleaseMs,.57,.10,193.);
+        Tap(Out,8566,.57,.09,358.,true);
+        Creak(Out,8260,637,.74,317.,76.);
+        return;
+    }
+    constexpr int Cut=3*BeatMs;
+    Creak(Out,9020-Cut,200,.45,382.,-68.);
+    Creak(Out,11624-Cut,351,.42,301.,54.);
+    Creak(Out,12160-Cut,723,.68,401.,-116.);
+    Tap(Out,12950-Cut,.54,.34,107.);
+    Tap(Out,12973-Cut,.57,.15,527.,true);
 }
 
 // Слабое касание пальца. Кожа гасит удар за несколько миллисекунд.
@@ -179,13 +221,15 @@ inline std::vector<int16_t> Sound(const Take& V)
         {
             Detail::Tap(Out,BeatMs+918,.62,.26,148.);
             Detail::Crossing(Out,0,3*BeatMs);
-            Detail::Tap(Out,Exit::GripMs,.58,.34,227.);
-            Detail::Tap(Out,Exit::GripMs+29,.57,.14,491.,true);
-            Detail::Tap(Out,Exit::ReleaseMs,.57,.21,193.);
+            Detail::Door(Out,false);
         }
         break;
     case Phase::Listen:
-        if (V.Pick==1) Detail::Crossing(Out,3*BeatMs,3*BeatMs+ListenMs);
+        if (V.Pick==1)
+        {
+            Detail::Crossing(Out,3*BeatMs,3*BeatMs+Span);
+            Detail::Door(Out,true);
+        }
         if (V.Pick==3)
         {
             Detail::Touch(Out,FirstTapMs,1.);

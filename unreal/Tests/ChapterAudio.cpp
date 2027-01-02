@@ -2485,6 +2485,28 @@ int main()
         }
         Run.StopHaltSound();Run.StopHaltSound();
         assert(Device.Starts==Starts+7 && !Device.Playing && !Run.MasterRequests && !Run.HaltNotice.IsValid());
+        for (int Hz:{30,60,120})
+        {
+            V={};V.Pick=1;V.Done=true;V.Cut(P::Source);
+            Run.HaltSound();
+            auto Expected=X::Foley::Sound(V);
+            assert(Expected.size()==9000*96 && !Run.VoiceTail.End);
+            for (int I=0;I<9*Hz;++I)
+            {
+                const float Dt=Run.VoiceTail.Step(V.T,1.f/Hz);
+                assert(Dt==1.f/Hz);
+                V.Advance(Dt,0,false);
+            }
+            assert(V.Now==P::Listen && V.T<.000001);
+            const auto Rest=X::Foley::Sound(V);
+            assert(Rest.size()==6500*96);
+            Expected.insert(Expected.end(),Rest.begin(),Rest.end());
+            assert(Device.Playing && Device.Wave->Queued==Expected);
+            Run.StopHaltSound();
+            assert(!Device.Playing && !Run.HaltNotice.IsValid());
+        }
+        V.Cut(P::Source);V.T=8.99;V.Advance(.041,0,false);
+        assert(V.Now==P::Listen && std::abs(V.T-.031)<1.e-6);
     }
     {
         namespace X=PosadkaSpool;

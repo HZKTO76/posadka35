@@ -1,6 +1,6 @@
 // №79. Продольная ось тела от таза к изголовью. Сантиметры.
 #pragma once
-#include "PosadkaHaltRun.h"
+#include "PosadkaHaltDoor.h"
 #include "PosadkaFirstCamera.h"
 #include "PosadkaExpression.h"
 #include <array>
@@ -9,7 +9,7 @@
 namespace PosadkaHalt
 {
 using Site=PosadkaFirst::Point;
-enum Prop {Room,Cot,Ticket,Legs,Jacket,Knuckle,TearOff,Total};
+enum Prop {Room,Cot,Ticket,Legs,Jacket,Knuckle,TearOff,DoorLeaf,Lever,Total};
 inline float LocalTime(const Take& V){return float(std::clamp(V.T-Seconds*V.Part(),0.,Seconds));}
 inline double Pull(const Take& V)
 {
@@ -47,14 +47,21 @@ inline double PaperRock(const Take& V)
 }
 inline double Pitch(const Take& V,int I)
 {
+    if (I==Lever) return Exit::Door(Exit::Time(V)).Depress;
     if (I==Ticket || I==TearOff) return 4.5+1.1*PaperRock(V);
     if (I==Jacket) return Incline(V);
     if (I==Knuckle) return Incline(V)-20.-10.*Touch(V);
     return 0.;
 }
-inline double Turn(const Take&,int I){return I==Jacket || I==Knuckle ? -90.:0.;}
+inline double Turn(const Take& V,int I)
+{
+    if (I==Lever || I==DoorLeaf) return Exit::Door(Exit::Time(V)).Angle+(I==Lever ? 90.:0.);
+    return I==Jacket || I==Knuckle ? -90.:0.;
+}
 inline Site Place(const Take& V,int I)
 {
+    if (I==DoorLeaf) return Exit::Hinge;
+    if (I==Lever) return Exit::Door(Exit::Time(V)).Axis();
     if (I==Jacket) return {51.,7.,74.};
     if (I==Knuckle) return Shoulder(V,34.,-14.,19.);
     if (I==Ticket || I==TearOff)

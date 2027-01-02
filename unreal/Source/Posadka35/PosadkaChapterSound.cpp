@@ -775,10 +775,18 @@ void APosadkaMode::HaltSound()
         PlayChapterSignal(this,HaltNotice,PosadkaHalt::SpeakerCall::Signal(),0.,true);
         return;
     }
-    const auto Track=PosadkaHalt::Dialogue::Play(V);
+    auto Track=PosadkaHalt::Dialogue::Play(V);
     if (Track.empty()) {StopHaltSound();return;}
-    // Удар в ладонь привязан к жесту. На фазах без речи не ждём хвост дубля.
-    PlayChapterSignal(this,HaltNotice,Track,0.,true,V.Parts()>0);
+    if (V.WalkQueue())
+    {
+        // За последним словом Утюга сразу идут 6,5 с шагов без речи.
+        // Внутри очереди не надо останавливать дверь ради запаса на Stop.
+        auto Next=V;
+        Next.Cut(PosadkaHalt::Phase::Listen);
+        const auto Steps=PosadkaHalt::Foley::Sound(Next);
+        Track.insert(Track.end(),Steps.begin(),Steps.end());
+    }
+    PlayChapterSignal(this,HaltNotice,Track,0.,true,V.Parts()>0 && !V.WalkQueue());
 }
 
 void APosadkaMode::SpoolSound()

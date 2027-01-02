@@ -1,6 +1,7 @@
 // №79. Врач с дороги, два человека поднимают Антона с пола у койки.
 #pragma once
 #include "PosadkaHaltCues.h"
+#include "PosadkaHaltSteps.h"
 #include "PosadkaHaltCall.h"
 #include "PosadkaHaltRoad.h"
 #include "PosadkaChapters.h"
@@ -61,6 +62,7 @@ struct Take : Order
     static constexpr double FirstGap=1.,LastGap=1.7;
     static constexpr int WashSeconds=6;
     bool Active() const {return Now!=Phase::Idle;}
+    double Pause() const {return ListenSeconds+(Pick==1 ? Exit::ExtraMs*.001:0.);}
     bool Ready() const {return Now==Phase::Review;}
     bool Window() const {return Now==Phase::Lift && !Caught && T+1.e-6>=FirstGap && T+1.e-6<LastGap;}
     bool Waiting() const {return Now==Phase::Choice || Ready();}
@@ -79,6 +81,8 @@ struct Take : Order
     Word Say() const {return Say(Part());}
     bool Audible() const {return !Say().Silent;}
     bool HasSound() const {return Active();}
+    // Выход продолжается через смену субтитров без перезапуска шагов.
+    bool WalkQueue() const {return Pick==1 && Now==Phase::Source;}
     Order Progress() const {return {Called,Done,Done && Caught,Pick,Partner};}
     void Cut(Phase P){Now=P;T=0.;}
     void Begin(const Reading& B,const Order& O)
@@ -120,12 +124,18 @@ struct Take : Order
             if (Tab && !Digit && !E && !Called) {ReturnAt=Clock;Pick=0;Cut(Phase::Choice);}
             return;
         }
-        if (T+1.e-6<(Now==Phase::Lift ? LiftSeconds:Now==Phase::Listen ? ListenSeconds:Seconds*Parts())) return;
+        if (T+1.e-6<(Now==Phase::Lift ? LiftSeconds:Now==Phase::Listen ? Pause():Seconds*Parts())) return;
         switch (Now)
         {
         case Phase::Entry:Cut(Phase::Lift);break;
         case Phase::Lift:Done=true;Cut(Called ? Phase::Source:Phase::Choice);break;
-        case Phase::Source:Cut(Phase::Listen);break;
+        case Phase::Source:
+        {
+            const double Over=WalkQueue() ? std::max(0.,T-Seconds*Parts()):0.;
+            Cut(Phase::Listen);
+            T=Over;
+            break;
+        }
         case Phase::Listen:Cut(Phase::After);break;
         case Phase::After:Cut(Phase::Review);break;
         default:break;

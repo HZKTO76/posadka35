@@ -1,6 +1,6 @@
 // №79. Из unreal/: HaltClearance Content/PosadkaData [UTUG]
 // Расстояния в см от вершин одетого тела Царёва (слой Body, без лица и волос)
-// до треугольников кушетки и будки. Пол меряем отдельно от препятствий.
+// до сеток кушетки, будки, створки и рычага. Пол меряем отдельно от препятствий.
 // Дискретная проверка поз, без интерполяции между кадрами и через склейку.
 #include "PosadkaHaltBody.h"
 #include "PosadkaHaltStage.h"
@@ -10,6 +10,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <numbers>
 
 namespace
 {
@@ -62,7 +63,7 @@ struct Record
 
 // Близкие вершины из исходной позы проверяем группой. После скиннинга
 // каждый кадр строим их реальную границу независимо от разворота корпуса.
-using Patches=std::map<std::array<int,5>,std::vector<PosadkaRig::Vertex>>;
+using Patches=std::map<std::array<int,6>,std::vector<PosadkaRig::Vertex>>;
 Patches GroupByCell(const PosadkaRig::Model& Rig)
 {
     Patches Body;
@@ -71,12 +72,13 @@ Patches GroupByCell(const PosadkaRig::Model& Rig)
         const int K=U.Joint[std::max_element(U.Weight,U.Weight+4)-U.Weight];
         const int Group=K<5 ? 0:K<13 || K>=21 ? 1:2;
         const bool Hand=K==7 || K==8 || K==21 || K==23;
-        Body[{Group,Hand,int(std::floor(U.P.X*16)),int(std::floor(U.P.Y*16)),int(std::floor(U.P.Z*16))}].push_back(U);
+        const int Shoe=K==15 || K==16 ? 0:K==19 || K==20 ? 1:-1;
+        Body[{Group,Hand,Shoe,int(std::floor(U.P.X*16)),int(std::floor(U.P.Y*16)),int(std::floor(U.P.Z*16))}].push_back(U);
     }
     return Body;
 }
 
-// Один индекс для неподвижной сетки на все кадры и частоты.
+// Индексы строятся однажды в локальных координатах предметов.
 struct Surface
 {
     struct Node
@@ -139,14 +141,55 @@ struct Surface
         Nearest(Cell,Points,Best,Time,N.Right);
     }
 };
+struct Scene
+{
+    Surface Bed{X::Cot},Cabin{X::Room},Door{X::DoorLeaf},Lever{X::Lever};
+};
+
+// При положительном Pitch нос +X поднимается. Точки тела переносим
+// в систему предмета, для отчёта возвращаем их в сантиметры сцены.
+struct Frame
+{
+    Vec Center,Forward,Right,Up;
+    Frame(const X::Take& V,int Part)
+    {
+        const auto O=X::Place(V,Part);
+        Center={float(O.X),float(O.Y),float(O.Z)};
+        const double Y=X::Turn(V,Part)*std::numbers::pi/180.,P=X::Pitch(V,Part)*std::numbers::pi/180.;
+        const float C=float(std::cos(Y)),S=float(std::sin(Y)),A=float(std::cos(P)),B=float(std::sin(P));
+        Forward={C*A,S*A,B};
+        Right={-S,C,0};
+        Up={-C*B,-S*B,A};
+    }
+    Vec Local(Vec P) const
+    {
+        const Vec D=P-Center;
+        return {D.Dot(Forward),D.Dot(Right),D.Dot(Up)};
+    }
+    Vec World(Vec P) const {return Center+Forward*P.X+Right*P.Y+Up*P.Z;}
+};
+struct Cloud
+{
+    Box Cell;
+    std::vector<Vec> Points;
+    void Clear(){Cell={};Points.clear();}
+    void Add(Vec P){Cell.Add(P);Points.push_back(P);}
+    void Check(const Surface& Mesh,const Frame& Space,Record& Best,double T) const
+    {
+        Record Hit=Best;
+        Mesh.Nearest(Cell,Points,Hit,T);
+        if (Hit.Value<Best.Value) Best.Add(Hit.Value,T,Space.World(Hit.Position));
+    }
+};
 struct Pass
 {
-    Record Cot[3],Room[3],Sole;
+    Record Cot[3],Room[3],Leaf[3],Handle[3],Sole,Barrel;
     Record Hold,Loose{0.f};
-    int Frames=0,Contacts=0;
+    Record Floor[2],Threshold[2][2],Aperture[2],Hover{-1.e9f},Outside{-1.e9f};
+    int Frames=0,Contacts=0,Crossings=0;
     bool Clear=true;
     void Measure(const X::Take& V,const PosadkaRig::Model& Rig,const PosadkaGait::Library& Gait,
-                 const Surface& Bed,const Surface& Cabin,const Patches& Body)
+                 const Scene& Set,const Patches& Body)
     {
         float B[27*12]{};
         X::Pose(V,false,Gait,Rig,B);
@@ -155,43 +198,68 @@ struct Pass
         // Проверяем каждый кадр полной опоры левой кисти, включая отпускание на границе.
         const bool Holding=V.Now==X::Phase::Source && V.T*1000.+1.e-5>=X::Exit::GripMs &&
                            V.T*1000.-1.e-5<=X::Exit::ReleaseMs;
-        Record Contact;
-        std::vector<Vec> Points;
+        Record Contact,Plant;
+        // Вход и выход в фазе Listen. За каждое пересечение плоскости стены
+        // считаем одну смену стороны, а не число кадров за пределами будки.
+        const int Inward=C<0.f ? 1:0;
+        if (M.X>Outside.Value) Outside={M.X,V.T,{M.X,M.Y,M.Z}};
+        if ((M.X>=320.f)!=(Crossings%2==1))
+        {
+            ++Crossings;
+            Clear&=M.Y>4.f && M.Y<100.f && Inward==(Crossings==2);
+        }
+        const Frame Door(V,X::DoorLeaf),Lever(V,X::Lever);
+        Cloud World,Panel,Grip;
         for (const auto& [Key,Vertices]:Body)
         {
-            const int Group=Key[0],Hand=Key[1];
-            Box Cell;
-            Points.clear();
+            const int Group=Key[0],Hand=Key[1],Shoe=Key[2];
+            World.Clear();Panel.Clear();Grip.Clear();
             for (const auto& U:Vertices)
             {
                 const auto H=PosadkaRig::Bone(B,U).Point(U.P).UE(100);
                 const Vec P{M.X+C*H.X-S*H.Y,M.Y+S*H.X+C*H.Y,M.Z+H.Z};
                 assert(P.Valid(800));
-                Cell.Add(P);
-                Points.push_back(P);
+                const Vec Q=Lever.Local(P);
+                World.Add(P);
+                Panel.Add(Door.Local(P));
+                Grip.Add(Q);
                 if (Group==2) Sole.Add(P.Z,V.T,P);
+                if (Shoe>=0)
+                {
+                    Plant.Add(P.Z,V.T,P);
+                    Floor[Shoe].Add(P.Z,V.T,P);
+                }
+                // Геометрия обоих косяков в Vestibule. Весь проём на полную
+                // толщину коробки, со знаком для проникновения за край.
+                if (P.X>=308.f && P.X<=328.f)
+                {
+                    Aperture[Inward].Add(std::min({P.Y-4.f,100.f-P.Y,205.f-P.Z}),V.T,P);
+                    if (Shoe>=0) Threshold[Inward][Shoe].Add(P.Z,V.T,P);
+                }
                 // Внутри прямого участка бакелитовой ручки знак важен.
-                if (P.X>291.f && P.Y>=17.f && P.Y<=27.f)
-                    Clear&=(P.X-294.f)*(P.X-294.f)+(P.Z-98.f)*(P.Z-98.f)>=1.86f*1.86f;
+                if (Q.X>=4.f && Q.X<=14.f) Barrel.Add(Q.Y*Q.Y+Q.Z*Q.Z,V.T,P);
             }
-            Bed.Nearest(Cell,Points,Cot[Group],V.T);
-            Cabin.Nearest(Cell,Points,Room[Group],V.T);
-            if (Holding && Hand) Cabin.Nearest(Cell,Points,Contact,V.T);
+            Set.Bed.Nearest(World.Cell,World.Points,Cot[Group],V.T);
+            Set.Cabin.Nearest(World.Cell,World.Points,Room[Group],V.T);
+            Panel.Check(Set.Door,Door,Leaf[Group],V.T);
+            Grip.Check(Set.Lever,Lever,Handle[Group],V.T);
+            if (Holding && Hand) Grip.Check(Set.Lever,Lever,Contact,V.T);
         }
+        if (Plant.Value>Hover.Value) Hover=Plant;
         if (Holding)
         {
-            const auto P=Contact.Position;
+            const auto P=Lever.Local(Contact.Position);
             // Ближайшая точка именно на рукояти, вне латунного колена и накладки.
-            Clear&=P.Y>=17.f && P.Y<=27.f && std::hypot(P.X-294.f,P.Z-98.f)<2.1f;
+            Clear&=P.X>=4.f && P.X<=14.f && std::hypot(P.Y,P.Z)<2.1f;
             ++Contacts;
             if (Contact.Value<Hold.Value) Hold=Contact;
             if (Contact.Value>Loose.Value) Loose=Contact;
         }
         ++Frames;
     }
-    bool Report(int Hz,const char* Phase,bool Door=false) const
+    bool Report(int Hz,const char* Phase,bool Door=false,bool Passage=false) const
     {
-        bool Good=Frames>0 && Clear;
+        bool Good=Frames>0 && Clear && Barrel.Value>=1.86f*1.86f;
         const auto Row=[&](const char* Part,const char* Object,const Record& R,float Cm,int Count=0)
         {
             std::printf("%d,%s,%d,%s,%s,%.5f,%.6f,%.3f,%.3f,%.3f\n",
@@ -203,16 +271,38 @@ struct Pass
             const char* Name=I==0 ? "body":I==1 ? "arms":"legs";
             // До мебели и стен минимум 5 мм. У пальцев при касании оставляем 0,2 мм.
             const float Limit=I==1 && Door ? .02f:.5f;
-            Good&=Cot[I].Value>=.5f*.5f && Room[I].Value>=Limit*Limit;
+            Good&=Cot[I].Value>=.5f*.5f && Room[I].Value>=.5f*.5f &&
+                  Leaf[I].Value>=.5f*.5f && Handle[I].Value>=Limit*Limit;
             Row(Name,"cot",Cot[I],std::sqrt(Cot[I].Value));
             Row(Name,"room",Room[I],std::sqrt(Room[I].Value));
+            Row(Name,"door_leaf",Leaf[I],std::sqrt(Leaf[I].Value));
+            Row(Name,"lever",Handle[I],std::sqrt(Handle[I].Value));
         }
         Row("legs","floor",Sole,Sole.Value);
+        Row("left_boot","floor",Floor[0],Floor[0].Value);
+        Row("right_boot","floor",Floor[1],Floor[1].Value);
+        Row("boots","max_air",Hover,Hover.Value);
+        Good&=Hover.Value<=.05f && Crossings==(Passage ? 2:0);
+        if (Passage)
+        {
+            // Центр разворота минимум в 34 см за стеной. Обе подошвы проходят порог.
+            Good&=Outside.Value>=354.f;
+            Row("root","past_wall",Outside,Outside.Value-320.f);
+            for (int I:{0,1})
+            {
+                Good&=Aperture[I].Value>=.5f;
+                Row("all",I ? "aperture_in":"aperture_out",Aperture[I],Aperture[I].Value);
+                for (int J:{0,1})
+                    Row(J ? "right_boot":"left_boot",I ? "threshold_in":"threshold_out",
+                        Threshold[I][J],Threshold[I][J].Value);
+            }
+        }
         if (Door)
         {
             // Ближайшая вершина кисти не отходит от ручки более чем на 2 мм за весь хват.
             Good&=Contacts>=Hz*(X::Exit::ReleaseMs-X::Exit::GripMs)/1000 && Contacts>0 &&
                   Loose.Value<=.2f*.2f;
+            Row("all","lever_cylinder",Barrel,std::sqrt(Barrel.Value)-1.86f);
             Row("left_hand","grip",Hold,std::sqrt(Hold.Value),Contacts);
             Row("left_hand","grip_farthest",Loose,std::sqrt(Loose.Value),Contacts);
         }
@@ -236,7 +326,7 @@ int main(int argc,char** argv)
     const std::filesystem::path Data=argv[1];
     Read(Gait,Data/"runtime/hero.gait");
     Read(Rig,Data/"runtime/hero.rig");
-    const Surface Bed(X::Cot),Cabin(X::Room);
+    const Scene Set;
     const auto Body=GroupByCell(Rig);
     std::puts("hz,phase,frames,group,object,distance_cm,phase_time_s,x_cm,y_cm,z_cm");
     bool Good=true;
@@ -246,16 +336,16 @@ int main(int argc,char** argv)
         X::Take V;
         V.Cut(X::Phase::Entry);
         Pass Out,Back,End;
-        for (int Tick=0;Tick<27*Hz && V.Now!=X::Phase::After;++Tick)
+        for (int Tick=0;Tick<(27+X::Exit::ExtraMs*.001)*Hz && V.Now!=X::Phase::After;++Tick)
         {
-            if (V.Now==X::Phase::Source && V.T+1.e-6>=4.5) Out.Measure(V,Rig,Gait,Bed,Cabin,Body);
+            if (V.Now==X::Phase::Source && V.T+1.e-6>=4.5) Out.Measure(V,Rig,Gait,Set,Body);
             if (V.Now==X::Phase::Listen)
-                (V.T<=2.92 ? Back:End).Measure(V,Rig,Gait,Bed,Cabin,Body);
+                (V.T<=2.92+X::Exit::ExtraMs*.001 ? Back:End).Measure(V,Rig,Gait,Set,Body);
             V.Advance(1./Hz,Tick+1==14*Hz ? 1:0,Tick==102*Hz/10);
         }
         assert(V.Caught && V.Pick==1 && V.Now==X::Phase::After);
         Good&=Out.Report(Hz,"Source",true);
-        Good&=Back.Report(Hz,"Listen");
+        Good&=Back.Report(Hz,"Listen",false,true);
         Good&=End.Report(Hz,"ListenTail");
         std::fflush(stdout);
     }

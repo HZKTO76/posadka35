@@ -13,7 +13,7 @@ Source,0,0,1,6000,9000,m79_word,Utug,direct
 Source,0,1,1,0,3000,m79_hold,Utug,direct
 Source,0,1,1,3000,6000,m79_door,Tsarev,direct
 Source,0,1,1,6000,9000,m79_word,Utug,direct
-Listen,0,1,1,0,3600,,,room
+Listen,0,1,1,0,6500,,,door_steps
 After,0,1,1,0,3000,m79_return,Tsarev,direct
 After,0,1,1,3000,6000,m79_ticket,Tsarev,direct
 After,0,1,1,6000,9000,m79_near,Utug,direct

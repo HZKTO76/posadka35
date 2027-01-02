@@ -70,8 +70,61 @@ void Invalid(const Audio& Bed,const Dialogue::Line& L)
 }
 
 
-// Во второй ветке остаётся сквозняк. Сравниваем с ним шаги первой
-// и два слабых касания в третьей, в том числе нетронутые паузы.
+// События в первой ветке проходят сквозь склейку. Проверяем обе
+// очереди звука, отдельно от сквозняка, и отсутствие лишних шагов.
+void Walk()
+{
+    static_assert(Exit::OutCount==12 && Exit::BackCount==23 && Exit::BackBeat==290);
+    constexpr int Cut=3*Slot,End=15500;
+    Take V;V.Pick=1;
+    for (const bool Listening:{false,true})
+    {
+        const int Start=Listening ? Cut:0,Stop=Listening ? End:Cut;
+        V.Cut(Listening ? Phase::Listen:Phase::Source);
+        const auto Mix=Foley::Sound(V);
+        assert(Foley::SpanMs(V)==Stop-Start);
+        Audio Steps(Mix.size()),DoorTrack(Mix.size());
+        Foley::Detail::Crossing(Steps,Start,Stop);
+        Foley::Detail::Door(DoorTrack,Listening);
+        int Edge=0;
+        for (bool Back:{false,true})
+            for (int I=1;I<=(Back ? Exit::BackCount:Exit::OutCount);++I)
+            {
+                const int At=Exit::Land(Back,I)-Start;
+                if (At<0 || At>=Stop-Start) continue;
+                for (int Ch:{0,1})
+                {
+                    assert(!Rms(Steps,Ch,Edge,At));
+                    assert(Rms(Steps,Ch,At,At+50)>20.);
+                }
+                Edge=At+104;
+            }
+        for (int Ch:{0,1}) assert(!Rms(Steps,Ch,Edge,Stop-Start));
+        if (!Listening)
+        {
+            assert(!Rms(DoorTrack,1,0,Exit::GripMs));
+            V.T=8.22;
+            assert(Pitch(V,Lever)<-15.99 && Rms(DoorTrack,1,8220,8240)>500.);
+            V.T=8.54;
+            assert(Turn(V,DoorLeaf)>0. && Rms(DoorTrack,1,8540,8560)>45.);
+            continue;
+        }
+        V.T=.1;
+        assert(Turn(V,DoorLeaf)>60. && Rms(DoorTrack,1,80,120)>25.);
+        assert(!Rms(DoorTrack,1,220,2600));
+        V.T=3.35;
+        assert(Turn(V,DoorLeaf)<36. && Rms(DoorTrack,1,3340,3360)>32.);
+        V.T=3.95;
+        assert(Turn(V,DoorLeaf)<.01 && Rms(DoorTrack,1,3950,3980)>500.);
+        assert(!Rms(DoorTrack,1,4250,6500));
+        auto Expected=Foley::Detail::Room(Stop-Start,int(V.Now)*143729);
+        for (size_t I=0;I<Expected.size();++I)
+            assert(Mix[I]==Expected[I]+Steps[I]+DoorTrack[I]);
+    }
+}
+
+// Во второй ветке остаётся сквозняк. Сравниваем с ним два слабых
+// касания в третьей, в том числе нетронутые паузы.
 void Palm()
 {
     static_assert(Foley::FirstTapMs==1100 && Foley::SecondTapMs==1470 && Foley::ListenMs==3600);
@@ -88,17 +141,6 @@ void Palm()
     };
     for (int I=1;I<=Exit::OutCount;++I) assert(Changed(Exit::Land(false,I)));
     assert(Changed(Exit::GripMs) && Changed(Exit::ReleaseMs) && Changed(Exit::Land(true,1)));
-    V.Pick=1;
-    const auto Feet=Foley::Sound(V);
-    int Edge=0;
-    for (int I=2;I<=Exit::BackCount;++I)
-    {
-        const int At=Exit::Land(true,I)-3*Slot;
-        assert(std::equal(Air.begin()+Edge*96,Air.begin()+At*96,Feet.begin()+Edge*96));
-        assert(Rms(Feet,0,At,At+50)>1.15*Rms(Air,0,At,At+50));
-        Edge=At+103;
-    }
-    assert(std::equal(Air.begin()+Edge*96,Air.end(),Feet.begin()+Edge*96));
     V.Pick=3;V.Called=true;
     const auto Hands=Foley::Sound(V);
     V.Caught=true;
@@ -239,11 +281,12 @@ void Windows()
             assert(!N && Track==Bed);
             const bool Lift=V.Now==Phase::Lift;
             const int Edges[]={0,Lift ? 1000:1100,Lift ? 1700:1184,1470,1554,3600};
+            const int Porch[]={0,220,2600,3950,6270,6500};
             const int Count=Lift ? 3:5;
             int Start=0;
             for (int I=1;I<=Count;++I)
             {
-                const int End=I==Count ? Span:Edges[I];
+                const int End=I==Count ? Span:!Lift && V.Pick==1 ? Porch[I]:Edges[I];
                 std::printf("%s,%d,%d,%d,,,%d,%d,%d,%d,%.2f,%.2f,0.000\n",
                     Scene,V.Called,V.Caught,V.Pick,Start,End,High,HighMix,
                     Rms(Bed,0,Start,End),Rms(Bed,1,Start,End));
@@ -282,6 +325,7 @@ int main(int argc,char** argv)
         return 0;
     }
     if (argc!=1) return 2;
+    Walk();
     Palm();
     Actions();
     Windows();

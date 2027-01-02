@@ -2,7 +2,7 @@
 // Одна дорожка продолжается через склейку на руках Антона.
 #pragma once
 #include "PosadkaHaltRun.h"
-#include "PosadkaHaltSteps.h"
+#include "PosadkaHaltDoor.h"
 #include "PosadkaKeyPose.h"
 #include "PosadkaLeg.h"
 #include <numbers>
@@ -12,20 +12,9 @@ namespace PosadkaHalt::Exit
 using PosadkaFirst::Mark;
 using PosadkaRig::Vec;
 inline constexpr Mark Bed{-7,-41,0,10};
-inline double Time(const Take& V)
-{
-    if (V.Pick!=1) return -1.;
-    if (V.Now==Phase::Source) return V.T;
-    return V.Now==Phase::Listen ? 3.*Seconds+V.T:-1.;
-}
-inline float Ease(double T,double Begin,double End)
-{
-    const float A=float(std::clamp((T-Begin)/(End-Begin),0.,1.));
-    return A*A*(3.f-2.f*A);
-}
 inline float Abroad(double T)
 {
-    return Ease(T,3.43,4.21)*(1.f-Ease(T,12.22,12.60));
+    return Ease(T,3.43,4.21)*(1.f-Ease(T,12.22+More,12.60+More));
 }
 inline float Latch(double T)
 {
@@ -40,7 +29,9 @@ inline constexpr Step Out[]={
     {11,-157,-18},{62,-157,14},{110,-136,39},{144,-92,57},
     {173,-43,54},{205,2,46},{237,31,26},{254,40,3},{256,40,0}};
 inline constexpr Step Back[]={
-    {256,40,0},{253,40,-65},{239,28,-127},{205,0,-132},
+    {256,40,0},{269,40,0},{299,41,2},{331,42,0},{352,40,-17},
+    {358,36,-62},{357,35,-119},{349,38,-168},{325,44,-184},
+    {291,46,-187},{263,40,-170},{248,36,-151},{231,23,-133},{205,0,-132},
     {173,-43,-126},{144,-92,-123},{110,-136,-141},{62,-157,-166},
     {11,-157,-198},{-26,-129,-241},{-32,-84,-270},{-21,-51,-300},
     {-9,-42,-339},{-7,-41,-350}};
@@ -83,7 +74,9 @@ struct Path
             const bool Still=I<=0 || I>=Count-1;
             const auto M=At(I<=0 ? 0.:I>=Count-1 ? double(Count):I+.5);
             Heading=M.Yaw;
-            const float W=Side*(Still ? 13.f:10.8f);
+            // На тесном развороте лучше переступить чуть шире,
+            // чем заносить носок за пятку опорной ноги.
+            const float W=Side*(Still ? 13.f:Return && I>=4 && I<=6 ? 12.8f:10.8f);
             return Vec{M.X+W*std::sin(Heading*Rad),M.Y-W*std::cos(Heading*Rad),9.14f};
         };
         float A=0,B=0;
@@ -101,7 +94,7 @@ struct Path
         }
         // Последняя перестановка у койки короче обычного шага.
         // Не вскидываем носок и колено под деревянную царгу.
-        const float Rise=Lift*(1.f-.60f*(Return ? Ease(N,11.,12.):0.f));
+        const float Rise=Lift*(1.f-.60f*(Return ? Ease(N,Count-2.,Count-1.):0.f));
         World.Z+=Rise*(6.1f+3.8f*Moving());
         Toe=Rise*(.41f-.62f*F);
         Yaw=(A+(B-A)*F-M.Yaw)*Rad;
@@ -118,7 +111,7 @@ inline void Legs(const Path& R,float W,float* Bones)
     using namespace PosadkaReunion::Gesture;
     const float Beat=std::sin(float(R.N)*std::numbers::pi_v<float>);
     Vec Hip{-.019f*Beat,.920f-.022f*R.Moving()-.019f*Beat*Beat,0};
-    if (R.Return) Hip.Y+=Ease(R.N,10.9,12.)*(.937f-Hip.Y);
+    if (R.Return) Hip.Y+=Ease(R.N,R.Count-2.1,R.Count-1.)*(.937f-Hip.Y);
     Vec Feet[2];
     float Toes[2],Yaw[2];
     for (int J:{0,1})

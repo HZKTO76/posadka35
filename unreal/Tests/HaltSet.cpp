@@ -145,26 +145,29 @@ double Clearance(const X::Take& V,const PosadkaRig::Model& Rig,const float* Bone
 void RigChecks(const StarletReview::Cast& R)
 {
     using PosadkaReunion::Gesture::Get;
-    std::puts("hz,plan,frames,eyes_limit,ticket_limit,wrist_deg,hand_min_cm,hand_max_cm,shoulder_min_cm,shoulder_max_cm,probes,tap1_mm,tap2_mm,max_downturn");
+    std::puts("hz,plan,frames,eyes_limit,ticket_limit,wrist_deg,hand_min_cm,hand_max_cm,shoulder_min_cm,shoulder_max_cm,probes,tap1_mm,tap2_mm,max_downturn,head_limit");
     for (int Hz:{30,60,120}) for (int Plan=1;Plan<=6;++Plan)
     {
         auto N=HaltReview::Start(Plan);
         int Probes=0;
         double Palm[2]={100.,100.};
         float MaxDrop=0.f;
-        double Framing=0.,Ticket=0.,WristAngle=0.,Low=100.,High=-100.,Back=100.,Far=-100.;
+        double Crown=0.,Framing=0.,Ticket=0.,WristAngle=0.,Low=100.,High=-100.,Back=100.,Far=-100.;
         for (int I=0;I<Hz*HaltReview::Length;++I)
         {
             const auto& V=N.Halt;
             const auto Shot=X::Camera(V);
-            assert((Shot.Cut>=715 && Shot.Cut<=730) || Shot.Cut==1791);
+            assert((Shot.Cut>=715 && Shot.Cut<=730) || (Shot.Cut>=1791 && Shot.Cut<=1793));
             if (Shot.Cut==1791)
             {
                 assert(V.Pick==1 && V.Now==X::Phase::Source);
                 assert(Frame(Shot,{294.,22.,98.})<.86);
             }
-            if (V.Pick==1 && V.Now==X::Phase::Source && V.T>=8.37)
-                assert(Shot.Cut==724 && X::Speaking(V,true));
+            if (Shot.Cut==1792 || Shot.Cut==1793)
+            {
+                const auto M=X::Where(V,false);
+                assert(V.Pick==1 && Frame(Shot,{M.X,M.Y,120.})<.70);
+            }
             if (Shot.Cut==724)
             {
                 const auto FocusPoint=X::Contact(V);
@@ -189,7 +192,7 @@ void RigChecks(const StarletReview::Cast& R)
                 assert(Cue.Smile==0.f && Cue.Downturn>=0.f && Cue.Downturn<=1.f);
                 assert(Friend ? Cue.Downturn>=.78f:Cue.Downturn==0.f);
                 MaxDrop=std::max(MaxDrop,Cue.Downturn);
-                if ((X::Speaking(V,Friend) && Shot.Cut!=720 && Shot.Cut!=727 && Shot.Cut!=1791 && Shot.Cut!=724) || Shot.Cut==730 || (Shot.Cut==725 && !Friend))
+                if ((X::Speaking(V,Friend) && Shot.Cut!=720 && Shot.Cut!=727 && Shot.Cut!=1791 && Shot.Cut!=1792 && Shot.Cut!=724) || Shot.Cut==730 || (Shot.Cut==725 && !Friend))
                     for (const auto P:Rig.Centers)
                     {
                         const auto Eye=Get(B.data(),4).Point(P).UE(100);
@@ -197,6 +200,18 @@ void RigChecks(const StarletReview::Cast& R)
                         Framing=std::max(Framing,Frame(Shot,{A.X+Eye.X*std::cos(Z)-Eye.Y*std::sin(Z),
                             A.Y+Eye.X*std::sin(Z)+Eye.Y*std::cos(Z),Eye.Z+A.Z}));
                     }
+                if (!Friend && (Shot.Cut==1792 || Shot.Cut==1793))
+                {
+                    // Одна видимая точка на груди не исключает обрезанного лба.
+                    const double Z=A.Yaw*Pi/180.;
+                    for (const auto Layer:{PosadkaRig::Face,PosadkaRig::Hair})
+                        for (const auto& P:Rig.Parts[Layer].Rest)
+                        {
+                            const auto H=PosadkaRig::Bone(B.data(),P).Point(P.P).UE(100);
+                            Crown=std::max(Crown,Frame(Shot,{A.X+H.X*std::cos(Z)-H.Y*std::sin(Z),
+                                A.Y+H.X*std::sin(Z)+H.Y*std::cos(Z),H.Z+A.Z}));
+                        }
+                }
                 const int Arm=Friend ? 5:9;
                 const float Side=Friend ? .1803f:-.1803f;
                 const auto Shoulder=Get(B.data(),2).Point({Side,1.383f,-.005f});
@@ -228,11 +243,12 @@ void RigChecks(const StarletReview::Cast& R)
             }
             HaltReview::Next(N,Plan,I*120/Hz,Hz);
         }
-        std::printf("%d,%d,%d,%.4f,%.4f,%.3f,%.4f,%.4f,%.4f,%.4f,%d,%.3f,%.3f,%.4f\n",Hz,Plan,Hz*HaltReview::Length,Framing,Ticket,WristAngle,Low,High,Back,Far,Probes,
-                    Palm[0]==100. ? -1.:Palm[0],Palm[1]==100. ? -1.:Palm[1],MaxDrop);
+        std::printf("%d,%d,%d,%.4f,%.4f,%.3f,%.4f,%.4f,%.4f,%.4f,%d,%.3f,%.3f,%.4f,%.4f\n",Hz,Plan,Hz*HaltReview::Length,Framing,Ticket,WristAngle,Low,High,Back,Far,Probes,
+                    Palm[0]==100. ? -1.:Palm[0],Palm[1]==100. ? -1.:Palm[1],MaxDrop,Crown);
         assert(MaxDrop>.95f);
         for (double Gap:Palm) assert(Plan>=5 ? Gap>=0. && Gap<1.2:Gap==100.);
         std::fflush(stdout);
+        assert(Plan<=2 ? Crown>0. && Crown<.92:Crown==0.);
         assert(Framing<.86 && Ticket<.73 && WristAngle<70 && Low>=0 && High<.45 &&
                Back>=0 && Far<.70 && Probes>=30);
     }
@@ -242,7 +258,7 @@ int main(int argc,char** argv)
 {
     if (argc!=1 && argc!=3) return 2;
     std::size_t Bytes=0;
-    constexpr const char* Names[]={"room","cot","ticket","legs","jacket","hand","stub"};
+    constexpr const char* Names[]={"room","cot","ticket","legs","jacket","hand","stub","door","lever"};
     static_assert(std::size(Names)==X::Total);
     std::fputs("mesh,vertices,triangles,bytes,min_x,max_x,min_y,max_y,min_z,max_z,roughness,metallic\n",stderr);
     for (int I=0;I<X::Total;++I) Bytes+=Check(X::Part({},I),Names[I]);
