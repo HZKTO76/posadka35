@@ -257,7 +257,7 @@ void Playback(const fs::path& Folder)
 
 // Run the actual player's gain changes on each frame. The test can also be
 // run with a subset of the delivery, just like the game's subtitle fallback.
-void EncorePlayback(const fs::path& Folder)
+void EncorePlayback(const fs::path& Folder,std::ostream* Telemetry)
 {
     Content=Folder.parent_path().parent_path().parent_path();
     for (int Hz:{30,60,120}) for (Job Mix:{Job::Kept,Job::Broken})
@@ -282,6 +282,9 @@ void EncorePlayback(const fs::path& Folder)
                 if (Last && fs::is_regular_file(Folder/(std::string(Last->Key)+".pcm"))) ++Expected;
             }
             M.UpdateKeysAudio();
+            if (Telemetry && Hz==60)
+                *Telemetry<<(Mix==Job::Kept ? "duet":"solo")<<','<<std::lround(R.Time*Hz)<<','
+                          <<(At.Part ? At.Part->Key:"")<<','<<Device.Playing<<','<<Room.Volume<<'\n';
             if (!At.Part || !Device.Playing) assert(Room.Volume==1.f);
             if (Room.Volume<1.f)
             {
@@ -376,10 +379,18 @@ void Delivery(const fs::path& Folder)
 
 int main(int argc,char** argv)
 {
-    if (argc!=2) return 2;
+    if (argc!=2 && argc!=3) return 2;
+    std::ofstream Trace;
+    if (argc==3)
+    {
+        Trace.open(argv[2]);
+        if (!Trace) return 3;
+        Trace<<"mix,frame60,requested_voice,started,bed_gain\n";
+    }
     Gates();
     Variants();
     Delivery(fs::canonical(argv[1]));
     Playback(fs::canonical(argv[1]));
-    EncorePlayback(fs::canonical(argv[1]));
+    EncorePlayback(fs::canonical(argv[1]),argc==3 ? &Trace:nullptr);
+    if (argc==3 && !Trace.flush()) return 3;
 }
