@@ -72,9 +72,16 @@ struct Search
     Listener Ear;
     bool Called=false,Freed=false,Pull=false,Released=false,Hit=false,Retry=false;
     double T=0.;
+    // Only the interrupted shot needs these clocks. Never persisted.
+    float CancelledAt=0.f,ReturnAge=0.f;
     bool Window() const {return T+1.e-6>=1.8 && T+1.e-6<2.55;}
     void Cancel()
     {
+        if (Pull && Hit)
+        {
+            CancelledAt=float(T);
+            ReturnAge=0.f;
+        }
         Pull=Released=Retry=Hit=false;
         T=0.;
     }

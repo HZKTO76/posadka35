@@ -12,9 +12,12 @@ bool APosadkaMode::TickDitch(float Dt)
     if (Leave || Press(EKeys::BackSpace) || !ChapterRole() || Pursuit.Stars || !Ditch.Ear.Ready ||
         Variant!=PosadkaLineup::Torp || !Car || Car->TyreState().Overturned)
     {
+        // F belongs to this interaction until the rescue is cancelled.
+        // Do not also start a reach into a nearby parked car this frame.
+        const bool CancelledByF=Ditch.Pull && Press(EKeys::F);
         if (Ditch.Pull) StopPull();
         Ditch.Cancel();
-        return false;
+        return CancelledByF;
     }
     if (Ditch.Pull)
     {

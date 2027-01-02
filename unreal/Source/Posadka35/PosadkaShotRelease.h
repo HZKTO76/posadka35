@@ -26,7 +26,8 @@ struct Release
     }
 
     float Fade(float Duration) const {return 1.f-PosadkaFace::Ramp(Elapsed,0.f,Duration);}
-    float Arms() const {return Fade(.39f);}
+    static float ArmWeight(float Age) {return 1.f-PosadkaFace::Ramp(Age,0.f,.39f);}
+    float Arms() const {return ArmWeight(Elapsed);}
     // Когда ладонь на макушке, два решения IK работают последовательно.
     // Отвод от волос, раскрытие локтя и опускание руки частично перекрываются.
     // Замедляем середину дуги, где оба поворота складываются.

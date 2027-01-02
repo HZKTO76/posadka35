@@ -178,3 +178,43 @@ static void CheckDoorSwing()
     }
     std::printf("Door swing %d transfers, obstructions, interrupts and exit checks\n",runs);
 }
+
+// Chapter 5 processes F before TickBoarding. Only a second press may
+// start boarding the player's car after cancelling the rescue.
+static void CheckRescueCancel()
+{
+    int runs=0;
+    for (int Hz:{30,60,120}) for (int Tenths:{12,28,32})
+    {
+        Pair P;
+        auto& M=P.Mode;
+        auto& D=M.Ditch;
+        D.Ear.Ready=D.Ear.Standing=true;
+        D.Ear.Door=0.;
+        M.Chapters.Book.Page=5;
+        const float Dt=1.f/Hz;
+        P.PC.Keys=EKeys::E;
+        assert(M.TickDitch(Dt) && D.Pull);
+        for (int I=1;I<=Hz*Tenths/10;++I)
+        {
+            if (I==2*Hz) P.PC.Keys=0;
+            assert(M.TickDitch(Dt));
+        }
+        assert(D.Pull && D.Hit==(Tenths>20));
+        const auto PressF=[&]()
+        {
+            P.PC.Keys=EKeys::F;
+            if (!M.TickDitch(Dt)) M.TickBoarding(Dt,{},true);
+            P.PC.Keys=0;
+        };
+        PressF();
+        assert(!D.Pull && !D.Freed && !M.ChapterSaves && M.AudioStarts==1 && M.AudioStops==1);
+        assert(M.Boarding.Now==PosadkaDoorway::Phase::Idle);
+        assert(!M.TickDitch(Dt));
+        PressF();
+        assert(M.Boarding.Now==PosadkaDoorway::Phase::Approach);
+        assert(M.AudioStops==1);
+        ++runs;
+    }
+    std::printf("Ditch F: %d rescue cancellations with independent boarding OK\n",runs);
+}

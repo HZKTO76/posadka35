@@ -8,6 +8,7 @@
 #include "PosadkaProof.h"
 #include "PosadkaDoorway.h"
 #include "PosadkaDoorSwing.h"
+#include "PosadkaDitch.h"
 #include "PosadkaPanels.h"
 #include "PosadkaFollow.h"
 #include "PosadkaHaltRun.h"
@@ -331,6 +332,12 @@ public:
         return PaintMetres;
     }
     void TickProof(float Dt);
+    PosadkaDitch::Search Ditch{};
+    int AudioStarts=0,AudioStops=0;
+    void BeginPull(){++AudioStarts;}
+    void StopPull(){++AudioStops;}
+    bool ChapterRole() const {return true;}
+    bool TickDitch(float Dt);
     int Saves=0;
     std::string StoryWarning{};
     bool SaveStory(){++Saves;return true;}

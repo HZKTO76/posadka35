@@ -4,6 +4,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaCivilCar.h"
 #include "PosadkaDitchPose.h"
+#include "PosadkaShotRelease.h"
 #include "PosadkaLineup.h"
 #include "PosadkaTraffic.h"
 #include "Components/StaticMeshComponent.h"
@@ -108,8 +109,17 @@ bool APosadkaMode::PlaceLostCar(double X,double Y,double Yaw,float Dt)
     // угол вокруг петли, без накопления поворота. После №5 Search уже сброшен.
     auto* Door=LostCar->Pieces[10];
     const bool Open=Ditch.Freed || Chapters.Book.Page>5;
-    const FQuat Swing(FVector::UpVector,PosadkaDitch::DoorYaw(Open || (Ditch.Pull && Ditch.Hit),
-        Open ? 4.f:float(Ditch.T)));
+    float Angle=PosadkaDitch::DoorYaw(Open || (Ditch.Pull && Ditch.Hit),Open ? 4.f:float(Ditch.T));
+    // On interruption, fade the actual partial angle with the actor's
+    // release. Repeated Cancel calls must not restart the return.
+    if (Ditch.CancelledAt>0.f)
+    {
+        Ditch.ReturnAge+=Dt;
+        const float Weight=PosadkaActing::Release::ArmWeight(Ditch.ReturnAge);
+        if (Open || Weight<=0.f || (Ditch.Pull && Ditch.Hit)) Ditch.CancelledAt=0.f;
+        else Angle=PosadkaDitch::DoorYaw(true,Ditch.CancelledAt)*Weight;
+    }
+    const FQuat Swing(FVector::UpVector,Angle);
     if (!Door->GetRelativeTransform().GetRotation().Equals(Swing,1.e-7))
     {
         const FVector Hinge(85.,80.,0.);
