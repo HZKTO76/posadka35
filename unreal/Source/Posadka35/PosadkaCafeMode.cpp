@@ -5,6 +5,42 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
+// Сначала возвращаем игровую камеру, чтобы PassKey проверял реального
+// водителя и опору машины. После ареста в №1 за рулём должен быть Царёв.
+bool APosadkaMode::FinishCafe()
+{
+    if (!CafeHandoff || Chapters.Book.Page!=0) return false;
+    auto Next=Chapters.Book;
+    if (!Next.Record(CafeHandoff,true) || Story.Lead!=PosadkaStory::Hero::Utyug || !PassKey())
+        return false;
+    Chapters.Book=Next;
+    CafeHandoff=0;
+    SaveChapters();
+    return true;
+}
+
+void APosadkaMode::AdvanceCafe(float Dt,bool bRespond)
+{
+    const bool WasMissed=Cafe.Missed();
+    const bool Done=Cafe.Advance(Dt,bRespond);
+    // Потеря камеры даже на последнем кадре отменяет незавершённый дубль.
+    if (!UpdateCafe())
+    {
+        StopCafe();
+        return;
+    }
+    if (Done)
+    {
+        if (Cafe.Return) CafeRoad.Start(Chapters.Book,Cafe.Hit);
+        else CafeHandoff=Cafe.Actual();
+        StopCafe();
+        if (CafeHandoff) FinishCafe();
+        else SaveChapters();
+        return;
+    }
+    if (!WasMissed && Cafe.Missed() && !Cafe.Return && Cafe.Pick!=2) CafeSound();
+}
+
 bool APosadkaMode::TickCafe(float Dt)
 {
     const auto Press=[this](const FKey& Key){return Driver->WasInputKeyJustPressed(Key);};
@@ -23,23 +59,7 @@ bool APosadkaMode::TickCafe(float Dt)
             Cafe.Hit=false;
             CafeSound();
         }
-        const bool WasMissed=Cafe.Missed();
-        const bool Done=Cafe.Advance(Dt,Press(EKeys::E));
-        // Потеря камеры даже на последнем кадре отменяет незавершённый дубль.
-        if (!UpdateCafe())
-        {
-            StopCafe();
-            return true;
-        }
-        if (Done)
-        {
-            if (Cafe.Return) CafeRoad.Start(Book,Cafe.Hit);
-            else Book.Record(Cafe.Actual(),true);
-            StopCafe();
-            SaveChapters();
-            return true;
-        }
-        if (!WasMissed && Cafe.Missed() && !Cafe.Return && Cafe.Pick!=2) CafeSound();
+        AdvanceCafe(Dt,Press(EKeys::E));
         return true;
     }
     if (Remix.Open() || Chapters.Open || (Book.Page!=0 && Book.Page!=9)) return false;
@@ -47,6 +67,20 @@ bool APosadkaMode::TickCafe(float Dt)
         !Press(EKeys::F) && !Press(EKeys::F6) && !Press(EKeys::G) &&
         !Press(EKeys::PageDown) && !Press(EKeys::M) && !Press(EKeys::R);
     const bool Friend=Story.Lead==PosadkaStory::Hero::Utyug;
+    if (CafeHandoff)
+    {
+        // Не выдаём сюжетный результат при отказе сетки. До отмены можно
+        // повторить передачу без переигрывания удачного сигнала у окна.
+        const double D=ChapterDistance();
+        if (!Ready || !Friend || Book.Page!=0 || !(D>=0. && D<=45.) ||
+            Press(EKeys::BackSpace) || Press(EKeys::I))
+        {
+            CafeHandoff=0;
+            return false;
+        }
+        if (Press(EKeys::Tab)) FinishCafe();
+        return true;
+    }
     if (CafeRoad.Active())
     {
         // При отказе от выезда остаёмся перед стойкой. Закончить можно

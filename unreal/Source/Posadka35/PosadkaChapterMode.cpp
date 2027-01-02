@@ -7,6 +7,15 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include <filesystem>
+#include <fcntl.h>
+#ifdef _WIN32
+#include <io.h>
+#include <share.h>
+#include <sys/stat.h>
+#else
+#include <sys/file.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -17,10 +26,9 @@ FString ChapterFile()
 {
     return FPaths::ProjectSavedDir()/TEXT("SaveGames/ChapterReading.p35story");
 }
-bool ReadChapters(std::string& Out)
+bool ReadChapterJournalFile(const FString& Path,std::string& Out)
 {
     auto& Files=IFileManager::Get();
-    const FString Path=ChapterFile();
     const auto Size=Files.FileSize(*Path);
     if (Size<0)
     {
@@ -38,6 +46,83 @@ bool ReadChapters(std::string& Out)
     Out.assign(reinterpret_cast<const char*>(Bytes.GetData()),Bytes.Num());
     return true;
 }
+
+bool ReadChapters(std::string& Out)
+{
+    return ReadChapterJournalFile(ChapterFile(),Out);
+}
+
+// Не удаляем файл замка. При закрытии дескриптора (включая аварийный
+// выход) ОС сама снимает блокировку. Два клиента используют один путь.
+class FChapterJournalLock
+{
+    int Descriptor=-1;
+public:
+    explicit FChapterJournalLock(const std::filesystem::path& Path)
+    {
+#ifdef _WIN32
+        if (_wsopen_s(&Descriptor,Path.c_str(),_O_WRONLY|_O_CREAT|_O_NOINHERIT,
+                      _SH_DENYRW,_S_IREAD|_S_IWRITE)!=0) Descriptor=-1;
+#else
+        Descriptor=::open(Path.c_str(),O_WRONLY|O_CREAT|O_CLOEXEC,0600);
+        if (Descriptor>=0 && ::flock(Descriptor,LOCK_EX|LOCK_NB)!=0)
+        {
+            ::close(Descriptor);
+            Descriptor=-1;
+        }
+#endif
+    }
+    ~FChapterJournalLock()
+    {
+        if (Descriptor<0) return;
+#ifdef _WIN32
+        _close(Descriptor);
+#else
+        ::close(Descriptor);
+#endif
+    }
+    FChapterJournalLock(const FChapterJournalLock&)=delete;
+    FChapterJournalLock& operator=(const FChapterJournalLock&)=delete;
+    bool Held() const {return Descriptor>=0;}
+};
+
+// Не открываем .tmp на усечение, если это ссылка на журнал или чужой файл.
+// Основной путь также не должен быть ссылкой на .tmp.
+bool ChapterJournalWritablePath(const std::filesystem::path& Path)
+{
+    std::error_code Ec;
+    const auto Status=std::filesystem::symlink_status(Path,Ec);
+    if (Status.type()==std::filesystem::file_type::not_found)
+        return !Ec || Ec==std::errc::no_such_file_or_directory;
+    return !Ec && std::filesystem::is_regular_file(Status) &&
+           std::filesystem::hard_link_count(Path,Ec)==1 && !Ec;
+}
+
+bool WriteChapterJournal(const std::string& State,const std::string& Expected)
+{
+    const FString Path=ChapterFile();
+    const FString Temp=Path+TEXT(".tmp");
+    auto& Files=IFileManager::Get();
+    if (!Files.MakeDirectory(*FPaths::GetPath(Path),true)) return false;
+    const FString Destination=Files.ConvertToAbsolutePathForExternalAppForWrite(*Path);
+    const FString Source=Files.ConvertToAbsolutePathForExternalAppForWrite(*Temp);
+    if (Destination.IsEmpty() || Source.IsEmpty()) return false;
+    const FChapterJournalLock Lock(*(Destination+TEXT(".lock")));
+    std::string Check;
+    if (!Lock.Held() || !ChapterJournalWritablePath(*Destination) ||
+        !ChapterJournalWritablePath(*Source) || !ReadChapters(Check) || Check!=Expected) return false;
+    TArray<uint8> Bytes;
+    Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
+    if (!FFileHelper::SaveArrayToFile(Bytes,*Temp) ||
+        !ReadChapterJournalFile(Temp,Check) || Check!=State ||
+        !ReadChapters(Check) || Check!=Expected) return false;
+
+    // Замена в том же каталоге без предварительного удаления текущего
+    // журнала. При ошибке переименования остаётся прежняя запись.
+    std::error_code Ec;
+    std::filesystem::rename(std::filesystem::path(*Source),std::filesystem::path(*Destination),Ec);
+    return !Ec;
+}
 }
 
 void APosadkaMode::BeginChapters()
@@ -45,6 +130,7 @@ void APosadkaMode::BeginChapters()
     if (Motel.Halt.Speaker.Active()) StopHaltSound();
     if (Chapters.Reply.Active() || (Chapters.Book.Page==92 && Chapters.Book.Answered)) StopSpoolSound();
     Chapters.Ring={};Chapters.Reply={};
+    if (bChapterProbe) return; // Проверка клиента работает с чистой книгой в памяти.
     if (!ReadChapters(ChapterDisk) || (!ChapterDisk.empty() &&
         !DeskOrder.Load(ChapterDisk,Chapters.Book,PardonOrder,LandingOrder,RotorOrder,RoccoOrder,RoofOrder,GraceOrder,PriceOrder,WharfOrder,GiftOrder,LineOrder,ReelOrder,HaltOrder,SpoolOrder,LotOrder,SilenceOrder,PierOrder,BackwaterOrder,ApronOrder,CargoOrder,RelayOrder,MidnightOrder,AirliftOrder,LeftOrder,MeetOrder,ScoreOrder,HeirOrder,CinemaOrder,SoloOrder,TourOrder,CylinderOrder,SuiteOrder,FundOrder,EscapeOrder,EightOrder,BraceOrder,CourtesyOrder,BusStopOrder,YardOrder,AdvanceOrder,StudioOrder,WindowOrder,ContractOrder,ConcertOrder,ConvoyOrder,SidingOrder,SpareOrder,LatchOrder,WallOrder,LetterOrder,DuetOrder,ProofOrder,AppraisalOrder,MarketOrder,WarmOrder,SpotOrder,Delivery,ReturnRide,Evac,Fair,Motel.Trip,WestNote,AshYard,BeatRide,Gate,Ditch,Freight,CafeRoad)))
     {
@@ -89,6 +175,7 @@ void APosadkaMode::BeginChapters()
 
 void APosadkaMode::SaveChapters()
 {
+    if (bChapterProbe) return;
     if (!ChapterWarning.IsEmpty()) return;
     std::string Check;
     if (!ReadChapters(Check) || Check!=ChapterDisk)
@@ -135,15 +222,7 @@ void APosadkaMode::SaveChapters()
         ChapterWarning=TEXT("Журнал не помещается в файл. Предыдущая запись сохранена.");
         return;
     }
-    TArray<uint8> Bytes;
-    Bytes.Append(reinterpret_cast<const uint8*>(State.data()),int32(State.size()));
-    const FString Path=ChapterFile();
-    const FString Temp=Path+TEXT(".tmp");
-    auto& Files=IFileManager::Get();
-    if (!Files.MakeDirectory(*FPaths::GetPath(Path),true) ||
-        !FFileHelper::SaveArrayToFile(Bytes,*Temp) ||
-        !ReadChapters(Check) || Check!=ChapterDisk ||
-        !Files.Move(*Path,*Temp,true))
+    if (!WriteChapterJournal(State,ChapterDisk))
     {
         ChapterWarning=TEXT("Не удалось записать журнал. Дальше без записи.");
         return;
