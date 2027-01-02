@@ -380,6 +380,16 @@ def frame(args, t, output, cache=None):
     size = 12 if warm else 8
     actors = np.array(values[end:end+size]).reshape(-1, 4)
     lights = np.array(values[end+size:]).reshape(-1, 7)
+    monitor = None
+    if apron:
+        # Ранние экспорты не содержат монитора и матрицы головы.
+        head = out/"apron-head.bin"
+        key = f"apron{apron}_monitor"
+        if (out/(key+".p35")).is_file() and head.is_file() and head.stat().st_mtime_ns >= (out/"hero.bin").stat().st_mtime_ns:
+            names.append(key)
+            # Кость 4 в метрах. Циклическая перестановка XYZ рига в ZXY Blender.
+            raw = np.fromfile(head, '<f4').reshape(3, 4)
+            monitor = Matrix(np.vstack((raw[np.ix_([2, 0, 1], [2, 0, 1, 3])], [0, 0, 0, 1])))
     if args.dawn:
         names[0] = f'dawn-pack{args.dawn}'
         indices = [0, 1, 5, 7]
@@ -439,6 +449,10 @@ def frame(args, t, output, cache=None):
             item.hide_render = bool(lobby)
     if not lobby:
         model('hero', args.data, actors[0, :3], actors[0, 3])
+    if monitor is not None:
+        base, yaw = actors[0, :3], actors[0, 3]
+        objects[-1].matrix_world = Matrix.Translation(point(base)) @ Matrix.Rotation(math.radians(-yaw), 4, 'Z') @ monitor
+        objects[-1].hide_render = bool(lobby or getattr(args, "bare", False))
     if ((desk or pardon) and not lobby) or (rotor and t < 9.):
         for item in scene.objects:
             if item.name.startswith('utug_'):

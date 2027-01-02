@@ -20,6 +20,9 @@ else
     bash Tests/VoiceReview.sh "$w/voices"
 fi
 bash Tests/StarletWorld.sh "$w" --apron
+sed -n '/^void UPosadkaHero::StarletTake(/,/^}/p' "$src/PosadkaHero.cpp" > "$w/ApronMonitor.inl"
+"${cc[@]}" Tests/ApronMonitor.cpp -o "$w/ApronMonitor"
+"$w/ApronMonitor"
 bash Tests/DawnDirections.sh "$w" Apron >/dev/null
 track=${TRACK:-Content/PosadkaStory/Music/r02.mp3}
 for part in Paths Lines Sound; do

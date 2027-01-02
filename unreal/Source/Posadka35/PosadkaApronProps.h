@@ -3,12 +3,48 @@
 #include "PosadkaApronRun.h"
 #include "PosadkaFirstCamera.h"
 #include "PosadkaExpression.h"
+#include "PosadkaHandset.h"
 
 namespace PosadkaApron
 {
 using Site=PosadkaFirst::Point;
 enum Prop {Field,Desk,Controls,Phones,Gate,Button,Lamp,Pointer,Level,GuideLamp,Total};
 inline float LocalTime(const Take& V){return float(std::clamp(V.T-Seconds*V.Part(),0.,Seconds));}
+
+// Личный монитор Царёва. Координаты в см относительно головы hero.rig,
+// кость 4. Левый вкладыш не входит в комплект наушников на пульте.
+inline PosadkaStory::Handset::Mesh Earpiece()
+{
+    using namespace PosadkaStory::Handset;
+    Mesh M;
+    constexpr Finish Pearl{0xb3c4cd,.32f,.27f},Blue{0x1257bf,.22f,.15f};
+    // Силикон, литой корпус, анодированный поясок и сменная накладка.
+    M.Part({},Axis::Back,0.,0.,6,{{-.49,.21,-55.,Rubber},{-.27,.37,-20.,Rubber},
+        {-.10,.39,19.,Rubber},{.17,.31,34.,Rubber}});
+    M.Part({},Axis::Back,0.,.14,8,{{.02,.32,-63.,Gasket},{.49,.54,-22.,Cover},
+        {1.19,.72,-7.,Cover},{1.32,.73,0.,Gunmetal},{1.36,.735,0.,Edge},
+        {1.41,.73,0.,Black},{1.58,.70,19.,Pearl},{1.72,.62,45.,Pearl},{1.81,.51,73.,Pearl}});
+    for (int I=-2;I<=2;++I)
+        M.Part({0.,0.,.12*I},Axis::Back,.28-.024*I*I,0.,3,{{1.80,.036,0.,Black},{1.84,.029,41.,Gasket}});
+    M.Part({0.,0.,-.48},Axis::Back,.095,0.,4,{{1.80,.046,0.,Edge},{1.835,.038,35.,Blue}});
+    // Ось звуковода направлена на 18 градусов вперёд от нормали к виску.
+    const auto Rotate=[](float* P)
+    {
+        constexpr float C=.30901699f,S=-.95105652f;
+        const float X=P[0];
+        P[0]=C*X-S*P[1];
+        P[1]=S*X+C*P[1];
+    };
+    for (auto& V:M.Vertices)
+    {
+        Rotate(V.Normal);
+        Rotate(V.Position);
+        V.Position[0]+=4.93f;
+        V.Position[1]-=7.90f;
+        V.Position[2]+=163.91f;
+    }
+    return M;
+}
 
 inline float Flash(const Take& V)
 {

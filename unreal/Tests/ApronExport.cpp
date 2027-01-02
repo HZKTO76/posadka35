@@ -18,6 +18,7 @@ int main(int argc,char** argv)
         assert(S::PartCount(N)==X::Total);
         for (int I=0;I<X::Total;++I)
             Prop(X::Set::Piece(N.Apron,I),Out/("apron"+std::to_string(Plan)+"_"+std::to_string(I)+".p35"));
+        Prop(X::Earpiece(),Out/("apron"+std::to_string(Plan)+"_monitor.p35"));
         std::ofstream(Out/"parts73.txt")<<X::Total<<'\n';
         std::puts("tick,phase,elapsed,cut,mute,side,exit,pick,speaker,line");
         for (int I=0;I<ApronReview::Length*120;++I)
@@ -39,5 +40,11 @@ int main(int argc,char** argv)
     Cast Actors(argv[1],argv[2]);
     assert(S::ShowWriter(N) && !S::ShowPartner(N));
     Actors.Place(N,false,Out);
+    // Сохраняем формат кадра и число предметов для прежних просмотрщиков.
+    Bones B{};
+    S::Pose(N,false,Actors.Gait,Actors.Writer,B.data());
+    std::ofstream Head(Out/"apron-head.bin",std::ios::binary);
+    Head.exceptions(std::ios::badbit | std::ios::failbit);
+    Head.write(reinterpret_cast<const char*>(B.data()+4*12),12*sizeof(float));
     Frame(N);
 }

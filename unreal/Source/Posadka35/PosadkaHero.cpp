@@ -34,6 +34,7 @@
 #include "PosadkaShiftStage.h"
 #include "PosadkaBillStage.h"
 #include "PosadkaStarletStage.h"
+#include "PosadkaApronProps.h"
 #include "PosadkaBridgeSoles.h"
 #include "PosadkaRailGrip.h"
 #include "PosadkaTransfer.h"
@@ -164,6 +165,7 @@ struct FPosadkaHeroPose
     float MomentTime=0.f,Weight=0.f;
     float TalkTime=-1.f,TalkYaw=0.f,TalkPitch=0.f;
     bool bActing=false,bRecording=false,bEncore=false,bSolo=false;
+    bool bApronMonitorTried=false;
     float KeyHold=0.f,Latch=-1.f;
     bool bFreed=false;
     PosadkaRig::Streams Dynamic[4],Brows,Teeth;
@@ -599,7 +601,24 @@ void UPosadkaHero::BulletinTake(const PosadkaBulletin::Take& Shot)
 
 void UPosadkaHero::StarletTake(const PosadkaStarlet::Night& Shot)
 {
-    if (!Ready() || Pose->bSeated || TakeOutfit==INDEX_NONE || !Shot.Active()) return;
+    if (!Ready() || Pose->bSeated || TakeOutfit==INDEX_NONE) return;
+    // Предмет принадлежит временному актёру StarletRoom, который уничтожается
+    // вместе со сценой при пропуске и прерывании. У водителя другой компонент.
+    const bool bListen=Shot.Active() && Shot.Number==73 && Shot.Apron.Active() && HasRole(false);
+    if (bListen || Pose->bApronMonitorTried)
+    {
+        static const FName MonitorTag(TEXT("ApronMonitor"));
+        if (!Pose->bApronMonitorTried)
+        {
+            Pose->bApronMonitorTried=true;
+            if (auto* Monitor=PosadkaStory::MakeProp(Head,PosadkaApron::Earpiece(),nullptr))
+                Monitor->ComponentTags.Add(MonitorTag);
+        }
+        for (USceneComponent* Child:Head->GetAttachChildren())
+            if (IsValid(Child) && Child->ComponentHasTag(MonitorTag) && Child->IsVisible()!=bListen)
+                Child->SetVisibility(bListen);
+    }
+    if (!Shot.Active()) return;
     UpdatePose(0,2.f,false,nullptr,nullptr,nullptr,nullptr,&Shot);
 }
 
