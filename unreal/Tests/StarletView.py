@@ -358,7 +358,12 @@ def frame(args, t, output, cache=None):
     elif market:
         names = [f'market{i}' for i in range(6)]
     elif warm:
-        names = [f'warm{i}' for i in range(8)]
+        # Frame() emits all PosadkaWarm::Total pieces, including hidden reel props.
+        # Missing seven transforms shifts the actors into the lamp data without
+        # a reshape error (7 * 6 fields look like six extra lights).
+        names = [f'warm{i}' for i in range(15)]
+        if len(values) != 9 + 6*len(names) + 3*4 + 9*7:
+            raise ValueError("WarmExport layout changed: expected 15 pieces, 3 actors and 9 lights")
     if spot or meet:
         names = ([f"meet{i}" for i in range(int((out/"parts67.txt").read_text()))]
                  if meet else ['dk', 'guest', 'owner'])
