@@ -131,7 +131,11 @@ void SpoolRuns(const fs::path& Root)
                     Key(K::One,K::Three);Key(K::Two,K::E);Key(K::Tab,K::One);
                     if (!Engineer) Key(K::Three);
                     assert(!O.Pick && V.Now==P::Choice);
-                    Key(K::BackSpace);Resume(P::Choice);
+                    Key(K::BackSpace);
+                    Key(K::Tab);assert(!M.ChapterRole());
+                    Key(K::BackSpace);Key(K::E);
+                    assert(O.Entered && !O.Pick && !V.Active() && Read()=="SP78/000/"+Disk);
+                    Resume(P::Choice);
                     Wait(6*Hz);assert(V.Now==P::Choice && V.WashCycle()==1);
                 }
                 Key(Digit(Pick));assert(V.Now==P::Source && O.Pick==Pick && !O.Done);

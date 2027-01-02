@@ -125,6 +125,11 @@ void HaltRuns(const fs::path& Root)
                     assert(Read()==std::string("HT79/300")+char('0'+Utug)+"/"+Disk);
                     assert(M.RoadCalls==1 && V.Speaker.Active() && V.Speaker.Partner==Utug);
                     Key(K::Three);assert(M.RoadCalls==1 && !M.VoiceTail.End);
+                    const auto Ring=V.Speaker.Age;
+                    Key(K::Enter,K::BackSpace);Key(K::Tab,K::M);Key(K::I,K::Three);
+                    assert(O.Called && O.Partner==Utug && Read()==O.Save(B,Disk));
+                    assert(M.RoadCalls==1 && !M.Chapters.Open && V.Speaker.Active());
+                    assert(std::abs(V.Speaker.Age-Ring-3./Hz)<1.e-6);
                     if (!Interrupt)
                     {
                         // Вызов не забирает управление. При трогании взгляд
