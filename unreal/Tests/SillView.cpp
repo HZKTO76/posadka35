@@ -82,6 +82,9 @@ int main(int argc,char** argv)
         const auto Origin=Axis.Turn({},Fraction);
         const double Panel[]={Origin.X,Origin.Y,Axis.Degrees(Fraction)};
         D::Pose Door;
+        // A sampled frame may not be the first in the swing. Latch
+        // the reaching arm at the closed handle just as the walker does.
+        Door.Track(1.f,{float(148.5*Side-M.Y)*.01f,float(M.Z)*.01f,float(M.X-8.)*.01f},true,1.f/Hz);
         Door.Track(1.f,{float(148.5*Side-Mark.Y)*.01f,float(Mark.Z)*.01f,float(Mark.X-8.)*.01f},true,1.f/Hz,
             {Side*float(std::cos(Rad)),0,Side*float(std::sin(Rad))});
         auto Layer=PosadkaDuoPose::State{}.Frame(1.+T,Partner,false);

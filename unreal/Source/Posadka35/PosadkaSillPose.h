@@ -34,6 +34,51 @@ struct Frame
         return {Vector({C,0,S}),Vector({-S*L,K,C*L}),Vector({-S*K,-L,C*K})};
     }
 
+    // The near hand finds the padded pull on the fully opened 2114 door.
+    // Lead the other hand in past the jamb before the cut into the cabin.
+    void Brace(float* B,float T) const
+    {
+        const float Weight=Ease(T,1.48f,2.06f);
+        if (T<=.67f) return;
+        const float S=Passenger ? -1.f:1.f;
+        const auto Chest=Get(B,2);
+        const auto Local=[&](Vec V){return Vec{V.Dot(Basis.X),V.Dot(Basis.Y),V.Dot(Basis.Z)};};
+        if (Weight>0.f)
+        {
+            const Vec Base{S*.1803f,1.383f,-.005f};
+            const auto Shoulder=Chest.Point(Base);
+            // Wrist target in cm. At 65 degrees the top of the pull under
+            // the pads is at (54, +/-129, 67.7) in body space.
+            const auto Goal=Mark(37.5f,125.f,78.5f);
+            const auto Delta=Goal+Shoulder*(-1.f);
+            const auto Wrist=Base+Local(Delta)*(.532f/std::max(.532f,std::sqrt(Delta.Size2())));
+            // Solve in vehicle axes about the actual shoulder, so elbow
+            // direction is independent of the duck and chest twist.
+            Basis.Put(B,2,Base,Shoulder);
+            Reach(B,S,Wrist,{S*.25f,-.30f,1.f},{.08f,S,S*.18f},Weight,-.05f);
+            std::memcpy(B+2*12,Chest.M,sizeof(Chest.M));
+        }
+        // Swivel around the shoulder-to-wrist line, clearing both knees
+        // without pulling the fingertips away from the door.
+        for (int J:{5,9})
+        {
+            const float Sign=J==5 ? 1.f:-1.f;
+            const float Swing=Sign*(Sign==S ?
+                0.47f*Window(T,.67f,.94f,2.26f,2.50f) : 0.46f*Ease(T,.67f,.94f)+0.1f*Ease(T,2.04f,2.44f));
+            const Vec Pivot{Sign*.1803f,1.383f,-.005f},Joint{Pivot.X,1.093f,Pivot.Z},Hand{Pivot.X,.838f,Pivot.Z};
+            const auto Start=Get(B,J).Point(Pivot);
+            const auto Axis=(Get(B,J+2).Point(Hand)+Start*(-1.f)).Unit();
+            const float C=std::cos(Swing),L=std::sin(Swing);
+            const auto Turn=[&](Vec V){return V*C+Cross(Axis,V)*L+Axis*(Axis.Dot(V)*(1.f-C));};
+            const auto Twist=[&](int I,Vec P,Vec At)
+            {
+                const auto A=Axes::Read(Get(B,I));
+                return Axes{Turn(A.X),Turn(A.Y),Turn(A.Z)}.Put(B,I,P,At);
+            };
+            Twist(J+1,Joint,Twist(J,Pivot,Start).Point(Joint));
+        }
+    }
+
     void Apply(const PosadkaGait::Library& Gait,float* B) const
     {
         if (!(Time>0.f) || !Gait.SupportsFootIK()) return;
@@ -63,9 +108,10 @@ struct Frame
         std::copy_n(B,25*12,Folded);
         for (float S:{-1.f,1.f})
         {
-            const bool Left=(S>0.f)!=Passenger;
-            const Vec Wrist=Left ? Vec{.20f*S,1.16f+.13f*Tuck,.25f}:Vec{.18f*S,1.00f,.155f};
-            Reach(Folded,S,Wrist,{-.22f*S,Left ? .03f:-.39f,.75f},{0,1,0},1.f,.18f);
+            const bool Outer=(S>0.f)!=Passenger;
+            const Vec Wrist=Outer ? Vec{.20f*S,1.16f+.13f*Tuck,.25f}:Vec{.20f*S,1.088f,.22f};
+            const Vec Fingers=Outer ? Vec{-.40f*S,.12f+.40f*Tuck,.80f}:Vec{-.42f*S,-.26f,.72f};
+            Reach(Folded,S,Wrist,Fingers,{.25f,S,0},1.f,.18f);
         }
         Vec Feet[2];
         Axes Boots[2];
@@ -120,7 +166,12 @@ struct Frame
             }
             else
             {
-                const auto Spin=Orient(Turn+.13f*Ease(T,2.14f,2.49f),-.12f*Duck);
+                // Let the free arm lead into the cabin as the torso turns
+                // past the door. The thumb and fingertip joints follow it.
+                const bool Left=(I<=8 || I==21 || I==23);
+                const float Yaw=Left!=Passenger ? Turn+.13f*Ease(T,2.14f,2.49f) :
+                    .05f*Step+.55f*Ease(T,1.33f,2.34f);
+                const auto Spin=Orient(Yaw,-.12f*Duck);
                 const auto Chest=Get(Folded,2);
                 const auto Move=[&](Vec V)
                 {
@@ -133,6 +184,7 @@ struct Frame
             }
             A.Put(B,I,Base,Get(B,Gait.ParentOf(I)).Point(Base));
         }
+        Brace(B,T);
         for (int J:{0,1})
         {
             const int K=13+4*J;
