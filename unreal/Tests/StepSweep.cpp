@@ -103,7 +103,8 @@ struct Frame
     float Low=999;
 };
 
-void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Road,int Degrees)
+void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Road,int Degrees,
+         [[maybe_unused]] const Model& Full)
 {
     // Поворачиваем кромку вокруг исходной позиции на Degrees по Yaw UE.
     // По умолчанию кромка идёт вдоль Y, поперечная ось совпадает с X UE.
@@ -199,6 +200,9 @@ void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Ro
             T.Contacts+=Loaded[K];
         }
         assert(Now.Low<1.f);
+#ifdef P35_DIAGONAL_VIEW
+#include "FaceStage/CurbView.inl"
+#endif
         if (Active)
         {
             T.Unsupported+=!Loaded[0] && !Loaded[1];
@@ -273,7 +277,7 @@ int main(int argc,char** argv)
             const auto Path=Make(M,G,Hz,Spin);
             const auto Test=[&](Profile P,int Degrees=0)
             {
-                Run(M,Path,Friend,Hz,Spin,P,Degrees);
+                Run(M,Path,Friend,Hz,Spin,P,Degrees,Rig);
                 ++Routes;
             };
             if (Diagonal)

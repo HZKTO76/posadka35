@@ -1,6 +1,15 @@
 // Не пересчитываем позу. Сразу после Turn.Read сохраняем фактические
 // позиции с выхода компонента и нормали, переданные в секцию P35H.
-#ifdef P35_EDGE_VIEW
+#ifdef P35_DIAGONAL_VIEW
+// Утюг через 75 мс после старта. Смотрим вдоль грани +45°.
+if (const char* Filename=std::getenv("P35_CURB_MESH");Filename && Friend && Hz==120 && Spin==-1 &&
+    Degrees==45 && Road.Side==1 && Road.Shift==0.f && Road.Grade==.125f)
+{
+    constexpr int First=9,FinalStep=9;
+    const int Step=I;
+    const auto& Rest=Full.Parts[Body].Rest;
+    const auto& Index=Full.Parts[Body].Index;
+#elif defined(P35_EDGE_VIEW)
 // Та же сетка. Для other_side верхняя плоскость слева по мировой X.
 // Повернём контрольную камеру на 180° вокруг вертикали для сравнения.
 if (const char* Filename=std::getenv("P35_CURB_MESH");Filename && Kind==OtherSide && Friend && Hz==120)
@@ -46,7 +55,13 @@ if (const char* Filename=std::getenv("P35_CURB_MESH");Filename && Partner && Hz=
         for (size_t J=0;J<Rest.size();++J)
         {
             if (Rest[J].P.Y>.35f) continue;
-#ifdef P35_EDGE_VIEW
+#ifdef P35_DIAGONAL_VIEW
+            const auto Skin=Bone(B.data(),Rest[J]);
+            const auto P=Rotate(World(Skin.Point(Rest[J].P)),-Angle);
+            const auto Normal=Rotate(Skin.Rotate(Rest[J].N).Unit(),F.Angle-Angle);
+            const float Position[]={100.f*P.Z,100.f*(P.Y+.02f),-100.f*P.X};
+            const Vec SurfaceNormal{Normal.Z,-Normal.X,Normal.Y};
+#elif defined(P35_EDGE_VIEW)
             const auto Skin=Bone(B.data(),Rest[J]);
             const auto P=World(Skin.Point(Rest[J].P));
             const auto Normal=Rotate(Skin.Rotate(Rest[J].N).Unit(),Yaw);
