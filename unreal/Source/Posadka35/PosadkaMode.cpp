@@ -2000,9 +2000,9 @@ void APosadkaMode::TickBoarding(float DeltaSeconds,PosadkaDoorway::Action Previo
         (Pressed || Boarding.Waiting()) && Walker->CanReturn(Car));
     const unsigned Mask=Still && (Pressed || Previous.Now==PosadkaDoorway::Phase::Braking) ?
         DoorTargets(false,IsValid(Companion)):0;
-    const bool Room=Mask && SillClear(Mask);
+    const bool bSillClear=Mask && SillClear(Mask);
     const bool LostPath=Previous.Through && !Abort && Still && !SillClear(Previous.Doors);
-    if (Boarding.Step(DeltaSeconds,Pressed,Abort || LostPath,Clear,Still,Mask,Room)) TryReturn(false);
+    if (Boarding.Step(DeltaSeconds,Pressed,Abort || LostPath,Clear,Still,Mask,bSillClear)) TryReturn(false);
 }
 
 bool APosadkaMode::FixedDoor(const PosadkaDoorway::Mark& Mark) const
@@ -2202,13 +2202,13 @@ void APosadkaMode::CheckWorld()
     }
     Stream(FVector(-157730.,21280.,0.),true);
     if (!Error.IsEmpty()) return;
-    auto* River=IsValid(Kubena) ? Kubena->FindComponentByClass<UStaticMeshComponent>() : nullptr;
-    if (DetailTiles.Contains(PosadkaKubena::Tile) || !River || !River->IsRegistered() ||
-        River->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
-        River->GetNumMaterials()!=1 || !River->GetMaterial(0) ||
-        River->GetMaterial(0)->GetFName()!=FName(TEXT("MI_Kubena")) ||
-        !River->GetStaticMesh() || River->GetStaticMesh()!=FindModel(TEXT("kubena_73")) ||
-        !River->GetComponentLocation().Equals(FVector(-143000.,-39000.,0.),.1))
+    auto* RiverMesh=IsValid(Kubena) ? Kubena->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+    if (DetailTiles.Contains(PosadkaKubena::Tile) || !RiverMesh || !RiverMesh->IsRegistered() ||
+        RiverMesh->GetCollisionEnabled()!=ECollisionEnabled::NoCollision ||
+        RiverMesh->GetNumMaterials()!=1 || !RiverMesh->GetMaterial(0) ||
+        RiverMesh->GetMaterial(0)->GetFName()!=FName(TEXT("MI_Kubena")) ||
+        !RiverMesh->GetStaticMesh() || RiverMesh->GetStaticMesh()!=FindModel(TEXT("kubena_73")) ||
+        !RiverMesh->GetComponentLocation().Equals(FVector(-143000.,-39000.,0.),.1))
     {
         Error=TEXT("Кубена не загрузилась отдельно от дворов у Набережной");
         return;
