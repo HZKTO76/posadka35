@@ -79,6 +79,8 @@ struct FVector2D
 struct Seat
 {
     bool Ready=true,Partner=false,Visible=false;
+    int Outfit=0;
+    bool HasTakeOutfit(int Slot) const {return Ready && Outfit==Slot;}
     bool IsVisible() const {return Visible;}
     bool HasRole(bool Friend) const {return Partner==Friend;}
     bool SetPartner(bool Friend){if (!Ready) return false;Partner=Friend;return true;}
@@ -89,7 +91,8 @@ struct Vehicle
     Seat DriverSeat;
     bool Ticking=true;
     bool IsActorTickEnabled() const {return Ticking;}
-    bool DriverVisible() const {return true;}
+    bool HidePilot=false;
+    bool DriverVisible() const {return !HidePilot;}
     Seat* Pilot=&DriverSeat;
     bool Overturned=false;
     bool bGrounded=true,ContactPatch[4]={true,true,true,true};
@@ -669,6 +672,8 @@ struct APosadkaMode
         ++Lives;
         FirstRoom=true;
         User.View=FirstEye=&Guest;
+        Guest.Outfit=PosadkaFirst::Costume(true);
+        CafeAuthor.Outfit=PosadkaFirst::Costume(false);
         Car->Ticking=false;
         return Stage && UpdateCafe();
     }

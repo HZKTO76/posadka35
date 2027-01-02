@@ -1,6 +1,7 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
 #include "PosadkaHero.h"
+#include "PosadkaFirstCamera.h"
 #include "Camera/CameraActor.h"
 #include "GameFramework/PlayerController.h"
 
@@ -19,6 +20,7 @@ bool APosadkaMode::TickChapterProbe()
         !ChapterWarning.IsEmpty() || !ChapterDisk.empty() || Chapters.Book.Page!=0 ||
         Chapters.Open || Walker || Driver->GetPawn()!=Car)
         return Fail(TEXT("Неверное начальное состояние кампании"));
+    if (!IsValid(Car->Pilot)) return Fail(TEXT("Нет компонента водителя"));
     if (!Cafe.Open)
     {
         // The first game tick may precede the pilot's BeginPlay and contact
@@ -31,7 +33,7 @@ bool APosadkaMode::TickChapterProbe()
         }
         if (Story.Lead!=PosadkaStory::Hero::Tsarev || !Car->Pilot->HasRole(false) ||
             !Car->DriverVisible() || !(ChapterDistance()>=0.) ||
-            !PassKey() || !ChapterRole() || !Car->Pilot->HasRole(true))
+            !PassKey() || !ChapterRole() || !Car->Pilot->HasRole(true) || !Car->DriverVisible())
             return Fail(TEXT("Не удалось передать Читырку Утюгу перед прологом"));
         Cafe={true,false,false,false,1,0.,true};
         if (!StartCafe()) return Fail(TEXT("Не удалось открыть сцену у кофейни"));
@@ -41,11 +43,15 @@ bool APosadkaMode::TickChapterProbe()
         FirstAuthor->IsVisible()!=Cafe.Author() || FirstFriend->IsVisible()==Cafe.Author() ||
         Driver->GetViewTarget()!=FirstEye || Car->IsActorTickEnabled() || FirstCut<0 || FirstCut>5)
         return Fail(TEXT("Потеря камеры или роли в прологе"));
+    if (!FirstFriend->HasTakeOutfit(PosadkaFirst::Costume(true)) ||
+        !FirstAuthor->HasTakeOutfit(PosadkaFirst::Costume(false)))
+        return Fail(TEXT("В прологе не загрузился сценический комплект Утюга или Царёва"));
     ChapterProbeCuts|=1<<FirstCut;
     AdvanceCafe(1.f/60.f,Cafe.Window());
     if (Cafe.Open) return false;
     if (ChapterProbeCuts!=63 || CafeHandoff || Chapters.Book.Page!=1 || !Chapters.Book.First(0) ||
-        !ChapterRole() || !Car->Pilot->HasRole(false) || !ChapterWarning.IsEmpty() ||
+        !ChapterRole() || !IsValid(Car->Pilot) || !Car->Pilot->HasRole(false) ||
+        !Car->DriverVisible() || !ChapterWarning.IsEmpty() ||
         !ChapterDisk.empty() || FirstRoom || FirstEye || Driver->GetViewTarget()!=Car ||
         !Car->IsActorTickEnabled() || !(ChapterDistance()>=0.))
         return Fail(TEXT("Не подтверждён переход от кофейни к первому делу Царёва"));
