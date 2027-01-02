@@ -1,4 +1,7 @@
 // №37. Вывод CSV или одного события по имени в PCM16 LR 48 кГц.
+// Как в объединённой единице компиляции UE, объявить движение ключа
+// до звуковой функции Keys. Обе подсистемы должны компилироваться вместе.
+#include "PosadkaWarmStage.h"
 #include "PosadkaWarmSound.h"
 #include <cassert>
 #include <cstdio>

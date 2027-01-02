@@ -4,6 +4,7 @@
 #include "PosadkaStepsPose.h"
 #include "PosadkaFirstCamera.h"
 #include "PosadkaWarmActing.h"
+#include "PosadkaWarmKeys.h"
 #include "PosadkaDelivery.h"
 
 namespace PosadkaWarm
@@ -13,7 +14,7 @@ inline PosadkaFirst::Mark Where(bool Friend)
 {
     return Friend ? PosadkaFirst::Mark{94.f,-54.f,0.f,145.f}:PosadkaFirst::Mark{0.f,-117.f,0.f,109.f};
 }
-enum Piece {Kiosk,Bronze,Bill,Marked,Wrap,Tea,Refund,Mic,Fryer,Basket,Mobile,Flowers,Interior,Total};
+enum Piece {Kiosk,Bronze,Bill,Marked,Wrap,Tea,Refund,Mic,Fryer,Basket,Mobile,Flowers,Interior,Fob,Blade,Total};
 // Обратный план в припаркованной Читырке. Корень водительского
 // клипа на 24 см ниже таза. Все точки салона отсчитываем от него.
 inline constexpr PosadkaFirst::Mark DriverSeat{0.f,0.f,47.f,0.f};
@@ -40,7 +41,14 @@ inline PosadkaFirst::Shot ReelCamera(const Take& V)
     case Phase::Call:
         if (T<.89) return {{-18.,-30.,125.},{-1.62,-30.,104.},41.,131};
         if (T<1.66) return {{-30.,-36.,151.},{70.,-49.,145.},55.,132};
-        return {{-27.,-39.,140.},{-4.,-39.,104.},65.,133};
+        // Вставка от торца стойки. Оператор подхватывает движение
+        // с небольшой задержкой, когда ключ отрывается от столешницы.
+        {
+            const float Rise=PosadkaFace::Ramp(float(T),2.10f,2.60f);
+            const float Pan=PosadkaFace::Ramp(float(T),2.18f,3.18f);
+            return {{-19.+14.*Pan,-52.-9.*Pan,136.+4.*Rise},
+                    {13.+25.*Pan,-53.-10.*Pan,107.+11.*Rise-3.*Pan},56.,133};
+        }
     case Phase::Squint:return {{53.-4.*D,-51.-4.*D,163.},{5.,-105.,165.},46.,134};
     case Phase::Edit:return {{-330.,-25.,163.},{5.,12.,134.},64.,135};
     case Phase::TakeOne:return {{-101.+4.*D,-48.,156.},{-12.,-109.,156.},45.,136};
@@ -79,7 +87,7 @@ inline bool Show(const Take& V,int I)
     if (V.Now==Phase::Watch) return I==Interior;
     if (V.Filming())
     {
-        if (I==Flowers) return V.Now<=Phase::Call;
+        if (I==Flowers || I==Fob || I==Blade) return V.Now<=Phase::Call;
         return I==Kiosk || I==Mobile || I==Fryer || I==Basket;
     }
     const bool Done=V.Now==Phase::Read || V.Now==Phase::Review;
@@ -155,7 +163,17 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,con
         Driver.Gaze(Rig,Bones,0.f);
         return Driver.Closed;
     }
-    if (V.Filming()) return Acting::Pose(V,Friend,Gait,Rig,Bones);
+    if (V.Filming())
+    {
+        const float Blink=Acting::Pose(V,Friend,Gait,Rig,Bones);
+        if (Friend && (V.Now==Phase::Call || V.Now==Phase::Squint))
+        {
+            const auto M=Where(true);
+            const double Offset=V.Now==Phase::Squint ? Take::Duration(Phase::Call):0.;
+            KeyMotion::Grip(Bones,float(Offset+V.T),M.Yaw,{M.X,M.Y,M.Z});
+        }
+        return Blink;
+    }
     const auto F=Face(V,Friend);
     const float Clock=float(std::fmod(V.Clock,1100.)),T=float(std::min(V.T,12.)),S=Friend ? 1.f:-1.f;
     const float Nod=PosadkaFace::Beat(T,.16f,.47f,.54f,.88f);

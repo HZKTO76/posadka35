@@ -93,6 +93,13 @@ void Check(const Mesh& M,const char* Name,int Part)
     if (Part!=W::Kiosk)
     {
         if (Part==W::Interior) return;
+        if (Part==W::Blade)
+        {
+            // Z относительно центра отверстия в головке, над столом на 4,6 мм.
+            assert(Z0>=-W::KeyMotion::Pivot.Z && Z1<.6 && X0>-8. && X1<1. && Metal>.5);
+            return;
+        }
+        if (Part==W::Fob) assert(X0>-5. && X1<3. && Y0>-2. && Y1<2. && Z1<1.5);
         assert(Z0>=0. && M.Indices.size()<=3*22000);
         if (Part!=W::Basket) assert(Z0<.01);
         if (Part==W::Fryer) assert(X0+2.>=-22. && X1+2.<=22. && Y0-3.>=-23. && Y1-3.<=18.);
@@ -165,7 +172,8 @@ int main()
     Check(S,"kiosk",PosadkaWarm::Kiosk);
     View(S);
     const auto Objects=PosadkaWarm::Props::Objects();
-    constexpr const char* Names[]{"fryer","basket","phone","flowers","interior"};
+    constexpr const char* Names[]{"fryer","basket","phone","flowers","interior","fob","blade"};
+    static_assert(std::size(Names)==PosadkaWarm::Total-PosadkaWarm::Fryer);
     for (int I=0;I<int(std::size(Names));++I)
         Check(Objects[PosadkaWarm::Fryer-1+I],Names[I],PosadkaWarm::Fryer+I);
 }

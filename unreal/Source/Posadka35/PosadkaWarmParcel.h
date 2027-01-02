@@ -207,8 +207,14 @@ inline Mesh Bouquet()
     for (double S:{-1.,1.})
         Tube(M,Vermilion,.105,7,.81,{{1.06,.35,.94},{1.+S*.23,S*1.78,.15},{-.59,S*3.36,.127}});
 
-    // Брелок сигнализации с батарейным швом и ключ от Читырки.
-    const auto K=M.Vertices.size();
+    return M;
+}
+
+// Корпус и кольцо поднимаются вместе с пальцами. Лезвие свободно
+// проворачивается относительно кольца, начало его сетки на шарнире.
+inline Mesh KeyFob()
+{
+    Mesh M;
     Shell(M,{},Axis::Top,3.91,5.28,.91,.96,Ebony,6,.29);
     Shell(M,{0.,0.,.86},Axis::Top,3.74,5.1,.26,.92,Trim,5,.1);
     for (int I=0;I<3;++I)
@@ -224,11 +230,17 @@ inline Mesh Bouquet()
         const auto At=[](int V){return Point{-3.43+1.27*std::cos(V*Pi/12.),1.27*std::sin(V*Pi/12.),.48};};
         Tube(M,Nickel,.108,6,0.,{At(I),At(I+1)});
     }
+    return M;
+}
+
+inline Mesh KeyBlade()
+{
+    Mesh M;
     Shell(M,{-5.92,0.,0.},Axis::Top,2.76,3.28,.72,.7,Bakelite,5);
     Shell(M,{-9.24,0.,.18},Axis::Top,.84,4.3,.22,.19,Nickel,4);
     Stroke(M,{-9.25,0.,.406},3.92,.08,.042,Steel);
     for (int I=0;I<7;++I) Stroke(M,{-7.97-.47*I,.49,.29},.34,.2+.13*(I%3),.19,Trim);
-    Yaw(M,K,{14.04,-5.08,0.},4.);
+    Yaw(M,0,{4.44,0.,-.46},0.);
     return M;
 }
 }

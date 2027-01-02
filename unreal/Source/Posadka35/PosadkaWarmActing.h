@@ -152,7 +152,6 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
     using PosadkaReunion::Gesture::Reach;
     const float T=float(std::min(V.T,30.)),Clock=float(std::fmod(V.Clock,1100.));
     const auto F=Acting::Face(V,Friend);
-    const float OfferHand=Friend && V.Now==Phase::Call ? Beat(T,.55f,1.64f,2.27f,3.18f):0.f;
     const float Dive=Friend && V.Now==Phase::Call ? Beat(T,1.08f,1.86f,2.02f,2.8f):0.f;
     const float Hello=!Friend && V.Now==Phase::Greeting ? Beat(T,.08f,.77f,2.29f,3.14f):0.f;
     const float Grin=!Friend && V.Now==Phase::Squint ? Beat(T,.14f,.58f,1.81f,2.34f):0.f;
@@ -175,13 +174,6 @@ inline float Pose(const Take& V,bool Friend,const PosadkaGait::Library& Gait,
         Reach(Bones,-1.f,{-.248f,1.499f,.252f},{Wave,.96f,.29f},{0,0,1.f},Hello,.31f);
     }
     else if (V.Now==Phase::Ponder && !Friend) Think(Bones,Beat(T,.03f,.98f,2.79f,3.76f),F.Jaw);
-    else if (OfferHand>0.f)
-    {
-        // К краю столика сначала поднимается рука, затем наклоняется корпус.
-        const float Over=1.f-Dive;
-        Reach(Bones,-1.f,{-.313f,1.369f+.181f*Over,.506f-.15f*Over},
-              {-.34f,-.11f+.30f*Over,.93f},{.12f,.94f,.2f},OfferHand,.33f);
-    }
     else if (V.Now==Phase::Vow && Friend)
         Reach(Bones,1.f,{.29f,1.305f,.335f},{.12f,.94f,.24f},{0,0,1},Beat(T,.11f,.61f,1.68f,2.79f),.06f);
     else if (V.Now==Phase::Unbox)
