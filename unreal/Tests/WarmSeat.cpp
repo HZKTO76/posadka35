@@ -38,7 +38,7 @@ int main(int argc,char** argv)
         if (J>=13 && J<=20) return 3;
         return 0;
     };
-    for (int L:{0,1,4})
+    for (int L:{R::Body,R::Face,R::Hair})
     {
         const auto& Part=Pilot.Parts[L];
         for (size_t I=0;I<Part.Index.size();I+=3)
@@ -47,6 +47,9 @@ int main(int argc,char** argv)
             Actor[A].Faces.push_back({int(Part.Index[I]),int(Part.Index[I+1]),int(Part.Index[I+2])});
         }
     }
+    auto Mask=Pilot.Parts[R::Face];
+    PosadkaFace::Patch Cheeks;
+    Cheeks.Prepare(Mask,true);
     std::puts("hz,tick,cushion_mm,back_mm,left_sleeve_mm,right_sleeve_mm,left_door_mm,legs_mm,head_mm,hair_mm");
     for (int Hz:{30,60,120})
     {
@@ -56,16 +59,25 @@ int main(int argc,char** argv)
         {
             V.T=double(Tick)/Hz;
             float B[27*12]{};
-            const auto Closed=W::Pose(V,true,G,Pilot,B);
+            const auto Cue=W::Face(V,true);
+            const auto Closed=Cue.Lids(W::Pose(V,true,G,Pilot,B));
+            Cheeks.Apply(Mask,Cue.Smile,Cue.Tension,Cue.Jaw,Cue.Round,Cue.Downturn);
+            const auto Head=PosadkaReunion::Gesture::Get(B,4);
             const PosadkaSteeringGrip::Grip Hold(B,0.f);
-            for (int L:{0,1,4})
+            for (int L:{R::Body,R::Face,R::Hair})
             {
                 const auto& Part=Pilot.Parts[L];
                 auto& A=Actor[L==0 ? 0:L==1 ? 4:5];
                 A.Points.resize(Part.Rest.size());
-                R::Skin(Part,B,Closed,[&](size_t J,Vec P,Vec N,Vec T)
+                R::Skin(L==R::Face ? Mask:Part,B,Closed,[&](size_t J,Vec P,Vec N,Vec T)
                 {
-                    if (!L) Hold.Apply(Part.Rest[J],P,&N,&T);
+                    if (L==R::Body) Hold.Apply(Part.Rest[J],P,&N,&T);
+                    else
+                    {
+                        Vec Delta{};
+                        PosadkaFace::Brow(Part.Rest[J],Delta,Cue.Brow,true);
+                        P=P+Head.Rotate({-Delta.Y,Delta.Z,Delta.X}).UE();
+                    }
                     A.Points[J]=P;
                 });
             }
