@@ -1407,6 +1407,7 @@ void Disk()
 #include "StudioTrip.inl"
 #include "AdvanceTrip.inl"
 #include "BankTrip.inl"
+#include "HotelTrip.inl"
 #include "OpenAirTrip.inl"
 #include "LatchTrip.inl"
 #include "WarmTrip.inl"
@@ -1419,6 +1420,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--chapter-write") {CheckChapterWrite(argv[1]);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--advance-trip") {CheckFirstShift(argv[1],55);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--bank-trip") {CheckFirstShift(argv[1],60);return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--hotel-trip") {CheckFirstShift(argv[1],64);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--studio-trip") {CheckFirstShift(argv[1],52);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--openair-trip") {CheckFirstShift(argv[1],49);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--latch-trip") {CheckFirstShift(argv[1],46);return 0;}
@@ -1518,6 +1520,7 @@ int main(int argc,char** argv)
     CheckFirstShift(Root,52);
     CheckFirstShift(Root,55);
     CheckFirstShift(Root,60);
+    CheckFirstShift(Root,64);
     CheckShiftMap(Root);
     CorruptTrip();
     VoiceTrip(Root);
