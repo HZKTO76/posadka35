@@ -175,6 +175,76 @@ void DeliveryRuns(const fs::path& Root)
         assert(B.Undo() && B.Encode()==Original);
         ++Runs;
     }
+    // Руль и карта не принимают решение о физике груза. Один и тот же
+    // поворот при 36 км/ч должен давать тот же результат в погоне.
+    int Hazards=0,Changed=0;
+    for (int Hz:{30,60,120})
+    {
+        auto Book=CheckoutReview::Book();
+        assert(Book.Record(3,true) && Book.Record(1,true));
+        const auto Good="D35/100/"+Book.Encode(),Bad="D35/101/"+Book.Encode();
+        for (int Case=0;Case<5;++Case)
+        {
+            Store(Good);
+            APosadkaMode M;
+            M.BeginChapters();
+            const auto& D=M.Delivery;
+            const bool Roll=Case==3,Slip=Case!=0;
+            M.Steady=false;
+            for (int I=0;I<=Hz;++I)
+            {
+                const double T=double(I)/Hz,Angle=Case==2 ? -std::min(.3,T):Case==0 ? .5*T:T;
+                if (!Roll) M.Auto.Speed={1000.*std::cos(Angle),1000.*std::sin(Angle)};
+                M.Auto.Overturned=Roll;
+                M.Pursuit.Stars=Roll || (Case==2 && I<Hz/5) ? 0:3;
+                M.Key(K::None,Hz);
+            }
+            assert(D.Now==P::Drive && D.Loose==Slip && M.DeliveryCues.empty());
+            assert(Read()==(Slip ? Bad:Good));
+            M.Key(K::E,Hz);
+            assert(D.Now==P::Drive);
+            M.Pursuit.Stars=0;
+            M.Auto.Overturned=false;
+            if (Case==4)
+            {
+                M.Steady=true;M.Auto.Speed={};
+                M.Key(K::E,Hz);
+                assert(D.Now==P::Repair && M.DeliveryCues.size()==1 && M.DeliveryCues.back()==E::Repair);
+            }
+            else
+            {
+                M.Key(K::None,Hz);
+                M.Key(K::None,Hz);
+                assert(M.DeliveryCues.size()==unsigned(Slip) && (!Slip || M.DeliveryCues.back()==E::Loose));
+            }
+            APosadkaMode Cold;
+            Cold.BeginChapters();Cold.Key(K::None,Hz);
+            assert(Cold.Delivery.Now==P::Drive && Cold.Delivery.Loose==Slip && Cold.DeliveryCues.empty());
+            ++Hazards;
+        }
+        // После выхода из машины, смены кузова или возврата на старт
+        // первый замер скорости начинает новую серию, даже в розыске.
+        for (int Case=0;Case<6;++Case)
+        {
+            Store(Good);
+            APosadkaMode M;
+            M.BeginChapters();
+            M.Auto.Speed={1000.,0.};M.Key(K::None,Hz);
+            assert(M.Delivery.StrapLoad.Primed);
+            M.Pursuit.Stars=1;
+            M.Walker=Case==0;
+            if (Case==1) M.Variant=PosadkaLineup::Troyka;
+            if (Case==2) M.Car=nullptr;
+            M.User.Key=Case==3 ? K::R:Case==4 ? K::M:Case==5 ? K::G:K::None;
+            M.Auto.Speed={};
+            assert(!M.TickDelivery(1.f/Hz) && !M.Delivery.StrapLoad.Primed);
+            M.Variant=PosadkaLineup::Torp;M.Car=&M.Auto;M.Walker=false;
+            M.Key(K::None,Hz);
+            assert(M.Delivery.StrapLoad.Primed && !M.Delivery.Loose && Read()==Good);
+            ++Changed;
+        }
+    }
+    std::printf("DeliveryMode: %d pursuit and rollover checks, %d interrupted samples OK\n",Hazards,Changed);
     assert(Runs==108 && Stops==120 && Repairs==60 && Csv);
     std::printf("DeliveryMode: %d trips, %d receipts, %d repairs, both drivers, reload and undo OK\n",
                 Runs,Stops,Repairs);
