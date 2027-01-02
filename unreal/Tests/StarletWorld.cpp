@@ -337,6 +337,8 @@ UProceduralMeshComponent* PosadkaStory::MakeProp(USceneComponent* Root,const Han
 }
 struct Lens
 {
+    bool Alive=true,Registered=true;
+    bool IsRegistered() const{return Registered;}
     bool bConstrainAspectRatio=false,Horizontal=false;
     float Ratio=0.f,Fov=0.f;
     void SetAspectRatio(float R){Ratio=R;}
@@ -346,8 +348,9 @@ struct Lens
 struct ACameraActor : AActor
 {
     Lens Camera;
+    bool MissingLens=false;
     FVector Axis;
-    Lens* GetCameraComponent(){assert(Alive);return &Camera;}
+    Lens* GetCameraComponent(){assert(Alive);return MissingLens ? nullptr:&Camera;}
     void SetActorLocationAndRotation(FVector Eye,FVector Aim){Home.Location=Eye;Axis=Aim;}
 };
 // Только жизненный цикл актёра. Геометрию и мимику проверяет WarmKasper.cpp.
@@ -376,7 +379,7 @@ struct APosadkaKasper : AActor
 };
 struct World
 {
-    bool FailRoom=false,FailEye=false;
+    bool FailRoom=false,FailEye=false,MissingLens=false;
     int FailAt=-1;
     std::deque<AActor> Rooms;
     std::deque<ACameraActor> Cameras;
@@ -393,7 +396,13 @@ struct World
     }
     template<class T> T* SpawnActor()
     {
-        if constexpr(std::is_same_v<T,ACameraActor>) return FailEye ? nullptr:&Cameras.emplace_back();
+        if constexpr(std::is_same_v<T,ACameraActor>)
+        {
+            if (FailEye) return nullptr;
+            auto& Eye=Cameras.emplace_back();
+            Eye.MissingLens=MissingLens;
+            return &Eye;
+        }
         else
         {
             if (FailRoom) return nullptr;
@@ -815,6 +824,53 @@ static void Restored(APosadkaMode& M,bool Ticking)
     assert(Cuts==M.User.Cuts);
 }
 
+static void MotelRecovery()
+{
+    for (int Page:{23,24}) for (bool Foot:{false,true}) for (int Fault=0;Fault<9;++Fault)
+    {
+        APosadkaMode M(Foot);
+        Open(M,Page,Foot);
+        M.Stage.MissingLens=Fault==0;
+        if (!Fault) assert(!M.StartStarlet() && M.User.View==M.User.Pawn && M.Car->Ticking);
+        else
+        {
+            assert(M.StartStarlet() && !M.Car->Ticking);
+            if (Fault==1) M.StarletEye->MissingLens=true;
+            if (Fault==2) M.StarletEye->Camera.Alive=false;
+            if (Fault==3) M.StarletEye->Camera.Registered=false;
+            if (Fault==4) M.StarletRoom->Home.Registered=false;
+            if (Fault==5) M.StarletParts[Story::Reception]->Registered=false;
+            if (Fault==6) M.StarletLights[0]->Registered=false;
+            if (Fault==7) M.StarletPatient->Registered=false;
+            if (Fault==8) M.StarletFriend->Registered=false;
+            assert(!M.UpdateStarlet());
+        }
+        M.StopStarlet();
+        assert(M.User.View==M.User.Pawn);
+        Restored(M,true);
+        M.Stage.MissingLens=false;
+        Open(M,Page,Foot);
+        assert(M.StartStarlet());
+        Verify(M);
+        M.StopStarlet();
+        Restored(M,true);
+    }
+    // R в начале №23 перемещает камеру к стойке в пределах того же плана.
+    APosadkaMode M;
+    Open(M,23,true);
+    assert(M.StartStarlet());
+    const auto Start=M.StarletEye->GetActorLocation();
+    const int Cuts=M.User.Cuts;
+    for (int I=0;I<30;++I) {M.Motel.Advance(.1,{});assert(M.UpdateStarlet());}
+    assert(!Near(Start,M.StarletEye->GetActorLocation()) && M.User.Cuts==Cuts);
+    Open(M,23,true);
+    assert(M.UpdateStarlet() && Near(Start,M.StarletEye->GetActorLocation()) && M.User.Cuts==Cuts+1);
+    assert(M.UpdateStarlet() && M.User.Cuts==Cuts+1);
+    M.StopStarlet();
+    Restored(M,true);
+    std::fprintf(stderr,"StarletWorld: 36 component failures with re-entry, one camera cut on desk retry OK\n");
+}
+
 static unsigned long long Run(int Hz,int Page,bool Foot)
 {
     APosadkaMode M(Foot);
@@ -832,7 +888,16 @@ static unsigned long long Run(int Hz,int Page,bool Foot)
         if (N.InWindow()){Keys.Held=true;Keys.Act=N.Held==0.;}
         if (N.Now==Step::Bag || N.Now==Step::Key || N.Now==Step::Study) Keys.Act=true;
         if (N.Now==Step::Search) Keys.Pick=N.Seen==0 ? 1:2;
-        if (N.Now==Step::Decide) Keys.Pick=Foot ? 3:1;
+        if (N.Now==Step::Decide)
+        {
+            if (Foot && !N.SameMark()) Keys.Act=true;
+            else Keys.Pick=Foot ? 3:1;
+        }
+        if (N.Now==Step::Compare)
+        {
+            if (N.SameMark()) Keys.Act=true;
+            else if (N.Compared==1) Keys.Shift=1;
+        }
         const int Last=M.StarletCut,Cuts=M.User.Cuts;
         N.Advance(1./Hz,Keys);
         assert(M.UpdateStarlet());
@@ -1026,6 +1091,7 @@ int main(int argc,char** argv)
     M.User.View=&M.Other;assert(!M.CanEnterStarlet());
     M.Walker=nullptr;M.Suitable=false;assert(!M.CanEnterStarlet());
     Failures();
+    MotelRecovery();
     {
         APosadkaMode Leaving;
         Open(Leaving,23,true);
@@ -1040,6 +1106,6 @@ int main(int argc,char** argv)
     {
         unsigned long long Seen=0;
         for (int Page:{23,24}) for (bool Foot:{false,true}) Seen|=Run(Hz,Page,Foot);
-        assert(Seen==0x3ffffu);
+        assert(Seen==0xfffffu);
     }
 }

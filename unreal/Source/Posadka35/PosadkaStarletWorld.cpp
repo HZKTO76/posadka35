@@ -91,7 +91,7 @@ bool APosadkaMode::CanEnterStarlet() const
 bool APosadkaMode::StartStarlet()
 {
     namespace S=PosadkaStarlet;
-    if (!CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye || WarmGuest) return false;
+    if (!GetWorld() || !CanEnterStarlet() || !Motel.Active() || StarletRoom || StarletEye || WarmGuest) return false;
     if (Motel.Number==28 && (Walker || !Motel.Trip.Inside() || Motel.Trip.Route<1 || Motel.Trip.Route>4)) return false;
     if (Motel.Number==57 && (!Motel.Eight.Active() || Walker)) return false;
     if (Motel.Number==56 && (!Motel.Brace.Active() || Walker)) return false;
@@ -162,6 +162,7 @@ bool APosadkaMode::StartStarlet()
     StarletRoom->SetRootComponent(Root);
     Root->SetWorldLocation(FVector(0.,0.,-18000.));
     Root->RegisterComponent();
+    if (!Root->IsRegistered()) return false;
     const auto Add=[&](const PosadkaStory::Handset::Mesh& M)
     {
         StarletParts.Add(PosadkaStory::MakeProp(Root,M,nullptr));
@@ -515,6 +516,7 @@ bool APosadkaMode::StartStarlet()
     StarletEye=GetWorld()->SpawnActor<ACameraActor>();
     if (!IsValid(StarletEye)) return false;
     auto* Lens=StarletEye->GetCameraComponent();
+    if (!IsValid(Lens) || !Lens->IsRegistered()) return false;
     Lens->bConstrainAspectRatio=true;
     Lens->SetAspectRatio(2.39f);
     Lens->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
@@ -529,9 +531,13 @@ bool APosadkaMode::UpdateStarlet()
     if (!IsValid(StarletRoom) || !IsValid(StarletEye) || !IsValid(Driver) || !IsValid(Car) ||
         !StarletReturn.IsValid() || StarletCar.Get()!=Car || Driver->GetPawn()!=StarletReturn.Get() ||
         (StarletCut>=0 && Driver->GetViewTarget()!=StarletEye) ||
-        !IsValid(StarletPatient) || !StarletPatient->HasRole(false) ||
-        !IsValid(StarletFriend) || !StarletFriend->HasRole(true) ||
+        !IsValid(StarletPatient) || !StarletPatient->IsRegistered() || !StarletPatient->HasRole(false) ||
+        !IsValid(StarletFriend) || !StarletFriend->IsRegistered() || !StarletFriend->HasRole(true) ||
         StarletParts.Num()!=S::PartCount(Motel) || StarletLights.Num()!=int(S::Lights(Motel).size())) return false;
+    // При снятии компонента с регистрации актёр ещё может оставаться живым.
+    const auto* Root=StarletRoom->GetRootComponent();
+    auto* Lens=StarletEye->GetCameraComponent();
+    if (!IsValid(Root) || !Root->IsRegistered() || !IsValid(Lens) || !Lens->IsRegistered()) return false;
     const bool Spot=Motel.Number==36;
     if ((Spot || Motel.Number==45 || Motel.Number==67 || (Motel.Number==93 && Motel.Summit.NeedsCar())) && !UpdateSpotCars()) return false;
     if (Motel.Number==57 && (!Motel.Eight.Active() || Walker)) return false;
@@ -596,7 +602,7 @@ bool APosadkaMode::UpdateStarlet()
     for (int I=0;I<StarletParts.Num();++I)
     {
         auto* Mesh=StarletParts[I];
-        if (!IsValid(Mesh)) return false;
+        if (!IsValid(Mesh) || !Mesh->IsRegistered()) return false;
         const bool Show=S::Visible(Motel,I);
         const bool Weighing=Motel.Number==39 && ((I>=PosadkaAppraisal::Needle &&
             I<=PosadkaAppraisal::Bronze) || I==PosadkaAppraisal::Trace);
@@ -647,7 +653,7 @@ bool APosadkaMode::UpdateStarlet()
     for (int I=0;I<StarletLights.Num();++I)
     {
         auto* Light=StarletLights[I];
-        if (!IsValid(Light)) return false;
+        if (!IsValid(Light) || !Light->IsRegistered()) return false;
         const auto& Spec=S::Lights(Motel)[I];
         if ((Motel.Number==37 && Cut) || (Motel.Number==93 && PosadkaSummit::Travels(I,Cut)) || Spot || (Cut && Motel.Number==41) || (Motel.Number==66 && I==PosadkaScore::MovingLight))
         {
@@ -679,11 +685,11 @@ bool APosadkaMode::UpdateStarlet()
     // ту же камеру на исходную отметку без смены номера плана.
     // Сравнить до перемещения, чтобы повторный показ той же позы
     // в этом кадре не сообщал движку о второй склейке.
-    const bool Retake=Motel.Number==79 && Motel.Halt.T==0. &&
-        (Motel.Halt.Now==PosadkaHalt::Phase::Entry || Motel.Halt.Now==PosadkaHalt::Phase::Lift) &&
-        (StarletEye->GetActorLocation()-Eye).SizeSquared()>1.e-8;
+    const bool DeskReset=Motel.Number==23 && Motel.Now==S::Step::Desk && Motel.T==0.;
+    const bool HaltReset=Motel.Number==79 && Motel.Halt.T==0. &&
+        (Motel.Halt.Now==PosadkaHalt::Phase::Entry || Motel.Halt.Now==PosadkaHalt::Phase::Lift);
+    const bool Retake=(DeskReset || HaltReset) && (StarletEye->GetActorLocation()-Eye).SizeSquared()>1.e-8;
     StarletEye->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
-    auto* Lens=StarletEye->GetCameraComponent();
     Lens->SetFieldOfView(float(Frame.Fov));
     if (StarletCut<0)
     {

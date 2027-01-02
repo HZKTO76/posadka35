@@ -45,6 +45,7 @@ bool APosadkaMode::StartBulletin()
     BulletinRoom->SetRootComponent(Root);
     Root->SetWorldLocation(FVector(0.,0.,-18000.));
     Root->RegisterComponent();
+    if (!Root->IsRegistered()) return false;
 
     BulletinParts.Add(PosadkaStory::MakeProp(Root,bBill ? PosadkaBill::Props::Room():S::Cafe::Room(),nullptr));
     if (bBill)
@@ -61,7 +62,7 @@ bool APosadkaMode::StartBulletin()
         BulletinParts.Add(PosadkaStory::MakeProp(Root,PosadkaShift::Props::Glass(),nullptr));
     }
     else BulletinParts.Add(PosadkaStory::MakeProp(Root,S::Cafe::Remote(),nullptr));
-    for (auto* Part:BulletinParts) if (!IsValid(Part)) return false;
+    for (auto* Part:BulletinParts) if (!IsValid(Part) || !Part->IsRegistered()) return false;
     BulletinParts[0]->SetVisibility(true);
     if (!bShift && !bBill)
     {
@@ -97,7 +98,7 @@ bool APosadkaMode::StartBulletin()
     BulletinEye=World->SpawnActor<ACameraActor>();
     if (!IsValid(BulletinEye)) return false;
     auto* Lens=BulletinEye->GetCameraComponent();
-    if (!IsValid(Lens)) return false;
+    if (!IsValid(Lens) || !Lens->IsRegistered()) return false;
     Lens->bConstrainAspectRatio=true;
     Lens->SetAspectRatio(2.39f);
     Lens->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
@@ -114,15 +115,17 @@ bool APosadkaMode::UpdateBulletin()
     if (int(Broadcast.Active())+int(bShift)+int(bBill)!=1 || !IsValid(BulletinRoom) || !IsValid(BulletinEye) || !IsValid(Driver) ||
         !IsValid(Car) || Car!=BulletinCar.Get() || !BulletinReturn.IsValid() || Driver->GetPawn()!=BulletinReturn.Get() ||
         (BulletinCut>=0 && Driver->GetViewTarget()!=BulletinEye) ||
-        !IsValid(BulletinFriend) || !BulletinFriend->HasRole(true) ||
+        !IsValid(BulletinFriend) || !BulletinFriend->IsRegistered() || !BulletinFriend->HasRole(true) ||
         BulletinParts.Num()!=(bBill ? 6:bShift ? 5:2) || BulletinLights.Num()!=int(std::size(S::Lamps))) return false;
-    for (auto* Part:BulletinParts) if (!IsValid(Part)) return false;
+    const auto* Root=BulletinRoom->GetRootComponent();
+    if (!IsValid(Root) || !Root->IsRegistered()) return false;
+    for (auto* Part:BulletinParts) if (!IsValid(Part) || !Part->IsRegistered()) return false;
     auto* Lens=BulletinEye->GetCameraComponent();
-    if (!IsValid(Lens)) return false;
+    if (!IsValid(Lens) || !Lens->IsRegistered()) return false;
     for (int I=0;I<BulletinLights.Num();++I)
     {
         auto* Light=BulletinLights[I];
-        if (!IsValid(Light)) return false;
+        if (!IsValid(Light) || !Light->IsRegistered()) return false;
         Light->SetIntensity(bBill ? PosadkaBill::Output(BillRun,I):bShift ? PosadkaShift::Output(Duty,I):S::Output(Broadcast,I));
     }
     if (bBill)
@@ -153,6 +156,11 @@ bool APosadkaMode::UpdateBulletin()
     const auto Origin=BulletinRoom->GetActorLocation();
     const FVector Eye=Origin+FVector(Frame.Eye.X,Frame.Eye.Y,Frame.Eye.Z);
     const FVector Target=Origin+FVector(Frame.Target.X,Frame.Target.Y,Frame.Target.Z);
+    // R может вернуть движущуюся камеру к началу того же вступительного плана.
+    const bool FirstFrame=bBill ? BillRun.Now==PosadkaBill::Phase::Entry && BillRun.T==0.:
+        bShift ? Duty.Now==PosadkaShift::Phase::Greeting && Duty.T==0.:
+                 Broadcast.Now==S::Phase::Lead && Broadcast.T==0.;
+    const bool Retake=FirstFrame && (BulletinEye->GetActorLocation()-Eye).SizeSquared()>1.e-8;
     BulletinEye->SetActorLocationAndRotation(Eye,(Target-Eye).Rotation());
     Lens->SetFieldOfView(float(Frame.Fov));
     if (BulletinCut<0)
@@ -160,7 +168,7 @@ bool APosadkaMode::UpdateBulletin()
         Driver->SetViewTarget(BulletinEye);
         if (Driver->GetViewTarget()!=BulletinEye) return false;
     }
-    if (BulletinCut!=Frame.Cut && Driver->PlayerCameraManager)
+    if ((Retake || BulletinCut!=Frame.Cut) && Driver->PlayerCameraManager)
         Driver->PlayerCameraManager->SetGameCameraCutThisFrame();
     BulletinCut=Frame.Cut;
     return true;
