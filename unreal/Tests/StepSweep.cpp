@@ -3,6 +3,7 @@
 // Из unreal/ после подготовки P35G и обоих P35H.
 // c++ -std=c++20 -O3 -pipe -UNDEBUG -I Source/Posadka35 Tests/StepSweep.cpp -o /tmp/StepSweep
 // /tmp/StepSweep <PosadkaData> <UtugData> > StepSweep.csv
+// /tmp/StepSweep <PosadkaData> <UtugData> --diagonal > StepDiagonal.csv
 #define P35_PIVOT_PATHS_LIBRARY
 #include "PivotPaths.cpp"
 
@@ -102,14 +103,21 @@ struct Frame
     float Low=999;
 };
 
-void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Road)
+void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Road,int Degrees)
 {
+    // Поворачиваем кромку вокруг исходной позиции на Degrees по Yaw UE.
+    // По умолчанию кромка идёт вдоль Y, поперечная ось совпадает с X UE.
+    // При повороте шкала высоты задаётся по нормали в плане. Для скорости
+    // оставляем сами вершины в мировых координатах.
+    const float Angle=float(Degrees*Rad);
+    const Vec Axis=Rotate({0,0,1},Angle);
+    const auto Project=[&](Vec P){return Degrees ? P.Dot(Axis):P.Z;};
     Feet Ground;
     const auto& Mesh=M.Parts[Body].Rest;
     std::vector<Vec> Previous(Mesh.size());
     const int N=Hz/5;
     Profile Before=Road;
-    Result Stats[2];
+    Result Stats[3];
     Frame Last;
     int Misses=0;
     for (const auto& F:Path)
@@ -123,12 +131,15 @@ void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Ro
         const int LostAt=Hz/10;
         Road.Removed=(Road.Kind==Gone && I>0) || (Road.Kind==Lost && I>=LostAt);
         int Rays=0;
-        Result& T=Stats[I>N];
+        Result& T=Stats[I<=0 ? 0:I<=N ? 1:2];
         Ground.Apply(F.S,B.data(),M,2,[&](Vec A)
         {
             ++Rays;
-            const float X=World(A).Z;
-            const auto Hit=Road.Trace(X,F.Angle);
+            const float X=Project(World(A));
+            const auto Hit=Road.Trace(X,F.Angle-Angle);
+            // В мире производная вдоль самой кромки равна нулю.
+            const Vec Normal=Rotate(Hit.Normal,F.Angle);
+            assert(std::abs(Normal.X*Axis.Z-Normal.Z*Axis.X)<2.e-6f);
             if (I==LostAt && Rays==Road.LostRay)
             {
                 T.TopMisses+=Road.OnTop(X);
@@ -138,8 +149,11 @@ void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Ro
             return Hit;
         });
         assert(Rays==(F.S.Cut ? 0:2));
-        if (I<0) continue;
+        // На косой грани нужен и последний участок стойки перед стартом.
+        const int Start=Degrees ? -N-1:0;
+        if (I<Start) continue;
         assert(!F.S.Cut);
+        const bool Active=I>Start;
         Frame Now;
         bool Loaded[2]{};
         for (size_t J=0;J<Mesh.size();++J)
@@ -154,20 +168,22 @@ void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Ro
                 ++Now.N[K];
                 continue;
             }
-            const float Gap=P.Y+.02f-Road.At(P.Z);
-            if (I && -100.f*Gap>T.Deep)
+            const float X=Project(P);
+            const float Gap=P.Y+.02f-Road.At(X);
+            if (Active && -100.f*Gap>T.Deep)
             {
                 T.Deep=-100.f*Gap;
                 T.PeakAt=I; T.PeakLeg=K;
             }
             // По нормали к местной плоскости, без вертикальной стенки уступа.
-            if (I && Gap<0)
-                T.DeepNormal=std::max(T.DeepNormal,-100.f*Gap/std::hypot(1.f,Road.Rate(P.Z)));
+            if (Active && Gap<0)
+                T.DeepNormal=std::max(T.DeepNormal,-100.f*Gap/std::hypot(1.f,Road.Rate(X)));
             Now.Low=std::min(Now.Low,Gap);
             // Одна вершина не дальше 8 мм от той же площадки два кадра подряд.
             const Vec Old=Previous[J];
-            if (I && Road.OnTop(P.Z)==Before.OnTop(Old.Z) && std::abs(Gap)<=.008f &&
-                std::abs(Old.Y+.02f-Before.At(Old.Z))<=.008f)
+            const float OldX=Project(Old);
+            if (Active && Road.OnTop(X)==Before.OnTop(OldX) && std::abs(Gap)<=.008f &&
+                std::abs(Old.Y+.02f-Before.At(OldX))<=.008f)
             {
                 T.Slip=std::max(T.Slip,100.f*Hz*std::hypot(P.X-Old.X,P.Z-Old.Z));
                 Loaded[K]=true;
@@ -178,12 +194,12 @@ void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Ro
         {
             assert(Now.N[K]);
             Now.Knee[K]=Now.Knee[K]*(1.f/Now.N[K]);
-            if (!I) continue;
+            if (!Active) continue;
             T.Knee=std::max(T.Knee,100.f*Hz*std::sqrt((Now.Knee[K]+Last.Knee[K]*(-1.f)).Size2()));
             T.Contacts+=Loaded[K];
         }
         assert(Now.Low<1.f);
-        if (I)
+        if (Active)
         {
             T.Unsupported+=!Loaded[0] && !Loaded[1];
             T.High=std::max(T.High,100.f*Now.Low);
@@ -193,13 +209,27 @@ void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Ro
     }
     assert(Misses==int(Road.LostRay!=0));
     const char* Names[]={"edge","plane","gone","lost","miss"};
-    for (int J:{0,1})
+    for (int J=Degrees ? -1:0;J<=1;++J)
     {
-        const auto& T=Stats[J];
+        const auto& T=Stats[J+1];
 #ifndef P35_BEFORE_CURB
         // Контроль обоих окон во всех 720 проходах мимо целого уступа.
         // При пропуске луча и на склоне действуют отдельные пределы StepEdge.
-        if (Road.Kind==Edge)
+        if (Degrees)
+        {
+            assert(T.Contacts>0 && T.High<2.5f);
+            if (J<0)
+            {
+                // На 30 Гц на первой пробе окна может ещё идти поиск.
+                if (T.Deep>=1.f) assert(Hz==30 && T.PeakAt==-N);
+                assert(T.Deep<1.75f && T.Slip<10.f && T.Knee<120.f);
+            }
+            else
+            {
+                assert(T.Deep<1.f && T.Slip<625.f && T.Knee<825.f);
+            }
+        }
+        else if (Road.Kind==Edge)
         {
             assert(T.Deep<1.f && T.High<1.5f && T.Contacts>0);
             assert(T.Slip<625.f && T.Knee<825.f);
@@ -211,21 +241,25 @@ void Run(const Model& M,const Track& Path,bool Friend,int Hz,int Spin,Profile Ro
         }
         if (Road.Kind==Lost) assert(T.Deep<.01f && T.High<(J ? .45f:6.25f));
 #endif
-        std::printf("%d,%d,%d,%s,%d,%.2f,%.2f,%.1f,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d\n",
+        std::printf("%d,%d,%d,%s,%d,%.2f,%.2f,%.1f,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d",
             int(Friend),Hz,Spin,Names[Road.Kind],Road.Side,100*Road.Height,100*Road.Shift,100*Road.Grade,
             Road.LostRay,J*200,T.Contacts,T.Unsupported,T.Slip,T.Knee,T.Deep,T.High,T.DeepNormal,T.PeakAt,T.PeakLeg,T.TopMisses);
+        if (Degrees) std::printf(",%d",Degrees);
+        std::putchar('\n');
     }
 }
 }
 
 int main(int argc,char** argv)
 {
-    if (argc!=3) return 2;
+    const bool Diagonal=argc==4 && std::string_view(argv[3])=="--diagonal";
+    if (argc!=3 && !Diagonal) return 2;
     Library G;
     Load(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     int Routes=0;
-    std::puts("utug,hz,spin,path,side,height_cm,shift_cm,grade_pct,miss_ray,from_ms,contacts,"
-              "unsupported,slip_cm_s,knee_cm_s,deep_cm,high_cm,normal_cm,deep_tick,deep_leg,miss_above");
+    std::printf("utug,hz,spin,path,side,height_cm,shift_cm,grade_pct,miss_ray,from_ms,contacts,"
+              "unsupported,slip_cm_s,knee_cm_s,deep_cm,high_cm,normal_cm,deep_tick,deep_leg,miss_above%s\n",
+                Diagonal ? ",angle_deg":"");
     for (bool Friend:{false,true})
     {
         Model Rig,M;
@@ -237,11 +271,17 @@ int main(int argc,char** argv)
         for (int Hz:{30,60,120}) for (int Spin:{-1,1})
         {
             const auto Path=Make(M,G,Hz,Spin);
-            const auto Test=[&](Profile P)
+            const auto Test=[&](Profile P,int Degrees=0)
             {
-                Run(M,Path,Friend,Hz,Spin,P);
+                Run(M,Path,Friend,Hz,Spin,P,Degrees);
                 ++Routes;
             };
+            if (Diagonal)
+            {
+                for (int Side:{-1,1}) for (int Degrees:{-45,-30,-15,15,30,45})
+                    for (float Shift:{-.03f,0.f,.03f}) for (float Grade:{0.f,.125f}) Test({Edge,Side,Shift,.0675f,Grade},Degrees);
+                continue;
+            }
             for (int Side:{-1,1})
             {
                 for (float H:{.04f,.0675f,.09f})
@@ -260,5 +300,5 @@ int main(int argc,char** argv)
             for (float Grade:{-.4f,-.125f,0.f,.125f,.4f}) Test({Plane,1,0,0,Grade});
         }
     }
-    assert(Routes==900);
+    assert(Routes==(Diagonal ? 864:900));
 }

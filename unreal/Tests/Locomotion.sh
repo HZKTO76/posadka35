@@ -29,6 +29,9 @@ for test in Gait Hero Footing Locomotion AxisBlend Feet TurnStep PivotPaths Step
         python3 -B Tests/Reversal.py "$out"
         python3 -B Tests/StrideCompare.py "$out"
     fi
+    if [[ $test == StepSweep ]]; then
+        "$out/$test" "$data" "$utug" --diagonal > "$out/StepDiagonal.csv"
+    fi
     if [[ $test == RunTurns ]]; then
         "$out/$test" "$data" "$utug" --air > "$out/Air.csv"
     fi

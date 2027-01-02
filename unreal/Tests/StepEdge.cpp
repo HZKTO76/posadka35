@@ -31,7 +31,7 @@ constexpr Limits Cases[]={
     {"edge-3",    {.05f,.25f},{.05f,.75f}},
     {"down",      {.05f,.2f},  {1.3f,.25f}},
     {"up",        {.05f,1.7f}, {1.35f,.05f}},
-    {"forward",   {.05f,2.8f}, {.75f,.05f}},
+    {"forward",   {.05f,.05f}, {.75f,.05f}},
     {"flat",      {.01f,.01f}, {.01f,.01f}},
     {"slope",     {2.55f,2.75f},{1.f,.2f}},
     {"gone",      {.01f,.01f}, {.01f,.05f}},
@@ -197,6 +197,7 @@ bool Run(const Model& M,const Library& G,bool Friend,int Hz,Path Kind)
 #ifndef P35_BEFORE_CURB
         float Knee=J ? 570.f:490.f;
         if (Kind==Turn) Knee=J ? 515.f:415.f;
+        if (Kind==Forward) Knee=J ? 370.f:290.f;
         if (Kind==Stop) Knee=J ? 210.f:390.f;
         float Slip=J ? 660.f:415.f;
         if (Kind==Turn) Slip=J ? 400.f:375.f;
