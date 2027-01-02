@@ -9,7 +9,8 @@ namespace PosadkaHalt::Foley
 inline constexpr int BeatMs=int(Seconds*1000.+.5),LoopMs=Take::WashSeconds*1000;
 inline constexpr int LiftMs=int(LiftSeconds*1000.+.5),ListenMs=int(ListenSeconds*1000.+.5);
 inline constexpr int GripMs=int(Take::FirstGap*1000.+.5),ReleaseMs=int(Take::LastGap*1000.+.5);
-inline constexpr int FirstTapMs=1100,SecondTapMs=1470,TicketMs=300;
+inline constexpr int FirstTapMs=1100,SecondTapMs=1470;
+inline constexpr int PinchMs=1180,HandOffMs=1420,DropMs=2380,TicketMs=2700;
 inline int SpanMs(const Take& V)
 {
     if (V.Now==Phase::Lift) return LiftMs;
@@ -185,9 +186,17 @@ inline void Touch(Pcm& Out,int At,double Gain)
     });
 }
 
-// Залом на билете расправляется, край скользит по пальцам.
+// Утюг справа берёт билет. Второй край скользит из пальцев
+// Царёва слева. В полёте бумага затихает до касания обивки.
 inline void Ticket(Pcm& Out)
 {
+    Rustle(Out,PinchMs,118,.14,.18);
+    Rustle(Out,HandOffMs,171,-.17,.25);
+    Rustle(Out,DropMs,144,.26,.30);
+    Place(Out,DropMs,37,.26,[Edge=Air{}](int N) mutable
+    {
+        return 893.*Edge.Band(Noise(N+12359),.23,.87)*std::exp(-N/316.);
+    });
     Rustle(Out,TicketMs,261,.22,.69);
     Rustle(Out,TicketMs+217,370,.05,.43);
     Place(Out,TicketMs+146,64,.18,[Fold=Air{}](int N) mutable
