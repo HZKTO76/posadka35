@@ -43,6 +43,9 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
         assert(Cold.TourOrder==M.TourOrder && Cold.SoloOrder==M.SoloOrder);
         assert(Saved.SuiteKnock==B.SuiteKnock && Saved.FullReel==B.FullReel);
         assert(Saved.TicketStub==B.TicketStub && Saved.SharedMic==B.SharedMic);
+        assert(Cold.CinemaOrder==M.CinemaOrder && Cold.HeirOrder==M.HeirOrder);
+        assert(Cold.ScoreOrder==M.ScoreOrder && Cold.MeetOrder==M.MeetOrder && Cold.LeftOrder==M.LeftOrder);
+        assert(Saved.CinemaCopy==B.CinemaCopy && Saved.DoorMix==B.DoorMix);
         assert(Cold.EscapeOrder.Route==M.EscapeOrder.Route && Cold.EscapeOrder.Stars==M.EscapeOrder.Stars);
         assert(Cold.EscapeOrder.Swapped==M.EscapeOrder.Swapped);
         assert(Saved.ExitedFirst==B.ExitedFirst && Saved.ExchangeYard==B.ExchangeYard);
@@ -266,4 +269,5 @@ void ThroughSpot(APosadkaMode& M,int Hz,int Path,int& Reloads,std::ofstream& Sto
     if (StopPage>=55) ThroughAdvance(M,Hz,Path,Step,Stop,Park,Wait,Together);
     if (StopPage>=60) ThroughBank(M,Hz,Path,Step,Stop,Park,Wait,Together);
     if (StopPage>=64) ThroughHotel(M,Hz,Path,Step,Stop,Park,Wait,Together);
+    if (StopPage>=69) ThroughCinema(M,Path,Step,Stop,Park,Wait,Together);
 }
