@@ -140,10 +140,9 @@ struct Take : Order
         }
         if (Now==Phase::Stamp)
         {
-            // Ввод может прийти после последнего показанного зелёного кадра.
-            const bool WasLit=OnBeat();
+            // Сначала читаем ввод для показанного положения пресса.
+            if (E && !Pressed) {Pressed=true;Hit=OnBeat();}
             T=std::min(T+Step,End);
-            if (E && !Pressed) {Pressed=true;Hit=WasLit || OnBeat();}
             // До конца хода пресса результат обратим только выходом из сцены.
             if (T+1.e-6>=End) {Slip=Hit ? 1:2;Cut(Hit ? Phase::Torn:Phase::Lost);}
             return;

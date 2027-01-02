@@ -63,6 +63,8 @@ void APosadkaHud::SuiteDirection(const APosadkaMode& Mode,float Top,float W,floa
             }
             if (V.Now==P::Review)
                 Label(V.Ready() ? TEXT("E    К машине       1    Повторить ночь       Tab    Сменить номер"):
+                    V.ReturnToChoice ? TEXT("После ответа    ·    Сменить номер"):
+                    V.RepeatNight ? TEXT("После ответа    ·    Повторить ночь"):
                     TEXT("1    Повторить ночь       Tab    Сменить номер"),Left+20,Y+59,17,Mint,785);
             else Label(Cue.Silent ? TEXT("СООБЩЕНИЯ    /    403   ·   704"):V.InRoom() ? TEXT("НОМЕР 403"):
                 TEXT("60    /    ДВА ЛЮКСА"),Left+20,Y+59,16,Dim,785);

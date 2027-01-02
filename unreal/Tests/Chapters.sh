@@ -10,7 +10,7 @@ sed -n '/^bool APosadkaMode::TickDuo()/,/^}/p' "$src/PosadkaDuo.cpp" >> "$out/Li
 sed '/^#include/d' "$src/PosadkaChapterProbe.cpp" >> "$out/LiveChapterMode.inl"
 if [[ ${2:-} == --extract ]]; then exit 0; fi
 read -ra opts <<< "${FLAGS:--O2}"
-for name in ChapterEnding ChapterRun ChapterSound ScorePaths LifebuoyContact OfferEndings ChapterMode; do
+for name in ChapterEnding ChapterRun ChapterSound HotelTiming ScorePaths LifebuoyContact OfferEndings ChapterMode; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wshadow -Werror -pedantic "${opts[@]}" -UNDEBUG \
         -I"$out" -I"$src" "Tests/$name.cpp" -o "$out/$name"
     if [[ $name == ChapterMode ]]; then

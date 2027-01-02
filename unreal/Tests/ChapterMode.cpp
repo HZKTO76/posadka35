@@ -1198,6 +1198,31 @@ void EarlyJobs(int Hz,int Intro,int First,int Second)
     assert(B.OptionsNow().Count()==(Second==2 ? 2:3));
 }
 
+// Общая проверка конфликтов при работе у банка, в отеле и на сцене.
+// TickChapters должен забрать обе клавиши до TickDuo и общего сброса по R.
+void BankChord(APosadkaMode& M,int Hz,const auto& V,const auto& Order,K A,K B)
+{
+    const auto Disk=M.ChapterDisk;
+    const auto Saved=Order;
+    const auto Lead=M.Story.Lead;
+    const auto Pilot=M.Auto.DriverSeat.Partner;
+    const auto Page=M.Chapters.Book.Page;
+    const auto Phase=V.Now;
+    const double Clock=V.Clock;
+    M.User.Key=A;M.User.Chord=B;
+    assert(M.TickChapters(1.f/Hz));
+    M.User.Key=M.User.Chord=K::None;
+    assert(M.Story.Lead==Lead && Pilot==M.Auto.DriverSeat.Partner && !M.Chapters.Open);
+    assert(M.Chapters.Book.Page==Page && V.Now==Phase && Order==Saved && Disk==M.ChapterDisk);
+    if (V.Active()) assert(std::abs(V.Clock-Clock-1./Hz)<1.e-6);
+}
+
+void BankChords(APosadkaMode& M,int Hz,const auto& V,const auto& Order)
+{
+    constexpr K Keys[]={K::E,K::Tab,K::R,K::BackSpace,K::Enter,K::One,K::Two,K::Three};
+    for (K A:Keys) for (K B:Keys) if (A<B) BankChord(M,Hz,V,Order,A,B);
+}
+
 #include "FreightMode.inl"
 #include "DitchMode.inl"
 #include "GateMode.inl"

@@ -81,7 +81,14 @@ int main()
                     ++Hits;Green+=V.OnBeat();
                     assert(Canvas.Boxes.size()==5);
                     const auto& Zone=Canvas.Boxes[3];const auto& Mark=Canvas.Boxes.back();
-                    assert((Mark.X+2>=Zone.X-.001 && Mark.X+2<=Zone.X+Zone.W+.001)==V.OnBeat());
+                    const bool Lit=Mark.X+2>=Zone.X-.001 && Mark.X+2<=Zone.X+Zone.W+.001;
+                    assert(Lit==V.OnBeat());
+                    if (!V.Pressed)
+                    {
+                        auto Press=V;
+                        Press.Advance(1./Hz,0,true);
+                        assert(Press.Hit==Lit);
+                    }
                 }
                 TourReview::Next(M.Motel,Plan,I,Hz);
             }
