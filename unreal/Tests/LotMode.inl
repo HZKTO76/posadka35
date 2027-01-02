@@ -1,7 +1,84 @@
+// Сочетания из двух разных нажатий должны целиком остаться у сцены.
+// Считаем по фактическим TickLot, TickSpool и TickHalt, включая стоянку,
+// сброс чужой контрольной точки, звонок с дороги и подтверждение.
+bool SignalCommands(const fs::path& File)
+{
+    constexpr K Keys[]={K::E,K::Tab,K::R,K::BackSpace,K::Enter,K::One,K::Two,K::Three,
+                       K::I,K::F,K::G,K::M,K::PageDown,K::F6};
+    std::ofstream Csv(File);
+    Csv<<"hz,chapter,phase,pairs,unhandled,changed,clock_lost\n";
+    bool Ok=true;
+    for (int Hz:{30,60,120})
+    {
+        const auto Probe=[&](const auto& Book,const auto& Place,auto Tick,auto Take,auto Order,
+                             auto Cue,double At,auto InCue,auto AtChoice,auto AtReview)
+        {
+            using P=decltype(Cue);
+            const auto Test=[&](const char* Name,P Phase,auto Start,bool Wrong=false)
+            {
+                int Pairs=0,Leaks=0,Mutations=0,Lost=0;
+                const bool Active=Phase!=P::Idle;
+                for (K Left:Keys) for (K Right:Keys) if (Left<Right)
+                {
+                    APosadkaMode M;
+                    M.bChapterProbe=true; // Без записи поверх настоящей кампании.
+                    M.Chapters.Book=Book;
+                    M.Auto.At={100.*Place.X,100.*Place.Y,0.};
+                    if (Book.Page==79 && !Active) M.Auto.At.X+=10000.;
+                    const bool Partner=(Book.Page==78)!=Wrong;
+                    M.Story.Lead=Partner ? Hero::Utyug:Hero::Tsarev;
+                    M.Auto.DriverSeat.Partner=Partner;
+                    auto& V=M.Motel.*Take;
+                    auto& O=M.*Order;
+                    O=Start;
+                    assert(!O.Active() || O.Valid(Book));
+                    if (Active)
+                    {
+                        M.Motel.Number=Book.Page;M.Motel.Now=PosadkaStarlet::Step::Bed;
+                        V.Begin(Book,O);V.Now=Phase;V.T=Phase==Cue ? At:0.;
+                        assert(V.Progress()==O && (Phase!=Cue || V.Window()));
+                    }
+                    M.User.Key=Left;M.User.Chord=Right;
+                    ++Pairs;
+                    Leaks+=!(M.*Tick)(1.f/Hz);
+                    Mutations+=O!=Start || V.Now!=Phase || M.Chapters.Book.Page!=Book.Page ||
+                        M.Auto.DriverSeat.Partner!=Partner || (Phase==Cue && V.Hit>=0.);
+                    Lost+=Active && std::abs(V.Clock-1./Hz)>1.e-6;
+                }
+                Csv<<Hz<<','<<Book.Page<<','<<Name<<','<<Pairs<<','<<Leaks<<','<<Mutations<<','<<Lost<<'\n';
+                Ok&=Pairs==91 && !Leaks && !Mutations && !Lost;
+            };
+            Test("park",P::Idle,decltype(InCue){});
+            Test("saved",P::Idle,AtReview);
+            if (Book.Page!=79) Test("other_driver",P::Idle,AtReview,true);
+            Test("cue",Cue,InCue);
+            Test("choice",P::Choice,AtChoice);
+            Test("review",P::Review,AtReview);
+        };
+        const auto B=HaltReview::Book(true);
+        auto Studio=B;assert(Studio.Undo());
+        auto Lot=Studio;assert(Lot.Undo());
+        using Model=APosadkaMode;
+        using Night=PosadkaStarlet::Night;
+        using L=PosadkaLot::Order;
+        using S=PosadkaSpool::Order;
+        using H=PosadkaHalt::Order;
+        Probe(Lot,PosadkaLot::Venue,&Model::TickLot,&Night::Lot,&Model::LotOrder,
+              PosadkaLot::Phase::Buzz,1.2,L{true},L{true,true,true},L{true,true,true,2});
+        Probe(Studio,PosadkaSpool::Venue,&Model::TickSpool,&Night::Spool,&Model::SpoolOrder,
+              PosadkaSpool::Phase::Listen,1.8,S{true,false,false,1},S{true},S{true,true,true,1});
+        Probe(B,PosadkaHalt::Venue,&Model::TickHalt,&Night::Halt,&Model::HaltOrder,
+              PosadkaHalt::Phase::Lift,1.2,H{},H{false,true,true},H{false,true,true,1});
+    }
+    Csv.close();
+    return Csv.good() && Ok;
+}
+
 // №76–83. Гараж БПАН → «Север» → студия. Один и тот же файл проходит
 // через TickChapters, возврат в читку и холодный запуск из промежуточных точек.
 void LotRuns(const fs::path& Root)
 {
+    assert(SignalCommands(Root/"signal-keys.csv"));
     namespace X=PosadkaLot;
     using P=X::Phase;
     FPaths::Root=(Root/"lot77").string();
@@ -193,7 +270,11 @@ void LotRuns(const fs::path& Root)
             assert(V.Now==P::Choice && O.Done && O.Muted==Muted && !O.Pick && Read()==Choice);
             if (Interrupt)
             {
-                Key(K::I);Resume(P::Choice);
+                Key(K::I);
+                Key(K::Tab);assert(!M.ChapterRole());
+                Key(K::BackSpace);Key(K::E);
+                assert(O.Done && O.Muted==Muted && !V.Active() && Read()==Choice);
+                Resume(P::Choice);
                 Key(K::One,K::Two);Key(K::E,K::One);Key(K::Tab,K::Two);Key(K::R,K::Three);Key(K::Three);
                 assert(V.Now==P::Choice && !O.Pick && Read()==Choice);
                 Key(Digit(3-Pick));Wait(5*Beat);assert(V.Ready());

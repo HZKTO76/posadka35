@@ -682,6 +682,7 @@ struct APosadkaMode
     bool AdvanceSetReady() const;
     bool CourtesySetReady() const;
     bool SuiteSetReady() const;
+    bool LotSetReady() const;
     bool UpdateStarlet();
     void StopStarlet(bool bResume=true);
 };

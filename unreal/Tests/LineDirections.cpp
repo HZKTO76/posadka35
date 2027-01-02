@@ -62,14 +62,30 @@ int main()
             if (Pick==1)
             {
                 Draw(Flag ? "До перекрытия":"30 км/ч");V.Elapsed=X::Deadline;Draw("30 км/ч");
+                if (Flag)
+                {
+                    V.Turned=false;O.Closed=true;Draw("Пост закрыт");
+                    V.Turned=true;Draw("в укрытии");O.Closed=false;
+                }
                 O.Result=X::Pass::Layby;M.Pursuit.Stars=2;M.Pursuit.InSight=true;Draw("видят");
                 M.Pursuit.InSight=false;M.Pursuit.Lost=1.98;Draw("две секунды");
                 M.Pursuit.Lost=2.;Draw("Сменить");M.Pursuit={};
             }
             if (Pick==2) Draw("км/ч");
-            if (Pick==3 && Flag)
+            if (Pick==3)
             {
-                V.Tap=.6;Draw("Дождись");V.Tap=1.1;Draw("Третий");V.Tap=-1.;
+                B.Choice[45]=Flag ? 1:3;
+                assert(!V.Signal(B,true,1.f/Hz));
+                for (int I=0;V.Tap>=0.;++I)
+                {
+                    assert(I<2*Hz);
+                    const bool Lit=V.Window(B);
+                    Draw(Lit ? (Flag ? "Третий":"второй короткий"):"Дождись");
+                    auto Press=V;
+                    assert(Press.Signal(B,true,1.f/Hz)==Lit);
+                    assert(!V.Signal(B,false,1.f/Hz));
+                }
+                Draw(Flag ? "Слушать стук":"Два коротких");
             }
             At(X::Venue);
             O.Result=Pick==1 ? X::Pass::Swap:Pick==2 ? X::Pass::Clean:X::Pass::Box;

@@ -29,6 +29,8 @@ struct Order
     int Pick=0,Stars=0;
     bool Partner=false,Started=false;
     Pass Result=Pass::None;
+    // Между развилкой и постом. После проезда исход уже записан в Result.
+    bool Closed=false;
     bool operator==(const Order&) const=default;
     bool Active() const {return Pick!=0;}
     bool Past() const {return Result!=Pass::None;}
@@ -37,6 +39,7 @@ struct Order
     bool Valid(const Reading& B) const
     {
         if (B.Page!=81 || Pick<1 || Pick>B.OptionsNow().Count() || Stars<0 || Stars>5) return false;
+        if (Closed) return Started && Pick==1 && B.ExitOrder && !Past();
         if (!Started) return !Stars && !Past();
         switch (Result)
         {
@@ -52,7 +55,7 @@ struct Order
     {
         if (!Valid(B)) return Prior;
         return std::string("LN81/")+char('0'+Pick)+char('0'+Stars)+char('0'+Partner)+
-            char('0'+Started)+char('0'+int(Result))+"/"+B.Encode();
+            char('0'+Started)+(Closed ? 'C':char('0'+int(Result)))+"/"+B.Encode();
     }
     template<class Prior,class... Rest>
     bool Load(std::string_view S,Reading& B,Prior& P,Rest&... Older)
@@ -62,8 +65,8 @@ struct Order
         {
             Reading R;
             if (S.size()<=11 || S[10]!='/' || S[7]<'0' || S[7]>'1' || S[8]<'0' || S[8]>'1' ||
-                S[9]<'0' || S[9]>'6' || !R.Decode(S.substr(11))) return false;
-            N={S[5]-'0',S[6]-'0',S[7]=='1',S[8]=='1',Pass(S[9]-'0')};
+                (S[9]!='C' && (S[9]<'0' || S[9]>'6')) || !R.Decode(S.substr(11))) return false;
+            N={S[5]-'0',S[6]-'0',S[7]=='1',S[8]=='1',S[9]=='C' ? Pass::None:Pass(S[9]-'0'),S[9]=='C'};
             if (!N.Valid(R)) return false;
             B=R;P={};((Older={}),...);
         }
@@ -100,7 +103,6 @@ struct Run
         if (!std::isfinite(Dt) || Dt<=0.) return;
         if (Turned) Elapsed+=Dt;
         Retry=std::max(0.,Retry-Dt);
-        if (Tap>=0.) Tap+=Dt;
         if (!Speaking()) return;
         Time+=SpeechDt;
         if (Time+1.e-6<Parts(Playing)*SlotSeconds) return;
@@ -112,8 +114,11 @@ struct Run
     static double First(const Reading& B){return B.FatherRow() ? .96:.18;}
     static double Last(const Reading& B){return B.FatherRow() ? 1.52:.86;}
     bool Window(const Reading& B) const {return Tap+1.e-6>=First(B) && Tap+1.e-6<Last(B);}
-    bool Signal(const Reading& B,bool E)
+    bool Signal(const Reading& B,bool E,double Dt)
     {
+        // На E смотрим на уже показанную полосу. Сдвигать её перед оценкой
+        // нельзя даже в длинном кадре. При спорном вводе отсчёт продолжается.
+        if (!E && Tap>=0. && std::isfinite(Dt) && Dt>0.) Tap+=Dt;
         if (Tap+1.e-6>=Last(B)) {Tap=-1.;Retry=.65;}
         if (!E) return false;
         if (!B.FatherRow() && !B.Extra(45)) return true;

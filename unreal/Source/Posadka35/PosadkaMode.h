@@ -877,6 +877,9 @@ public:
     int32 SuiteProbeFrame=-1;
     bool TickSuiteProbe();
     bool SuiteSetReady() const;
+    int32 LotProbeFrame=-1;
+    bool TickLotProbe();
+    bool LotSetReady() const;
     int32 ApronProbeFrame=-1;
     bool TickApronProbe();
     bool ApronSetReady() const;
@@ -901,6 +904,7 @@ public:
     void CloseDebt();
     bool bChapters=false;
     bool bStudioTrial=false,bBankTrial=false;
+    int32 SignalTrial=0; // 1–3 у номера 405, 4–6 на выезде от ДК
     int32 ApronTrial=0; // 1 ДК, 2 поле без механика, 3 поле с механиком
     int32 CinemaTrial=0; // 1 платный дуэт, 2 бесплатное соло, 3 возврат билетов
     PosadkaPlayout::Tail VoiceTail;

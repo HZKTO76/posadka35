@@ -37,6 +37,9 @@ void LineRuns(const fs::path& Root)
         for (const char* Prefix:{"LN81/","LN81/11000/","LN81/01010/","LN81/16210/","LN81/16010/",
              "LN81/20012/","LN81/11013/","LN81/12015/","LN81/10017/","LN81/10010:","LN81/10020/"})
             Reject(Prefix+Disk);
+        Reject("LN81/1000C/"+Disk);
+        Reject("LN81/2201C/"+Disk);
+        if (!Start.ExitOrder) Reject("LN81/1201C/"+Disk);
         if (Pick!=3) Reject("LN81/30015/"+Disk);
         if (!Start.ExitOrder) Reject(Disk.substr(0,Disk.size()-1)+"p.");
         Reject("LN81/21010/"+Disk+"!");
@@ -74,7 +77,15 @@ void LineRuns(const fs::path& Root)
             };
             const auto Digit=Pick==1 ? K::One:Pick==2 ? K::Two:K::Three;
             At(X::Start);
-            Key(Digit,K::Tab);Key(K::One,K::Two);assert(!O.Active() && M.Auto.DriverSeat.Partner==Friend);
+            constexpr K Keys[]={K::E,K::Tab,K::R,K::BackSpace,K::Enter,K::One,K::Two,K::Three,
+                                K::M,K::I,K::F,K::G,K::F6,K::PageDown};
+            for (K A:Keys) for (K Other:Keys) if (A<Other)
+            {
+                M.User.Key=A;M.User.Chord=Other;
+                assert(M.TickChapters(1.f/Hz));
+                M.User.Key=M.User.Chord=K::None;
+                assert(!O.Active() && !M.Chapters.Open && M.Auto.DriverSeat.Partner==Friend);
+            }
             if (Pick!=3) {Key(K::Three);assert(!O.Active());}
             M.Steady=false;Key(Digit);assert(!O.Active());M.Steady=true;
             C.SetStars(1);Key(Digit);assert(!O.Active());C.Reset();
@@ -97,12 +108,35 @@ void LineRuns(const fs::path& Root)
             M.Steady=false;
             Wait(7*Hz);
             assert(!V.Speaking());
+            if (Pause && Start.ExitOrder)
+            {
+                // После закрытия поста повтор развилки не должен снова давать минуту.
+                // За один кадр до отсечки сохраняется прежний открытый маршрут.
+                Wait((int(X::Deadline)-7)*Hz-1);
+                assert(V.Shortcut(B));
+                if (Trial==1) Key(K::None);
+                assert(V.Shortcut(B)==(Trial==0) && O.Closed==(Trial==1));
+                assert(Read()[9]==(Trial==1 ? 'C':'0'));
+                M.Steady=true;Reload();
+                At(X::Turn(Pick));Key(K::None);
+                assert(V.Turned && O.Stars==Heat && V.Shortcut(B)==(Trial==0));
+                assert(V.Next==(Trial==0 ? Beat::Highway:Beat::Detour));
+                const auto Word=X::Cue(V.Next,0,B,1);
+                assert(std::string_view(Word.Id)==(Trial==0 ? "m81_order":"m81_swap"));
+                M.Steady=false;Wait(7*Hz);
+            }
             At(X::Gate(Pick));
             if (Pick==1)
             {
-                V.Elapsed=X::Deadline-(Trial==0 ? 2.:1.)/Hz;
+                if (!Pause || !Start.ExitOrder) V.Elapsed=X::Deadline-(Trial==0 ? 2.:1.)/Hz;
                 Key(K::None);
-                assert(O.Result==(Trial==0 ? Pass::Early:Pass::Layby));
+                assert(O.Result==(Trial==0 ? Pass::Early:Pass::Layby) && !O.Closed);
+                if (Trial==1 && !Pause)
+                {
+                    assert(V.Playing==Beat::Detour);
+                    Wait(4*Hz);
+                    assert(!V.Speaking() && O.Result==Pass::Layby);
+                }
                 if (Trial)
                 {
                     At(X::Venue);C.InSight=true;M.Steady=true;C.Lost=3.;Key(K::Tab);
@@ -137,7 +171,12 @@ void LineRuns(const fs::path& Root)
                     Key(K::E);Key(K::M);assert(V.Tap<0.);
                     Key(K::E);C.InSight=true;Key(K::None);assert(V.Tap<0.);
                     C.InSight=false;Key(K::E);
-                    Wait(int(std::ceil(V.First(B)*Hz))-1);Key(K::E);
+                    Wait(int(std::ceil(V.First(B)*Hz))-1);
+                    assert(!V.Window(B));Key(K::E);assert(!O.Past() && V.Tap<0.);
+                    Key(K::E);assert(V.Tap==0.);
+                    Key(K::E,K::M);assert(!O.Past() && V.Tap>0.);
+                    Wait(int(std::ceil((Pause ? V.Last(B):V.First(B))*Hz))-1-int(Pause));
+                    assert(V.Window(B));Key(K::E);
                 }
                 assert(O.Result==Pass::Box && M.LineTaps.back()==(Trial==7 ? 1:Trial==8 ? 2:4));
             }
@@ -516,6 +555,6 @@ void LineRuns(const fs::path& Root)
             assert(Cold.Undo() && Cold.Encode()==BeforeDesk && Cold.Undo() && Cold.Encode()==BeforeWindow);
         }
     }
-    Csv.close();assert(Csv.good() && Runs==120 && Loads==240 && Moves==20 && Mask==62);
+    Csv.close();assert(Csv.good() && Runs==120 && Loads==252 && Moves==20 && Mask==62);
     std::printf("Line: %d drives, %d restored, %d malformed, %d failed saves, all five exits\n",Runs,Loads,Rejected,Moves);
 }

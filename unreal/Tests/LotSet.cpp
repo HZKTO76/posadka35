@@ -73,6 +73,17 @@ double Frame(const PosadkaFirst::Shot& C,Point P)
 namespace X=PosadkaLot;
 using PosadkaRig::Vec;
 
+// Сфера радиусом 8,5 см охватывает весь диктофон с рамкой и экраном.
+// В моменты появления и снятия она за боковой плоскостью объектива.
+bool Outside(const PosadkaFirst::Shot& C,X::Site P)
+{
+    const Point Eye{C.Eye.X,C.Eye.Y,C.Eye.Z};
+    const auto Forward=Unit(Minus({C.Target.X,C.Target.Y,C.Target.Z},Eye));
+    const auto Right=Unit({-Forward.Y,Forward.X,0.});
+    const auto D=Minus({P.X,P.Y,P.Z},Eye);
+    const double T=std::tan(C.Fov*Pi/360.);
+    return std::abs(Dot(D,Right))-T*Dot(D,Forward)>8.5*std::hypot(1.,T);
+}
 void RigChecks(const StarletReview::Cast& R)
 {
     using PosadkaReunion::Gesture::Get;
@@ -92,7 +103,13 @@ void RigChecks(const StarletReview::Cast& R)
             for (int I=X::Buzzing;I<=X::Ended;++I)
                 if (X::Visible(V,I)) ++Screens;
             assert(Screens<=1 && X::Visible(V,X::Buzzing)==V.Window());
-            assert(X::Visible(V,X::Recorder)==(V.Pick==2 && V.Muted && V.Now==X::Phase::After && V.T<6.7));
+            assert(X::Visible(V,X::Recorder)==(V.Pick==2 && V.Muted && V.Now==X::Phase::After && V.T+1.e-6>=1.7 && V.T+1.e-6<6.7));
+            if (V.Now==X::Phase::After && V.Pick==2 && V.Muted)
+            {
+                if (std::abs(V.T-1.7)<.06 || std::abs(V.T-6.7)<.06)
+                    assert(Outside(Shot,X::Place(V,X::Recorder)));
+                if (Shot.Cut==694 || Shot.Cut==695) assert(X::Visible(V,X::Recorder));
+            }
             for (int I=0;I<9;++I)
             {
                 const double L=X::Dimmer(V,I);
@@ -183,7 +200,7 @@ void RigChecks(const StarletReview::Cast& R)
             V.Advance(1./Hz,V.Now==X::Phase::Choice ? 1+Plan/2:0,Plan%2 && V.Window() && V.T>=1.21);
         }
         std::printf("%d,%d,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f\n",Hz,int(V.Muted),V.Pick,Frames,Taps,Tape,Front,Back,Framing,Bounds,Hover);
-        assert(Taps>0 && V.Muted==bool(Plan%2) && (Tape>0)==(Plan==3));
+        assert(Taps>0 && V.Muted==bool(Plan%2) && Tape==(Plan==3 ? 5*Hz:0));
         assert(Front<.01 && Back<.002 && Framing<.62 && Bounds<.9 && Hover<.81);
         std::fflush(stdout);
     }

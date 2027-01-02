@@ -91,7 +91,7 @@ struct Take : Order
             // Если кадр съел большую часть интервала, возвращаем игроку возможность отвлечь Гошу.
             if (!Matched && !Repeated && std::min(Last,T+Step)-std::max(First,T)>(Last-First)*.5+1.e-6)
             {
-                Repeated=true;Passed=false;T=Early=0.;return;
+                Repeated=true;Passed=false;PassAt=-1.;T=Early=0.;return;
             }
         }
         Clock+=Step;T+=Step;

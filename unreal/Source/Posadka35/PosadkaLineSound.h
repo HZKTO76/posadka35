@@ -103,6 +103,7 @@ inline std::vector<int16_t> Sound(Beat Part)
         });
         Detail::Tap(Out,430,.08,.27,379.,true);
         break;
+    case Beat::Detour:
     case Beat::Highway:
         Detail::Tap(Out,191,.35,.25,461.);
         Detail::Rustle(Out,225,577,.41,.32);

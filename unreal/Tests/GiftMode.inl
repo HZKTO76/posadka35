@@ -94,6 +94,7 @@ void GiftRuns(const fs::path& Root)
             M.Steady=false;Park(.1);Key(K::E);assert(!V.Active());M.Steady=true;
             M.Pursuit.Stars=1;Key(K::E);assert(!V.Active());M.Pursuit.Stars=0;
             M.Walker=true;Key(K::E);assert(!V.Active());M.Walker=false;
+            BankChords(M,Hz,V,O);BankChord(M,Hz,V,O,K::Tab,K::M);
             Key(K::E);
             assert(V.Now==P::Entry && V.Tape==Tape && Read()==Disk);
             assert(V.Sample==Sample);
@@ -104,6 +105,7 @@ void GiftRuns(const fs::path& Root)
             }
             Wait(12*Hz);assert(V.Now==P::Choice && O.Valid(B) && !O.Pick);
             if (Pause) Resume(P::Choice);
+            BankChords(M,Hz,V,O);BankChord(M,Hz,V,O,K::E,K::I);
             if (!Tape) {Key(K::Three);assert(V.Now==P::Choice);}
             Key(K::One,K::Two);assert(V.Now==P::Choice);
             Key(Digit(Pick));assert(O.Pick==Pick && V.Now==P::Source);
@@ -133,6 +135,7 @@ void GiftRuns(const fs::path& Root)
             Wait(12*Hz);
             assert(V.Ready() && V.Heard && V.Matched==Hit && V.Pick==Pick);
             if (Pause) {Resume(P::After);Wait(12*Hz);}
+            BankChords(M,Hz,V,O);BankChord(M,Hz,V,O,K::Tab,K::G);
             const auto Old=Read();
             const bool Fail=Pause && Hz==60 && Trial==1;
             IFileManager::Get().FailMove=Fail;

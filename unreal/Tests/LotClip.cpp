@@ -16,12 +16,13 @@ int main(int argc,char** argv)
         assert(Tape.size()==4*48000*2);
         return std::fwrite(Tape.data(),sizeof(int16_t),Tape.size(),stdout)==Tape.size() ? 0:1;
     }
-    if (argc!=1) return 2;
+    const bool Reaction=argc==2 && std::string_view(argv[1])=="--reaction";
+    if (!Reaction && argc!=1) return 2;
     constexpr int PerTick=48000/120;
     auto N=LotReview::Start(3);
     std::vector<int16_t> Bed;
     int Start=-1,Frames=0;
-    for (int Tick=0;Tick<3144;++Tick)
+    for (int Tick=0;Tick<(Reaction ? 4200:3144);++Tick)
     {
         const auto& V=N.Lot;
         if (Tick==1008 || Tick==1344 || Tick==2520)
@@ -31,10 +32,12 @@ int main(int argc,char** argv)
                    (Tick==2520 && V.Now==Phase::After && V.Pick==2 && V.Muted));
             Start=Tick;Bed=Foley::Sound(V);
         }
-        if ((Tick>=1008 && Tick<1344) || (Tick>=1680 && Tick<2208) || Tick>=2520)
+        const int Begin=Reaction ? (Tick<2352 ? 1680:Tick<3192 ? 2856:3864):
+                                   (Tick<1344 ? 1008:Tick<2208 ? 1680:2520);
+        const int End=Reaction ? (Tick<2352 ? 2352:Tick<3192 ? 3192:4200):
+                                 (Tick<1344 ? 1344:Tick<2208 ? 2208:3144);
+        if (Tick>=Begin && Tick<End)
         {
-            const int Begin=Tick<1344 ? 1008:Tick<2208 ? 1680:2520;
-            const int End=Tick<1344 ? 1344:Tick<2208 ? 2208:3144;
             const double Level=V.Now==Phase::Buzz && V.Muted ? .04:1.;
             for (int I=0;I<PerTick;++I)
             {
@@ -48,5 +51,5 @@ int main(int argc,char** argv)
         }
         LotReview::Next(N,3,Tick,120);
     }
-    assert(Frames==595200);
+    assert(Frames==(Reaction ? 537600:595200));
 }

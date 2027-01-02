@@ -107,6 +107,7 @@ void ReelRuns(const fs::path& Root)
             M.Steady=false;Park(.1);Key(K::E);assert(!V.Active());M.Steady=true;
             M.Pursuit.Stars=1;Key(K::E);assert(!V.Active());M.Pursuit.Stars=0;
             M.Walker=true;Key(K::E);assert(!V.Active());M.Walker=false;
+            BankChords(M,Hz,V,O);BankChord(M,Hz,V,O,K::Tab,K::M);
             Key(K::E);
             assert(V.Now==P::Entry && V.Stub==Stub && Read()==Disk);
             if (Pause)
@@ -119,6 +120,7 @@ void ReelRuns(const fs::path& Root)
             const bool Found=Find==1 || Find==2,Shot=Snap==1 || Snap==2;
             assert(V.Now==P::Choice && O.Valid(B) && O.Caught==Found && !O.Pick);
             if (Pause) Resume(P::Choice);
+            BankChords(M,Hz,V,O);BankChord(M,Hz,V,O,K::E,K::I);
             if (!Stub) {Key(K::Three);assert(V.Now==P::Choice);}
             Key(K::One,K::Two);assert(V.Now==P::Choice);
             Key(Digit(Pick));assert(O.Pick==Pick && V.Now==P::Source);
@@ -136,6 +138,7 @@ void ReelRuns(const fs::path& Root)
             assert(V.Now==P::After && V.Shot==Shot && M.ReelClicks==Clicks+Shot);
             Wait(12*Hz);
             assert(V.Ready() && V.Caught==Found && V.Shot==Shot && V.Pick==Pick);
+            BankChords(M,Hz,V,O);BankChord(M,Hz,V,O,K::Tab,K::G);
             const auto Old=Read();
             const bool Fail=Pause && Hz==60 && Snap==0;
             IFileManager::Get().FailMove=Fail;

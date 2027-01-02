@@ -50,10 +50,11 @@ void APosadkaHud::LineDirection(const APosadkaMode& Mode,float Top)
              !Near || !Park ? TEXT("Остановись у метки на окраине"):
              V.Answered ? TEXT("E    К кафе. Дальше за Утюга"):
              V.Speaking() ? TEXT("Оставайся на месте"):TEXT("E    Ответить Бате");
+    else if (!V.Turned && O.Closed) Hint=TEXT("Пост закрыт. Вернись на объездную");
     else if (!V.Turned) Hint=O.Started ? TEXT("Вернись на выбранный путь"):Options;
     else if (O.Pick==1)
         Hint=V.Shortcut(B) ? FString::Printf(TEXT("До перекрытия поста    %.1f с"),X::Deadline-V.Elapsed):
-            FString(TEXT("До 30 км/ч. За постом смени водителя"));
+            FString(TEXT("До 30 км/ч. Смена руля в укрытии"));
     else if (O.Pick==2)
         Hint=FString::Printf(TEXT("Бугор до %d км/ч. Тише ехать безопаснее"),X::Pace(B,Mode.Car->Ride.Clearance()));
     else if (!Near) Hint=TEXT("Остановись у бокса вне видимости");

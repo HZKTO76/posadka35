@@ -298,7 +298,9 @@ void APosadkaMode::BeginPlay()
     {
         const int32 Concert=FParse::Param(FCommandLine::Get(),TEXT("PosadkaReturnedTickets")) ? 3:
                             FParse::Param(FCommandLine::Get(),TEXT("PosadkaFreeSet")) ? 2:1;
-        if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaApronTrial"))) ApronTrial=Concert;
+        if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaSignalTrial")))
+            SignalTrial=Concert+(FParse::Param(FCommandLine::Get(),TEXT("PosadkaPost")) ? 3:0);
+        else if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaApronTrial"))) ApronTrial=Concert;
         else if (FParse::Param(FCommandLine::Get(),TEXT("PosadkaCinemaTrial"))) CinemaTrial=Concert;
     }
     int32 First=(bStory || bChapters) ? PosadkaLineup::Torp : 0;
