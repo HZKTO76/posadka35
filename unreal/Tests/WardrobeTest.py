@@ -75,6 +75,10 @@ def verify(hero, witness, preview=None):
                     faces = np.frombuffer(raw, '<i4', int(indices), 28+60*int(n)).reshape(-1,3)
                     assert not blink and len(raw)==28+60*int(n)+4*int(indices)
                     ward.check(cloth, faces)
+                    if role == 'utug':
+                        # The new P35H trouser binding must survive every outfit swap.
+                        retained = v[np.r_[0:3564, 5658:6985, 14946:16782]]
+                        np.testing.assert_array_equal(cloth[:len(retained)], retained)
                     if role == 'utug' and slot in (1, 2):
                         verify_wrist(cloth, faces)
                     a,b,c = cloth['p'][faces].astype(float).transpose(1,0,2)
