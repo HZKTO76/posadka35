@@ -1,6 +1,7 @@
 // Optional seated and carried postures for the grey jersey. All distances in P35H metres.
 #pragma once
 #include "PosadkaRig.h"
+#include "PosadkaAdler32.h"
 
 namespace PosadkaKasper
 {
@@ -15,24 +16,7 @@ static_assert(sizeof(Frame)==40);
 
 // Same Adler-32 as zlib in the baker. Check both the exact rest mesh and
 // the whole payload before changing any vertex of the standing character.
-inline uint32_t Checksum(const void* Data,size_t Bytes,uint32_t Initial=1)
-{
-    const auto* Ptr=static_cast<const uint8_t*>(Data);
-    uint32_t A=Initial&65535u,B=Initial>>16;
-    while(Bytes)
-    {
-        const size_t Block=std::min(Bytes,size_t(4096));
-        for(size_t I=0;I<Block;++I)
-        {
-            A+=*Ptr++;
-            B+=A;
-        }
-        A%=65521u;
-        B%=65521u;
-        Bytes-=Block;
-    }
-    return (B<<16)|A;
-}
+using PosadkaAdler32::Checksum;
 
 enum class Kind { Sitting, Carry };
 
