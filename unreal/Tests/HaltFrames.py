@@ -14,6 +14,10 @@ def read(root, plan):
     called = plan >= 5
     cast = ["ЦАРЁВ", "УТЮГ", "ЦАРЁВ", "", "", "УТЮГ", "ЦАРЁВ", "УТЮГ", "УТЮГ",
             "", "", "УТЮГ" if called else "ЦАРЁВ", "ЦАРЁВ", "УТЮГ", "ЦАРЁВ", ""]
+    # Второй и третий планы приходят к корешку по разным часам.
+    if plan in (2, 3):
+        ticket = 33.12 if plan == 2 else 30.81
+        assert int(rows[round(ticket * HZ)]["cut"]) == 727
     cuts = set()
     for tick, row in enumerate(rows):
         assert None not in row and int(row["tick"]) == tick
@@ -24,13 +28,14 @@ def read(root, plan):
         assert int(row["pick"]) == ((plan+1)//2 if called or tick >= 1680 else 0)
         cut = int(row["cut"])
         cuts.add(cut)
-        hands = cut == 724 and int(row["phase"]) == 4
-        if hands:
-            assert plan < 3 and 8.36 <= float(row["elapsed"]) < 9
-        actor = "УТЮГ" if cut == 1791 or hands else cast[cut-715]
+        if cut in (1791, 1792, 1793):
+            assert plan < 3 and int(row["phase"]) in (4, 5)
+            actor = "УТЮГ" if int(row["phase"]) == 4 else ""
+        else:
+            actor = cast[cut-715]
         assert actor == row["speaker"] and bool(row["speaker"]) == bool(row["line"])
         assert (row["line"] != "Два раза, Царь. Прямо в ладонь.") or called
-    assert (1791 in cuts) == (plan < 3)
+    assert cuts & {1791, 1792, 1793} == ({1791, 1792, 1793} if plan < 3 else set())
     assert (719 in cuts) != called and (722 in cuts) == (plan < 3)
     return cuts
 
@@ -55,7 +60,7 @@ def board(out, title, inputs):
 
 
 def run(root, out, first=None, grip=None, face=None):
-    assert set.union(*(read(root, plan) for plan in range(1, 7))) == set(range(715, 731)) | {1791}
+    assert set.union(*(read(root, plan) for plan in range(1, 7))) == set(range(715, 731)) | {1791, 1792, 1793}
     board(out / "Halt.jpg", "Ничего не сказал", [
         (root, 1.60, "Будка у переезда    /    Врач уже в пути"),
         (root, 11.88, "Царёв и Утюг поднимают Антона на выдохе"),
@@ -68,7 +73,7 @@ def run(root, out, first=None, grip=None, face=None):
         (root, 19.55, "Царёв    /    «Он наш куплет просил. Помнишь?»"),
         (root, 20.69, "Утюг    /    «Витя так и не выбил ни слова.»"),
         (root, 21.44, "Утюг    /    «Весь двор на пузе, свет в окне…»"),
-        (root, 30.22, "Выскользнул    /    На билете остался обрыв"),
+        (root, 33.12, "Выскользнул    /    На билете остался обрыв"),
         (root, 30.81, "Вместе на выдохе    /    Целый корешок для №80")])
     for source, name, title, shots in [
             (first, "Contact", "Постановка и кадр", [(7.58, "Царёв"), (22.70, "Ладонь"), (33.26, "Утюг")]),

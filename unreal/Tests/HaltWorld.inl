@@ -5,7 +5,7 @@ namespace HaltWorld
 namespace X=PosadkaHalt;
 static void Reject()
 {
-    for (int Fail=0;Fail<20;++Fail)
+    for (int Fail=0;Fail<22;++Fail)
     {
         APosadkaMode M(Fail==0);
         M.Motel=HaltReview::Start(1);
@@ -32,12 +32,38 @@ static void Reject()
             if (Fail==16) M.StarletEye->Destroy();
             if (Fail==17) M.StarletRoom->Destroy();
             if (Fail==19) M.StarletParts[X::TearOff]->Alive=false;
+            if (Fail==20) M.StarletParts[X::DoorLeaf]->Alive=false;
+            if (Fail==21) M.StarletParts[X::Lever]->Alive=false;
             assert(!M.UpdateStarlet());
         }
         M.StopStarlet();Restored(M,true);
         assert(M.HaltStops==1 && !M.SpoolStops && !M.StudioStops);
         if (Fail==14) assert(M.User.View==&M.Other);
         if (Fail==11) assert(M.User.View==M.User.Pawn);
+    }
+}
+
+// Отмена при нажатой ручке, за порогом и во время закрытия.
+// Новый дубль в том же мире не должен получить старые трансформы.
+static void Leave()
+{
+    for (double T:{22.22,23.67,26.25})
+    {
+        APosadkaMode M(false);
+        for (int Plan:{1,3,5})
+        {
+            M.Motel=HaltReview::At(Plan,T);
+            assert(M.StartStarlet() && M.UpdateStarlet());
+            Verify(M);
+            const auto* Leaf=M.StarletParts[X::DoorLeaf];
+            const auto* Grip=M.StarletParts[X::Lever];
+            if (Plan!=1) assert(Leaf->Rotation.Yaw==0. && Grip->Rotation.Pitch==0.);
+            else if (T<23.) assert(Grip->Rotation.Pitch<-15.);
+            else if (T<24.) assert(Leaf->Rotation.Yaw==84.);
+            else assert(Leaf->Rotation.Yaw>0. && Leaf->Rotation.Yaw<84.);
+            M.StopStarlet();Restored(M,true);
+            assert(!Grip->Alive && !Leaf->Alive);
+        }
     }
 }
 
@@ -129,6 +155,7 @@ static unsigned long long Run(int Plan,int Hz)
 static int HaltCases()
 {
     HaltWorld::Reject();
+    HaltWorld::Leave();
     std::puts("hz,plan,frames,cuts,gap_frames,lift_frames,taps,ticket_frames,stub_frames,shots_hex");
     for (int Hz:{30,60,120})
     {

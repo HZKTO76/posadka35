@@ -35,9 +35,11 @@ for file in halt-lines.csv lines79.json; do cmp "$w/$file" "Docs/Handoff/Halt/$f
 "$w/HaltReturn" "$data" "$utug" > "$w/halt-return.csv"
 "${cc[@]}" Tests/HaltTicket.cpp -o "$w/HaltTicket"
 "$w/HaltTicket" > "$w/halt-ticket.csv"
-for part in Call Steps Clearance; do
+for part in Call Steps Clearance Door; do
     "${cc[@]}" "Tests/Halt$part.cpp" -o "$w/Halt$part"
-    "$w/Halt$part" "$data" "$utug" > "$w/halt-${part,,}.csv"
+    args=("$data" "$utug")
+    if [[ $part == Door ]]; then args=(); fi
+    "$w/Halt$part" "${args[@]}" > "$w/halt-${part,,}.csv"
 done
 bash Tests/ChapterUnity.sh
 python3 -B Tests/HaltRoad.py "$data" "$w"
@@ -48,7 +50,7 @@ if [[ ${FRAMES:-0} == 1 || ${CLIP:-0} == 1 ]]; then
     for plan in 1 2 3 4 5 6; do "$d/HaltExport" "$data" "$utug" "$d" "$plan" -1 > "$d/plan$plan.csv";done
     render=("${BPY:-python3}" Tests/StarletView.py "$data" "$d" "$utug" --width 600 --threads 4 --samples 4)
     "${render[@]}" --halt 5 --times 1.60 4.61 7.58 10.03 11.88 14.33 18.04 19.95 22.70 24.75 26.59 29.14 33.26 35.88 39.69
-    "${render[@]}" --halt 2 --times 13.13 18.32 20.69 30.22
+    "${render[@]}" --halt 2 --times 13.13 18.32 20.69 33.12
     "${render[@]}" --halt 3 --times 19.55 21.44 27.93 30.81
     python3 -B Tests/HaltFrames.py "$d" "$w"
     if [[ ${CLIP:-0} == 1 ]]; then

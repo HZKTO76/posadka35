@@ -42,8 +42,10 @@ inline Shot Camera(const Take& V)
     {
         const auto M=Where(V,false);
         const double K0=Ramp(float(M.X),235.f,354.f);
-        if (Back) return Shot{{57.,-65.,128.},{M.X,M.Y,121.},52.,1793};
-        return Shot{{122.+14.*K0,-7.,132.},{M.X,40.,111.},61.,1792};
+        // С дальней стороны койки виден и откос, и лицо на подходе.
+        // Снимаем до поворота к постели, пока он не пересёк ось камеры.
+        if (Back) return Shot{{8.,-169.,147.},{M.X,M.Y,145.-11.*K0},63.,1793};
+        return Shot{{72.+14.*K0,-29.,140.},{M.X,40.,143.-9.*K0},62.,1792};
     };
     switch (V.Now)
     {
@@ -72,7 +74,7 @@ inline Shot Camera(const Take& V)
         if (V.Pick!=1) return V.T<2.21 ? Palm(K):Close(false,725);
         if (V.T<.86) return Threshold(false);
         if (V.T<2.18) return Palm(K);
-        if (V.T<4.1) return Threshold(true);
+        if (V.T<3.64) return Threshold(true);
         if (V.T<2.21+Exit::More) return Palm(K);
         {
             const auto M=Where(V,false);

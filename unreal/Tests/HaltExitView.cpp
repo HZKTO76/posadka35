@@ -52,9 +52,10 @@ int main(int argc,char** argv)
         Piece(V,std::stoi(argv[6]));
         return !std::cout;
     }
-    if (std::string_view(argv[5])!="--mesh") return 2;
+    const bool Detail=std::string_view(argv[5])=="--door";
+    if ((Detail && argc<7) || std::string_view(argv[Detail ? 6:5])!="--mesh") return 2;
     const int Start=std::stoi(argv[3]),End=std::stoi(argv[4]);
-    if (Start<0 || End<Start || End>1512) return 2;
+    if (Start<0 || End<Start || End>1860) return 2;
     PosadkaGait::Library Gait;
     PosadkaRig::Model Rig[2];
     namespace fs=std::filesystem;
@@ -68,7 +69,7 @@ int main(int argc,char** argv)
     for (int I=0;I<=End;++I)
     {
         if (I) V.Advance(1./120.,0,false);
-        if (I<Start || (I-Start)%16) continue;
+        if (I<Start || (I-Start)%(Detail ? 8:16)) continue;
         const auto Lens=X::Camera(V);
         std::cout<<I<<' '<<Lens.Cut<<' ';
         XYZ(Lens.Eye);XYZ(Lens.Target);
