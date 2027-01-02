@@ -759,9 +759,9 @@ bool APosadkaMode::TickChapters(float Dt)
     };
     const bool PipeTail=Page==92 && Chapters.Open && Chapters.Book.Answered;
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
-    // На аэродроме конфликт клавиш не передаёт руль и не выбирает
+    // От автобазы до признания Бати конфликт не передаёт руль и не выбирает
     // исход. Часы оклика и группировки должны идти и в спорный кадр.
-    const bool MixedField=Safe && Chapters.Open && Page>=69 && Page<=76 &&
+    const bool MixedField=Safe && Chapters.Open && Page>=69 && Page<=84 &&
         int(Press(EKeys::Tab))+int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1;
     const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open &&
@@ -860,7 +860,7 @@ bool APosadkaMode::TickChapters(float Dt)
     const bool HallTape=Before==82 && Chapters.Book.LotTape;
     const bool AtWall=Before==91 && Chapters.Open && Chapters.Book.CanReply();
     // До последнего решения включительно не принимаем несколько команд за один кадр.
-    const bool MixedHall=MixedTab || ((HallTape || (Before>=49 && Before<=51) || (Before>=85 && Before<=93)) &&
+    const bool MixedHall=MixedField || MixedTab || (((Before>=49 && Before<=51) || (Before>=85 && Before<=93)) &&
         Chapters.Open && Safe &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1);

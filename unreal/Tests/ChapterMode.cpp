@@ -1418,6 +1418,7 @@ void Disk()
 #include "HotelTrip.inl"
 #include "CinemaTrip.inl"
 #include "AirfieldTrip.inl"
+#include "SignalTrip.inl"
 #include "AirfieldInput.inl"
 #include "CinemaTrial.inl"
 #include "ApronTrial.inl"
@@ -1435,6 +1436,7 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[2])=="--bank-trip") {CheckFirstShift(argv[1],60);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--hotel-trip") {CheckFirstShift(argv[1],64);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--airfield-input") {CheckAirfieldReader();return 0;}
+    if (argc==3 && std::string_view(argv[2])=="--signal-trip") {CheckFirstShift(argv[1],81);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--silence-trip") {CheckFirstShift(argv[1],77);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--airfield-trip") {CheckFirstShift(argv[1],74);return 0;}
     if (argc==3 && std::string_view(argv[2])=="--cinema-trip") {CheckFirstShift(argv[1],69);return 0;}
