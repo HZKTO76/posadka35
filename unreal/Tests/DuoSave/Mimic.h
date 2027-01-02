@@ -5,6 +5,15 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <fcntl.h>
+#ifdef _WIN32
+#include <io.h>
+#include <share.h>
+#include <sys/stat.h>
+#else
+#include <sys/file.h>
+#include <unistd.h>
+#endif
 #include <fstream>
 #include <iterator>
 #include <set>
@@ -68,6 +77,14 @@ struct IFileManager
         return ec ? -1 : int64(size);
     }
     FString ConvertToAbsolutePathForExternalAppForRead(const char* path){return fs::absolute(path).string();}
+    FString ConvertToAbsolutePathForExternalAppForWrite(const char* path)
+    {
+        // The chapter writer uses a native same-directory rename. Point its
+        // source at an absent file to force a real rename failure.
+        const auto File=fs::absolute(path);
+        if (FailMove && File.extension()==".tmp") return (File/"missing").string();
+        return File.string();
+    }
     int Copy(const char* to,const char* from,bool replace)
     {
         assert(replace);

@@ -15,8 +15,9 @@ $Project = Join-Path $PSScriptRoot 'Posadka35.uproject'
 $Id = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8)
 $Archive = Join-Path $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output) $Id
 $Log = Join-Path $PSScriptRoot "Saved/Logs/Posadka-Win64-$Id.log"
+$ChapterLog = Join-Path $PSScriptRoot "Saved/Logs/Posadka-Chapters-$Id.log"
 
-# Commandlets still import and validate the content. Only the two DX12 game launches are optional.
+# Commandlets still import and validate the content. Only the DX12 game launches are optional.
 & (Join-Path $PSScriptRoot 'Prepare.ps1') -Engine $Engine -ForPackage -Smoke:(-not $PackageOnly)
 $Options = @('BuildCookRun', "-project=$Project", '-noP4', '-unattended', '-utf8output',
              '-platform=Win64', '-clientconfig=Development', '-build', '-cook', '-stage',
@@ -46,18 +47,24 @@ foreach ($Leaf in $Launchers) {
 }
 
 if (-not $PackageOnly) {
-    # Launch the cooked game directly. Its log must belong to this run.
-    $LaunchArgs = '-PosadkaSmoke -PosadkaStory -PosadkaPackage -dx12 -unattended -nosplash -nosound -windowed -ResX=1280 -ResY=720 -abslog="' + $Log + '"'
-    $ExitCode = & (Join-Path $PSScriptRoot 'Invoke-PosadkaProcess.ps1') -Binary $Binary -WorkingDirectory (Split-Path -Parent $Binary) -Arguments $LaunchArgs -Log $Log
-    if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Log -PathType Leaf) -or
-        -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_SMOKE_OK\b' -Quiet) -or
-        -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_STORY_PAIR_OK\b' -Quiet) -or
-        -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_STORY_MUSIC_OK\b' -Quiet) -or
-        -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_STORY_VOICES_OK takes=653\b' -Quiet) -or
-        -not (Select-String -LiteralPath $Log -Pattern '\bPOSADKA_STORY_CARRY_OK\b' -Quiet) -or
-        (Select-String -LiteralPath $Log -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet)) {
-        throw "Win64 packaged game smoke test failed (exit $ExitCode). Inspect $Log"
+    # Separate processes exercise mutually exclusive startup modes.
+    function Test-PosadkaLaunch([string]$Mode, [string]$Report, [string[]]$Required) {
+        $LaunchArgs = "-PosadkaSmoke -$Mode -PosadkaPackage -dx12 -unattended -nosplash -nosound -windowed -ResX=1280 -ResY=720 " + '-abslog="' + $Report + '"'
+        $ExitCode = & (Join-Path $PSScriptRoot 'Invoke-PosadkaProcess.ps1') -Binary $Binary -WorkingDirectory (Split-Path -Parent $Binary) -Arguments $LaunchArgs -Log $Report
+        if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Report -PathType Leaf) -or
+            (Select-String -LiteralPath $Report -SimpleMatch -Pattern 'POSADKA_SMOKE_FAILED' -Quiet)) {
+            throw "Win64 packaged game smoke test failed ($Mode, exit $ExitCode). Inspect $Report"
+        }
+        foreach ($Marker in @('POSADKA_SMOKE_OK') + $Required) {
+            $Pattern = '\b' + [regex]::Escape($Marker) + '\b'
+            if (-not (Select-String -LiteralPath $Report -Pattern $Pattern -Quiet)) {
+                throw "Win64 packaged game smoke test failed ($Mode, missing $Marker). Inspect $Report"
+            }
+        }
     }
+    Test-PosadkaLaunch 'PosadkaStory' $Log @('POSADKA_STORY_PAIR_OK','POSADKA_STORY_MUSIC_OK',
+        'POSADKA_STORY_VOICES_OK takes=653','POSADKA_STORY_CARRY_OK')
+    Test-PosadkaLaunch 'PosadkaChapters' $ChapterLog @('POSADKA_CHAPTER_START_OK cuts=6 page=1')
     Write-Host "Win64 Development ready: $Exe"
     Write-Host "Keep the entire Windows folder: $Root"
 }
@@ -110,8 +117,8 @@ if ($PackageOnly -or $ZipAfterSmoke) {
         within50GB = ([long]$ExtractedBytes + $Bytes -le 50000000000L)
         runtimeSmokePassed = [bool]$ZipAfterSmoke
     } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Archive 'package.json') -Encoding UTF8
-    if ($PackageOnly) { Write-Host 'Both DX12 runtime checks skipped.' }
-    else { Write-Host 'Editor and packaged DX12 smoke checks passed before archiving.' }
+    if ($PackageOnly) { Write-Host 'DX12 runtime checks skipped.' }
+    else { Write-Host 'Editor, packaged story and campaign DX12 smoke checks passed before archiving.' }
     if ([long]$ExtractedBytes + $Bytes -gt 50000000000L) {
         Write-Warning 'ZIP and extracted files exceed 50 GB before runtime data.'
     }
