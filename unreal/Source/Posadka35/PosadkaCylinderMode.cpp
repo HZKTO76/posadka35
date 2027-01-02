@@ -1,5 +1,6 @@
 #include "PosadkaMode.h"
 #include "PosadkaCar.h"
+#include "PosadkaEarlyChoice.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
@@ -17,62 +18,76 @@ bool APosadkaMode::TickCylinder(float Dt)
         V.Playing=E;V.Left=.001*X::DurationMs;
         CylinderSound(E);
     };
-    const auto Quiet=[&](){V.Playing=Event::None;V.Left=0.;StopCylinderSound();};
+    const auto Quiet=[&]()
+    {
+        V.Playing=Event::None;V.Left=0.;V.BadPending=false;StopCylinderSound();
+    };
     if (!IsValid(Car) || Walker) return false;
     const auto P=Car->GetActorLocation();
     const X::Point At{.01*P.X,.01*P.Y};
     const bool AtHotel=X::Gap(At)<=X::Radius,Park=CanPassKey();
-    const bool Busy=V.Running() || CylinderOwn;
-    const bool Locked=Busy || V.Desk;
+    const bool Locked=V.Running() || CylinderOwn || V.Desk;
+    const bool Back=Hit(EKeys::BackSpace),Map=Hit(EKeys::M),Journal=Hit(EKeys::I);
+    const bool Reset=Hit(EKeys::PageDown);
+    const int Exit=int(Hit(EKeys::F))+int(Hit(EKeys::G))+int(Hit(EKeys::F6));
+    const int Other=int(Back)+int(Map)+int(Journal)+int(Reset)+int(Hit(EKeys::Enter))+Exit;
+    const PosadkaChapters::EarlyChoice Keys(Hit(EKeys::One),Hit(EKeys::Two),Hit(EKeys::Three),
+        Hit(EKeys::E),Hit(EKeys::R),Other!=0,{.Tab=Hit(EKeys::Tab)});
+    const bool Conflict=Keys.Conflict || Other>1;
+    const bool Act=Keys.Use;
+    const int Key=Keys.Pick;
     if (V.Left>0. && std::isfinite(Dt) && Dt>0.)
     {
-        const float Step=V.Playing==Event::Song ? VoiceTail.Step(.001*X::DurationMs-V.Left,Dt):Dt;
+        const float Step=VoiceTail.Step(.001*X::DurationMs-V.Left,Dt);
         V.Left=std::max(0.,V.Left-Step);
     }
-    if (Hit(EKeys::R) || Hit(EKeys::PageDown) || P.Z<-3000.)
+    // Прокат и исходная машина меняются только после согласия контроллера.
+    // При отказе можно повторить команду, не потеряв последний кадр круга.
+    const auto GiveBack=[&]()
+    {
+        V.ReturnFailed=!ReturnCylinder();
+        return !V.ReturnFailed;
+    };
+    if (Keys.Retry || (!Conflict && Reset) || P.Z<-3000.)
     {
         if (CylinderOwn && Pursuit.Stars && P.Z>=-3000.)
         {
             // На крыше нельзя оторваться. Штатный R поднимает только прокат
             // здесь же, без поездки к отелю, зачёта круга и сброса звёзд.
-            if (Hit(EKeys::R) && Car->TyreState().Overturned)
-            {
-                V.Abort();Quiet();Car->Repair();
-            }
+            if (V.Running() || V.Left>0.) {V.Abort();Quiet();}
+            if (Keys.Retry && Car->TyreState().Overturned) Car->Repair();
             return true;
         }
+        const bool Lease=CylinderOwn!=nullptr;
+        if (Lease && !GiveBack()) return true;
         Quiet();V={};
-        if (CylinderOwn) {ReturnCylinder();return true;}
-        return false;
+        return Lease;
     }
-    if (Hit(EKeys::G) || Hit(EKeys::F) || Hit(EKeys::F6) || Hit(EKeys::Tab))
+    const bool Block=Conflict || (Locked && (Exit || Keys.Transfer)) || (Journal && (Locked || O.Active()));
+    if (Pursuit.Stars || Car->TyreState().Overturned)
     {
-        if (Locked) return true;
+        if (V.Running() || V.Desk || V.Left>0.) {V.Abort();Quiet();}
+        return Block;
+    }
+    if (!Block && (Exit || Keys.Transfer || Map || Journal))
+    {
         if (V.Left>0.) Quiet();
         return false;
     }
-    if (Hit(EKeys::M)) {Quiet();return false;}
-    if (Hit(EKeys::I)) return Locked || O.Active();
-    const bool Back=Hit(EKeys::BackSpace);
-    if (Pursuit.Stars || Car->TyreState().Overturned)
-    {
-        if (V.Running()) {V.Abort();Quiet();}
-        if (V.Desk) {V={};Quiet();}
-        return false;
-    }
-    if (!ChapterRole() || Variant!=(CylinderOwn ? PosadkaLineup::Troyka:PosadkaLineup::Torp)) return false;
-    const int Buttons=int(Hit(EKeys::One))+int(Hit(EKeys::Two))+int(Hit(EKeys::Three));
-    const int Key=Buttons!=1 || Hit(EKeys::E) ? 0:Hit(EKeys::One) ? 1:Hit(EKeys::Two) ? 2:3;
-    const bool Act=Hit(EKeys::E) && !Buttons;
-    if (Back && (Locked || O.Active()))
+    if (!ChapterRole() || Variant!=(CylinderOwn ? PosadkaLineup::Troyka:PosadkaLineup::Torp)) return Block;
+    if (!Block && Back && (Locked || O.Active()))
     {
         if (V.Running()) {Quiet();V.Abort();return true;}
         if (CylinderOwn)
         {
-            if (AtHotel && Park && ReturnCylinder()) {Quiet();V={};}
+            if (AtHotel && Park && GiveBack()) {Quiet();V={};}
             return true;
         }
-        if (V.Shot) {V.Shot=0;Quiet();}
+        if (V.Shot)
+        {
+            if (V.Left>0.) {V.Reconsider=true;return true;}
+            V.Shot=0;V.Reconsider=false;Quiet();
+        }
         else if (V.Compare) V.Compare=false;
         else if (V.Desk) {Quiet();V={};}
         else if (Park) {O={};SaveChapters();}
@@ -84,11 +99,15 @@ bool APosadkaMode::TickCylinder(float Dt)
         const auto Velocity=Car->GetVelocity(),Forward=Car->GetActorForwardVector();
         const double Kmh=.036*(Velocity.X*Forward.X+Velocity.Y*Forward.Y);
         V.Observe(Dt,At,Kmh,Act);
-        if (!V.Running()) {Tell(Event::Bad);return false;}
+        if (!V.Running())
+        {
+            if (!V.BadPending) Tell(Event::Bad);
+            return Block;
+        }
         if (V.Seen!=Before) CylinderSound(V.LastCue==Cue::Kept ? Event::Kept:Event::Missed);
         if (V.Finish() && AtHotel && Park && Act)
         {
-            if (CylinderOwn && !ReturnCylinder()) return true;
+            if (CylinderOwn && !GiveBack()) return true;
             const bool Whole=V.Good==7,Blank=!O.Active() && !V.Good;
             if (V.Park(At,O))
             {
@@ -96,25 +115,33 @@ bool APosadkaMode::TickCylinder(float Dt)
             }
             return true;
         }
-        return false;
+        return Block;
     }
+    if (V.BadPending && V.Left<=0.) {V.BadPending=false;Tell(Event::Bad);}
+    if (!V.Desk && V.Left>0.) return Block || Act;
     if (CylinderOwn)
     {
-        if (Act && AtHotel && Park && ReturnCylinder()) {V={};Quiet();V.Desk=true;return true;}
-        return false;
+        if (Act && AtHotel && Park)
+        {
+            if (GiveBack()) {V={};Quiet();V.Desk=true;}
+            return true;
+        }
+        return Block;
     }
     if (!AtHotel || !Park)
     {
         if (V.Desk) {V={};Quiet();}
-        return false;
+        return Block;
     }
     if (!V.Desk)
     {
-        if (Back || !Act) return false;
+        if (Back || !Act) return Block;
         V={};V.Desk=true;Tell(Event::Intro);return true;
     }
-    if (V.Left>0.) return Act || Key;
+    if (V.Left>0.) return Block || Act || Key;
     if (V.Playing==Event::Intro && B.SuiteKnock) {Tell(Event::Song);return true;}
+    if (V.Reconsider) {V.Shot=0;V.Reconsider=false;Quiet();return true;}
+    if (Block) return true;
     if (V.Shot)
     {
         if (Act && O.Both() && B.Record(V.Shot,true))

@@ -9,7 +9,7 @@ void CylinderRuns(const fs::path& Root)
     const auto Read=[](){std::string Text;assert(ReadChapters(Text));return Text;};
     std::ofstream Csv(Root/"cylinder-runs.csv");
     Csv<<"hz,knock,rent_first,own_frames,rent_frames,clip,dollars,choices,bytes\n";
-    int Loads=0,Protected=0,Passed=0;
+    int Loads=0,Protected=0,Passed=0,Conflicts=0,Tails=0;
     for (bool Echo:{false,true})
     {
         auto Book=AdvanceReview::Book(1);
@@ -27,6 +27,82 @@ void CylinderRuns(const fs::path& Root)
         auto Prev=Book;assert(Prev.Undo());Protect("C61/88/"+Prev.Encode());
         auto Next=Book;assert(Next.Record(1,true));Protect("C61/88/"+Next.Encode());
         Protect(Disk.substr(0,Disk.size()-1)+"13.");
+        for (int Hz:{30,60,120})
+        {
+            Store(Disk);APosadkaMode M;M.BeginChapters();M.WithOutput=true;
+            auto& V=M.CylinderRun;
+            auto& O=M.CylinderOrder;
+            const auto Key=[&](K Input){M.Key(Input,Hz);};
+            const auto Wait=[&]()
+            {
+                for (int I=0;I<6*Hz && V.Left>0.;++I) Key(K::None);
+                assert(V.Left==0. && !M.VoiceTail.End);
+            };
+            const auto Chords=[&]()
+            {
+                const K Keys[]={K::One,K::Two,K::Three,K::E,K::Enter,K::BackSpace,K::R,K::Tab,
+                                K::PageDown,K::G,K::F,K::F6,K::I,K::M};
+                const auto Saved=O;
+                const auto* Car=M.Car;
+                const auto* Own=M.CylinderOwn;
+                const auto Before=V;
+                const auto Journal=Read();
+                for (K A:Keys) for (K C:Keys) if (A<C)
+                {
+                    M.User.Key=A;M.User.Chord=C;
+                    assert(M.TickChapters(1.f/Hz));
+                    M.User.Key=M.User.Chord=K::None;
+                    assert(V.Running()==Before.Running() && V.Pick==Before.Pick && V.Shot==Before.Shot);
+                    assert(V.Desk==Before.Desk && V.Compare==Before.Compare && V.Seen==Before.Seen && V.Good==Before.Good);
+                    assert(M.Car==Car && M.CylinderOwn==Own && M.Story.Lead==Hero::Tsarev);
+                    assert(O==Saved && !M.Chapters.Open && M.Chapters.Book.Page==61 && !V.Reconsider);
+                    ++Conflicts;
+                }
+                assert(Journal==Read());
+            };
+            M.Auto.At={100.*X::Home.X,100.*X::Home.Y};
+            Chords();
+            Key(K::E);Wait();Chords();
+            Key(K::Two);assert(V.Playing==Event::Rent && M.CylinderOwn);
+            // Отказ контроллера при отмене не теряет дубль. Уход с маршрута
+            // в последние 80 мс первой реплики не прерывает её воспроизведение.
+            M.RestoreOK=false;Key(K::PageDown);
+            assert(V.Running() && V.ReturnFailed && M.Car==&M.Leased && V.Left>0.);
+            M.RestoreOK=true;
+            for (int I=0;I<3*Hz && M.VoiceTail.Held<=0.;++I) Key(K::None);
+            assert(M.VoiceTail.Held>0.);
+            M.Leased.At.X+=1500;Key(K::None);
+            assert(!V.Running() && V.BadPending && V.Playing==Event::Rent && V.Left>0.);
+            for (int I=0;I<Hz && V.BadPending;++I) Key(K::None);
+            assert(!V.BadPending && V.Playing==Event::Bad && M.VoiceTail.End>0.);
+            ++Tails;
+            M.Leased.At=M.Auto.At;Key(K::E);
+            assert(M.CylinderOwn && V.Playing==Event::Bad);
+            Wait();Key(K::E);
+            assert(!M.CylinderOwn && V.Desk && !O.Active());
+            Key(K::Two);Chords();
+            assert(V.Left<2.8 && V.Flash<1.5);
+            // Любое начало погони останавливает съёмку, в том числе в кадре
+            // с заблокированной кнопкой. Нельзя выдать или вернуть машину.
+            M.Pursuit.Stars=3;Key(K::G);
+            assert(!V.Running() && M.CylinderOwn && !V.Left && !M.VoiceTail.End);
+            M.Leased.Overturned=true;
+            M.User.Chord=K::Tab;Key(K::R);M.User.Chord=K::None;
+            assert(M.Leased.Overturned && M.Pursuit.Stars==3);
+            Key(K::R);assert(!M.Leased.Overturned && M.CylinderOwn && M.Pursuit.Stars==3);
+            M.Pursuit.Stars=0;Key(K::E);
+            assert(!M.CylinderOwn && V.Desk && Read()==Disk);
+            O.Keep(1,7);O.Keep(2,3);M.SaveChapters();
+            Key(K::Three);assert(V.Compare);Chords();
+            Key(K::Two);
+            for (int I=0;I<3*Hz && M.VoiceTail.Held<=0.;++I) Key(K::None);
+            assert(M.VoiceTail.Held>0.);
+            Key(K::BackSpace);assert(V.Shot==2 && V.Reconsider && V.Left>0.);
+            ++Tails;
+            Wait();assert(V.Compare && !V.Shot && !V.Reconsider);
+            Key(K::One);Wait();Chords();
+            assert(V.Shot==1 && O.Both() && Read()==O.Save(Book,""));
+        }
         for (bool RentFirst:{false,true}) for (int Own:{0,7}) for (int Rent:{3,7}) for (int Pick:{1,2})
         {
             std::string Expected;
@@ -83,7 +159,9 @@ void CylinderRuns(const fs::path& Root)
                     M.Car->Speed={};M.Steady=true;
                     if (Which==2)
                     {
-                        M.RestoreOK=false;Key(K::E);assert(V.Running() && Read()==Before);M.RestoreOK=true;
+                        M.RestoreOK=false;Key(K::E);
+                        assert(V.Running() && V.ReturnFailed && V.Good==Mask && Read()==Before);
+                        M.RestoreOK=true;
                     }
                     Key(K::E);
                     assert(M.Car==&M.Auto && !M.CylinderOwn && V.Desk && !V.Running());
@@ -104,7 +182,9 @@ void CylinderRuns(const fs::path& Root)
                 const auto Best=O;
                 if (Rent==7 && !Own) {Lap(2,1);assert(O==Best);}
                 Key(K::Three);assert(V.Compare);
-                Key(Val(3-Pick));Key(K::BackSpace);assert(!V.Shot && V.Compare);
+                Key(Val(3-Pick));Key(K::BackSpace);
+                assert(V.Reconsider && V.Shot==3-Pick && V.Left>0.);
+                Wait();assert(!V.Shot && V.Compare && !V.Reconsider);
                 Key(K::BackSpace);assert(V.Desk && !V.Compare);
                 Key(K::Three);Key(Val(Pick));Key(K::E);assert(B.Page==61 && V.Shot==Pick);
                 Wait();Key(K::E);assert(B.Page==62 && !V.Desk && !O.Active());
@@ -123,6 +203,7 @@ void CylinderRuns(const fs::path& Root)
             }
         }
     }
-    assert(Passed==96 && Loads==216 && Protected==20);
-    std::printf("Cylinder: %d pairs, %d restores, %d malformed saves protected\n",Passed,Loads,Protected);
+    assert(Passed==96 && Loads==216 && Protected==20 && Conflicts==2730 && Tails==12);
+    std::printf("Cylinder: %d pairs, %d restores, %d malformed saves protected, %d chords, %d tails\n",
+        Passed,Loads,Protected,Conflicts,Tails);
 }

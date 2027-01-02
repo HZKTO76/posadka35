@@ -64,5 +64,5 @@ inline double Length(const PosadkaEight::Take& V)
     return V.Now==PosadkaEight::Phase::Count ? 0.:.001*V.DurationMs();
 }
 inline double Length(PosadkaEscape::Event E){return E==PosadkaEscape::Event::None ? 0.:.001*PosadkaEscape::DurationMs;}
-inline double Length(PosadkaCylinder::Event E){return E==PosadkaCylinder::Event::Song ? 2.8:0.;}
+inline double Length(PosadkaCylinder::Event E){return PosadkaCylinder::Part(E).Role!=PosadkaCylinder::Voice::None ? 2.8:0.;}
 }

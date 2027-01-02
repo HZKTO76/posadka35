@@ -1141,7 +1141,7 @@ void APosadkaMode::CylinderSound(PosadkaCylinder::Event Cue)
     const auto Track=PosadkaCylinder::Dialogue::Play(Cue);
     if (Track.empty()) {StopCylinderSound();return;}
     PlayChapterSignal(this,CylinderNotice,Track,0.,true,
-        Cue==PosadkaCylinder::Event::Song);
+        PosadkaCylinder::Part(Cue).Role!=PosadkaCylinder::Voice::None);
 }
 
 void APosadkaMode::StopCylinderSound()

@@ -1908,13 +1908,14 @@ int main()
         for (int I=1;I<=int(E::Bad);++I)
         {
             Run.CylinderSound(E(I));
+            assert(Run.VoiceTail.End==((E(I)==E::Kept || E(I)==E::Missed) ? 0.:2.8));
             assert(Device.Playing && !Device.bIsUISound && Run.CylinderNotice.IsValid());
             assert(Device.Wave->Queued==PosadkaCylinder::Foley::Sound(E(I)));
         }
         Run.CylinderSound(E::None);
         assert(!Device.Playing && !Run.CylinderNotice.IsValid() && Device.Starts==Starts+11);
         Run.StopCylinderSound();Run.StopCylinderSound();
-        assert(!Run.MasterRequests && !Device.Playing && !Run.CylinderNotice.IsValid());
+        assert(!Run.MasterRequests && !Device.Playing && !Run.CylinderNotice.IsValid() && !Run.VoiceTail.End);
     }
     {
         using P=PosadkaBackwater::Phase;
