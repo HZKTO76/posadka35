@@ -35,6 +35,17 @@ void DeskRuns(const fs::path& Root)
                 if (V.Active()) assert(Seat.Partner && M.Story.Lead==Hero::Utyug && !M.Chapters.Open);
             };
             const auto Wait=[&](int Count){while (Count-->0) Key(K::None);};
+            const auto Choose=[&]()
+            {
+                Key(Pick);
+                if (V.PendingPick)
+                {
+                    assert(V.Now==P::Choice && O.Now==P::Answer && O.Pick==D.Pick);
+                    assert(Read()==O.Save(B,Disk) && O.Valid(B));
+                }
+                for (int I=0;I<Hz && V.PendingPick;++I) Key(K::None);
+                assert(V.Now==P::Answer && V.Pick==D.Pick && !V.PendingPick);
+            };
             const auto Hold=[&](int Count){M.User.HoldingE=true;Wait(Count);M.User.HoldingE=false;};
             const auto Park=[&](double Offset){M.Auto.At={100.*(PosadkaPardon::Venue.X+Offset),100.*PosadkaPardon::Venue.Y,0.};};
             const auto Resume=[&](P Phase)
@@ -97,22 +108,33 @@ void DeskRuns(const fs::path& Root)
             if (D.Rhythm)
             {
                 assert(M.PipeSound==1);Wait(4*Hz/5);
-                Key(K::E);Key(K::E);assert(M.PipeSound==4 && !V.Matched);
+                Key(K::E);Key(K::E);
+                assert(!V.Matched && V.SoundCue==4 && M.PipeSound==1);
+                Wait(Hz/10-1);
+                assert(M.PipeSound==2 && V.ImpactCue==2);
+                Wait(Hz/3);
+                assert(M.PipeSound==4 && !V.Matched);
                 if (D.Matched)
                 {
                     Key(K::E);Wait(4*Hz/5);Key(K::E);Wait(Hz/3-1);Key(K::E);
-                    assert(V.Matched && V.Reply.Matched() && M.PipeSound==3);
+                    assert(V.Matched && V.Reply.Matched() && V.SoundCue==3 && M.PipeSound==2);
+                    Wait(Hz/10);
+                    assert(M.PipeSound==3 && V.ImpactCue==3);
                     Resume(P::Choice);assert(V.Reply.Matched());
                     if (D.CopyHeld)
                     {
-                        Key(K::Enter);Resume(P::Copy);assert(V.Matched);
+                        Key(K::Enter);
+                        if (V.PendingCopy)
+                            assert(O.Now==P::Copy && O.Valid(B) && Read()==O.Save(B,Disk));
+                        for (int I=0;I<Hz && V.PendingCopy;++I) Key(K::None);
+                        Resume(P::Copy);assert(V.Matched);
                         if (Trial==1) Wait(9*Hz); else Key(K::Enter);
                         Resume(P::Choice);assert(V.Matched && V.Reply.Matched());
                     }
                 }
             }
             else assert(!V.Reply.Active() && !M.PipeSound);
-            Key(Pick);Resume(P::Answer);
+            Choose();Resume(P::Answer);
             assert(V.Pick==D.Pick && V.Matched==D.Matched && !M.PipeSound);
             Wait(12*Hz);Resume(P::Paper);
             Hold(Hz/2);assert(V.Turn>.49 && V.Turn<.51);
@@ -124,7 +146,7 @@ void DeskRuns(const fs::path& Root)
                 assert(V.Ready() && V.Pick==2 && B.Encode()==Disk);
                 Key(K::Tab);assert(V.Now==P::Choice && !V.Pick);
                 if (D.Matched) {Key(K::E);Wait(4*Hz/5);Key(K::E);Wait(Hz/3-1);Key(K::E);}
-                Key(Pick);Wait(12*Hz);assert(V.Now==P::Paper && V.Matched==D.Matched);
+                Choose();Wait(12*Hz);assert(V.Now==P::Paper && V.Matched==D.Matched);
             }
             Hold(Hz-1);assert(V.Now==P::Paper && V.Turn<1.);
             Hold(1);Resume(P::Exit);Wait(9*Hz);Resume(P::Review);

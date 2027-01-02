@@ -23,7 +23,7 @@ else
 fi
 bash Tests/StarletWorld.sh "$w" --desk
 bash Tests/DawnDirections.sh "$w" Desk
-for part in Lines Sound Control Craft Rig; do
+for part in Lines Sound Control Craft Rig Strike Sheet; do
     "${cc[@]}" "Tests/Desk$part.cpp" -o "$w/Desk$part"
 done
 "$w/DeskLines" "$w/lines91.json" > "$w/desk-lines.csv"
@@ -32,6 +32,8 @@ done
 "$w/DeskControl" > "$w/desk-control.csv"
 "$w/DeskCraft"
 "$w/DeskRig" "$data" "$utug" > "$w/desk-rig.txt"
+"$w/DeskStrike" "$data" "$utug" > "$w/desk-strike.csv"
+"$w/DeskSheet" > "$w/desk-sheet.csv"
 "${cc[@]}" Tests/OfferEndings.cpp -o "$w/OfferEndings"
 "$w/OfferEndings" > "$w/desk-endings.csv"
 for file in desk-lines.csv lines91.json; do cmp "$w/$file" "Docs/Handoff/Desk/$file"; done

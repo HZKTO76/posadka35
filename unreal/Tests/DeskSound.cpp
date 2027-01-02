@@ -130,7 +130,14 @@ void Cues(bool Print)
         for (int N=1;N<11*Hz/30;++N) assert(!Tick());
         assert(Tick(true)==3 && V.Matched);
         V.Advance(1./Hz,1,false);
-        assert(V.Now==Phase::Answer && V.Matched && !Peak(Isolate()));
+        assert(V.PendingPick==1 && V.Now==Phase::Choice);
+        int Contacts=0;
+        for (int N=0;N<Hz && V.Now==Phase::Choice;++N)
+        {
+            assert(!Tick());
+            if (V.ImpactCue==3) ++Contacts;
+        }
+        assert(Contacts==1 && V.Now==Phase::Answer && V.Matched && !Peak(Isolate()));
         V.Cut(Phase::Paper);
         for (int N=0;N<6*Hz;++N) assert(!Tick());
         assert(V.WashCycle()==1);

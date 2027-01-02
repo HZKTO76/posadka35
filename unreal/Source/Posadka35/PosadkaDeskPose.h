@@ -21,7 +21,12 @@ inline double Knock(const Take& V,bool Friend)
     else
     {
         if (V.Now==Phase::Answer && V.Pick==1 && !V.Matched) return Pair(V.T,.15);
-        if (V.Now==Phase::Choice && V.Reply.Active()) return Impact(V.SinceStrike);
+        if (V.Now==Phase::Choice && V.Reply.Active() && V.Strike)
+        {
+            // Мягкий старт и ускорение к трубе, затем отскок.
+            const double U=std::clamp(1.+V.SinceStrike/Take::Downswing,0.,1.);
+            return U*U*(1.45-.45*U)*(1.-Fade(V.SinceStrike,.027,Take::Rebound));
+        }
     }
     return 0.;
 }
@@ -59,7 +64,7 @@ inline Point UtugFinger(const Take& V,bool Left)
     const double U=LeafContact(V);
     const double Gesture=Speaking(V,Voice::Utug) ? Peak(Slot(V),.15,.68,1.57,2.61)*(1.-W)*(1.-U):0.;
     const auto A=Attach({Page,PaperAngle(V),0.},{9.86,0.,.15});
-    const double Slide=V.Reply.Now==WallReply::State::Miss ? Peak(V.SinceStrike,0.,.08,.13,.35):0.;
+    const double Slide=V.Strike==4 ? Peak(V.SinceStrike,0.,.08,.13,.35):0.;
     const double H=Pipe.Z+.046+6.1*(1.-Knock(V,true));
     const double L=1.-W-U;
     return {42.*L+A.X*U+Pipe.X*W-2.4*Gesture,21.*L+A.Y*U+(Pipe.Y-4.*Slide)*W+4.6*Gesture,

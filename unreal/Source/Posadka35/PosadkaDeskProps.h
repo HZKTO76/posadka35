@@ -71,7 +71,12 @@ inline bool Certified(const Take& V)
 {
     return V.Pick==3 && (V.Now>Phase::Answer || (V.Now==Phase::Answer && V.T>=MarkTime));
 }
-inline double PaperAngle(const Take& V){return 180.*Fade(V.Turn,0.,1.);}
+inline double PaperAngle(const Take& V)
+{
+    // Лист и палец садятся на упор вместе, без перелёта в крайних положениях.
+    const double Free=Fade(std::min(V.Turn,1.-V.Turn),0.,.30);
+    return 180.*Fade(V.Turn+V.SheetOffset*Free,0.,1.);
+}
 inline Frame SealArm(const Take& V)
 {
     const double T=V.Pick==3 && V.Now==Phase::Answer ? V.T:0.;
