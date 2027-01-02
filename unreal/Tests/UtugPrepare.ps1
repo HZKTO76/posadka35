@@ -3,6 +3,7 @@
 param([string]$InputData = (Join-Path $PSScriptRoot '../Content/PosadkaData'))
 $ErrorActionPreference = 'Stop'
 $Prepare = Join-Path $PSScriptRoot '../PrepareUtug.ps1'
+$Baker = Join-Path $PSScriptRoot '../Content/Python/Utug/UtugBake.py'
 $Stage = Join-Path ([IO.Path]::GetTempPath()) ('Utug test ' + [guid]::NewGuid().ToString('N'))
 $Rig = Join-Path $Stage 'runtime/utug.rig'
 $Hero = Join-Path $Stage 'runtime/hero.rig'
@@ -41,12 +42,19 @@ try {
     }
     [IO.File]::WriteAllText($Receipt,($Legacy | ConvertTo-Json))
     Assert-Rejected 'legacy receipt with matching output hashes'
+    # All six hashes can match the previous portrait 2 mesh exactly.
+    $Legacy.portrait = 2
+    [IO.File]::WriteAllText($Receipt,($Legacy | ConvertTo-Json))
+    Assert-Rejected 'portrait 2 without a baker hash'
+    $Legacy.baker = '0' * 64
+    [IO.File]::WriteAllText($Receipt,($Legacy | ConvertTo-Json))
+    Assert-Rejected 'portrait 2 from an older baker'
     $SavedPath = $env:PATH
     try {
         $env:PATH = ''
         try {
             & $Prepare -Data $Stage
-            throw 'Silently accepted the legacy portrait without Python'
+            throw 'Silently accepted a stale baker without Python'
         } catch {
             if ($_.Exception.Message -notlike 'UtugBake.py requires Python*') { throw }
         }
@@ -56,6 +64,9 @@ try {
     $Current = Get-Content -LiteralPath $Receipt -Raw
     $Bake = $Current | ConvertFrom-Json
     if ($Bake.portrait -ne 2) { throw 'Automatic portrait upgrade failed' }
+    if ($Bake.baker -ne (Get-FileHash -LiteralPath $Baker -Algorithm SHA256).Hash) {
+        throw 'Missing or stale baker hash after upgrade'
+    }
     $Witness = [IO.File]::ReadAllBytes($Rig)
     # The current receipt and all six files must work without Python.
     $SavedPath = $env:PATH
@@ -63,6 +74,14 @@ try {
         $env:PATH = ''
         & $Prepare -Data $Stage
     } finally { $env:PATH = $SavedPath }
+    $Bake.tailor = '0' * 64
+    [IO.File]::WriteAllText($Receipt,($Bake | ConvertTo-Json))
+    Assert-Rejected 'older trouser pattern'
+    $Bake = $Current | ConvertFrom-Json
+    $Bake.baker = @($Bake.baker)
+    [IO.File]::WriteAllText($Receipt,($Bake | ConvertTo-Json))
+    Assert-Rejected 'non-string baker hash'
+    $Bake = $Current | ConvertFrom-Json
     foreach ($Revision in 1, '2', 3) {
         $Bake.portrait = $Revision
         [IO.File]::WriteAllText($Receipt,($Bake | ConvertTo-Json))

@@ -24,6 +24,7 @@ import UtugLids
 import UtugEyes
 import UtugPortrait
 import UtugSkin
+import UtugTailor
 
 SOURCES = ['utug.json', 'utug_cine.json'] + [
     f'utug{suffix}.webp' for suffix in ('c', 'n', '_fc', '_fn', '_fr', '_hc')]
@@ -44,6 +45,7 @@ def tuxedo(path, cut):
     data[2][8842] += 1
     data[2][8843] -= 1
     body = KasperBody._body(data, cut)
+    UtugTailor.fit(body)
     body['colors'] = np.zeros((len(body['positions']), 4), dtype='u1')
     body['colors'][:, 0] = np.array([128, 230, 102, 133, 13, 143, 242])[body['kind']]
     body['colors'][:, 3] = 255
@@ -145,7 +147,8 @@ def bake(src, out):
         names.append('runtime/utug.rig')
         report = dict(source=source, sections=info, output={n:rig.digest(stage/n) for n in names})
         # Publish the receipt last so a partial update cannot validate a mixed set.
-        receipt = dict(character='kros/utug', portrait=2, output=report['output'])
+        receipt = dict(character='kros/utug', portrait=2, output=report['output'],
+                       baker=rig.digest(HERE), tailor=rig.digest(HERE.with_name('UtugTailor.py')))
         (stage/'utug/kros.json').write_text(json.dumps(receipt), encoding='utf-8')
         for name in [*names, 'utug/kros.json']:
             (out/name).parent.mkdir(exist_ok=True)

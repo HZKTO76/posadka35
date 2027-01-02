@@ -54,6 +54,29 @@ def board(name, folders, common, out):
     result.save(out, quality=95, subsampling=0, optimize=True)
 
 
+def compare_suit(before, after):
+    # WALK writes six floats per vertex. Permit a different pose only
+    # where the trouser vertices in the two P35H sources actually differ.
+    def load(path):
+        with (path/'runtime/hero.rig').open('rb') as f:
+            f.seek(48)
+            body = f.read(16782*60)
+        with (path/'idle.bin').open('rb') as f:
+            check(f.read(4) == b'WALK', 'WALK')
+            pose = f.read(16782*24)
+        check(len(body) == 16782*60 and len(pose) == 16782*24, 'suit length')
+        return body, pose
+
+    old, a = load(before)
+    new, b = load(after)
+    for i in range(16782):
+        u, v = i*60, i*24
+        if 5658 <= i < 6985 and old[u:u+60] != new[u:u+60]:
+            check(old[u+40:u+52] == new[u+40:u+52], 'trouser UV or colour')
+            continue
+        check(a[v:v+24] == b[v:v+24], 'posed suit')
+
+
 def compare(before, after, out):
     records = [read(before, True), read(after)]
     views = [r.pop('views') for r in records]
@@ -63,11 +86,7 @@ def compare(before, after, out):
     check(rigs[0] != rigs[1], 'identical rigs')
     for key in ('body.png', 'body_n.png'):
         check(maps[0][key] == maps[1][key], 'suit map '+key)
-    # WALK writes six floats per vertex. Utug has 16,782 vertices in Body.
-    with (before/'idle.bin').open('rb') as a, (after/'idle.bin').open('rb') as b:
-        check(a.read(4) == b.read(4) == b'WALK', 'WALK')
-        suit = a.read(16782*24)
-        check(len(suit) == 16782*24 and b.read(len(suit)) == suit, 'posed suit')
+    compare_suit(before, after)
     pairs = dict(**records[0], views={}, maps=maps, rig=rigs, idle_s=.23)
     out.mkdir(parents=True, exist_ok=True)
     for name in VIEWS:
