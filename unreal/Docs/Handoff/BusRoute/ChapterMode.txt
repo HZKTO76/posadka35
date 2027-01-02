@@ -1,0 +1,115 @@
+Chapter journal: probe isolation, contention, stale writer, rename/write failures, linked paths and retry OK
+Packaged probe mock: 6 cafe and 7 garage shots, 19 failures, no profile writes
+Prologue: 72 runs, 30/60/120 Hz, driver, QTE, failed handover, replay, saves OK
+Early choices: 864 conflicting inputs ignored across 8 decisions per run
+First shift: 9 continuous runs from prologue into #10, 138 journal reloads, same choices at 30/60/120 Hz
+Two mics: 18 takes, 162 last-frame interruptions, retries, mixed input, journal, #13 and #68 OK
+Early choices: 1296 conflicting inputs ignored across 12 decisions per run
+First shift: 9 continuous runs from prologue into #15, 183 journal reloads, same choices at 30/60/120 Hz
+Early choices: 1296 conflicting inputs ignored across 12 decisions per run
+First shift: 9 continuous runs from prologue into #19, 255 journal reloads, same choices at 30/60/120 Hz
+Shift map: 12 runs, bus leaves at 55 s, both cargo routes, no hidden confirmations
+VoiceTrip: chapters 41 to 63, same journal at 30/60/120 Hz
+VoiceTrip: chapters 41 to 63, same journal at 30/60/120 Hz
+Freight mode: 96 routes and verses, checkpoint reloads and 14 invalid journals OK
+Ditch: 84 recoveries with retries, 7 invalid saves, testimony in chapters 1 and 2 OK
+GateMode OK: 180 runs, settlement, bus, double tap, actor failure, role, reload, 7 invalid saves
+Boxes: 192 drives, 144 sets, retries, leader, costs, save and crowd OK
+Row: 360 paired scenes, 168 cues, 48 refusals, 12 recordings OK
+River: 468 runs, 180 starts, 108 radio calls, 234 double taps, 234 catches, 4752 journal reloads OK
+BeatDrive: 192 runs, 96 duets, 1536 loads, 7 invalid files OK
+Smoke: 216 calls and rescues, 54 assists, 9 clues, 1998 loads, 33 resumed runs, 14 invalid files OK
+Ward: 144 gurney runs, 36 catches, 720 loads, 30 old journal steps OK
+West: 12 live cancellations and reader rewinds, 6 alternating checkpoints OK
+West: 60 runs, 120 stops, 30 voice notes, 9 rides for medicine, 24 bad files OK
+Starlet: 48 interrupted restarts, 5 bad files OK
+Starlet: 840 runs, 240 lights fixed, 84 voice notes, 132 extra options at 26 OK
+Bulletin: 24 cancellations, 9 resets, camera failure and journal conflict OK
+Bulletin: 1188 runs, 1260 replays, 360 rejected offsets, 900 matched, 180 anonymised mixes OK
+Shift: 72 live cancellations, 27 old replies, 27 rejected checkpoints OK
+Shift: 3360 runs, 1344 catches, 672 false starts, 384 back door offers, 6720 reloads OK
+Bill: 24 cancellations, 9 retries, role loss, rewind and conflicting saves OK
+Bill: 510 runs, 204 brakes, 204 recoveries, 210 rear exits, 30 foundry and 60 crew rides OK
+Dawn: 108 trips, 24 duets, map, reload, role, conflict, cancel and retry OK
+Steps: 300 journeys, 126 solos, retake, save, handover and rewind OK
+Delights: 468 decisions, 144 laundry tickets, 18 conflicts, retry and rollback OK
+Fair: 168 journeys, 36 keys, both drivers, split, impact, reload, return OK
+FamiliarMode: 180 calls, 72 duets, both leads, retries and reloads
+CheckoutMode: 114 journeys, 72 roadside stops, two drivers, 7 outcomes, retry, rewind and re-entry OK
+HomeMode: 228 trips, 36 witnesses, 12 tapes, ignition, retry, 035, reload and undo OK
+DeliveryMode: 108 trips, 120 receipts, 60 repairs, both drivers, reload and undo OK
+SpotMode: 108 shows, 36 assisted, 36 crews, 54 bank rescues, 180 bad saves rejected
+WarmMode: 216 trials, 270 rejected, 81 calls, 81 receipts, 54 teams, 72 films
+AppraisalMode: 288 trials, 91 rejected, 36 calls, 144 tracings, 243 extra choices at #41
+ProofMode: 1188 trials, 480 rejected, 7128 resumes, 972 extra choices at #41
+DuetMode: 432 trials, 78 rejected, 1656 resumes, 72 foyer, 120 assisted, 216 letters at #42
+SidingMode: 528 trials, 176 matched, 400 rejected, 2016 resumes, 144 stops, 144 late, 192 cards, 96 numbers
+ConvoyMode: 18 trials, 144 reloads, 27 rejected, 18 stops, 18 waits, 6 rehitches
+SpareMode: 1224 trials, 408 matched, 502 rejected, 8160 resumes, 204 assisted, 612 misses, 816 takes, 144 shared
+OpenAir: 324 runs, 972 restores, 72 protected files
+Advance: 216 runs, 936 restores, 90 protected files
+Fund: 144 routes, 768 resumes, 112 malformed saves protected
+Cylinder: 96 pairs, 216 restores, 20 malformed saves protected
+Tour: 240 runs, 960 restores, 116 malformed journals, 72 refunds
+Cinema: 216 runs, 72 synced, 108 with assist, 864 restores, 66 malformed journals
+Heir: 54 runs, 216 restores, 40 malformed journals
+Meet: 75 runs, 375 restores, 41 malformed journals, 25 save failures
+Left: 48 runs, 228 restores, 44 malformed journals, 16 save failures
+Airlift: 72 runs, 648 restores, 44 malformed journals, 24 save failures
+Midnight: 72 runs, 480 restores, 48 malformed journals, 24 save failures, 18 fees
+Relay: 108 runs, 504 restores, 66 malformed journals, 36 save failures
+Cargo: 192 runs, 108 hits, 1536 restores, 96 malformed journals, 64 save failures
+Backwater: 144 runs (48 uninterrupted), 576 restores, 288 malformed slots, 32 save failures, 72 rings, 72 tows
+Pier: 216 runs (108 uninterrupted), 486 restores, 252 malformed slots, 36 save failures, 108 rings, 72 tows
+Spool: 360 journeys, 180 direct, 180 marks, 96 blank tapes, 720 restores, 93 malformed saves, 60 failed moves, 15 legacy paths
+OfferChoices: 189 choices with reload and replay, 21 protocols, 6 matched tails cleared, 45 invalid journals rejected
+WallReply: 72 trials, 24 new answers, 7 + 3 outcomes
+OfferPlayback: 66 checks, 48 excerpts, 7 interruptions, separate taps
+Line: 120 drives, 240 restored, 135 malformed, 20 failed saves, all five exits
+Desk: 216 runs, 540 restores, 90 longest, 78 rejected, 72 failed cameras
+FinaleInput: 18 panels, 504 mixed inputs blocked, 30 endings reloaded and replayed
+Bend: 432 swaps, 288 recoveries, 144 replays, 1296 interruptions
+Clash: 432 escapes, 288 retries, 144 restarts, 1008 exits
+Terms: 576 saves, 96 restarts, 96 camera interruptions
+CrossTrip: 288 continuous visits with save and undo, mask 3ff
+Cross: 576 endings reloaded, 864 handovers, 41472 mixed inputs, 576 replays, 576 camera losses
+Summit: 288 visits, 72 codes, 72 cancels, journal unchanged
+Pardon: 288 runs, 1008 restores, 58 longest, 16 rejected, 192 failed transfers
+Landing: 315 runs, 1995 restores, 354 longest, 150 rejected, 18 alone, 9 radio, 420 to #92
+Rotor: 432 runs, 216 clean, 1728 restores, 960 longest, 360 rejected, 36 alone, 36 radio
+Rocco: 1080 runs, 666 commands, 810 cues, 3240 restores, 720 longest, 318 rejected
+Roof: 600 runs, 1500 restores, 240 quiet, 212 rejected, 10 failed moves, 240 longest
+Grace legacy: 240 routes from 128-byte checkpoint to 128-byte ending and back
+Grace bridge: 288 routes to 88 and back, 48 old journals
+Grace: 480 runs, 1200 restores, 192 matches, 68 rejected, 8 failed moves, 48 max-size slots
+Price legacy: 72 routes through 127-byte checkpoint, chapter 5 and 128-byte ending
+Price: 648 runs, 1620 restores, 216 matches, 153 rejected, 18 failed moves
+Wharf: 360 runs, 900 restores, 120 matches, 60 rejected, 10 failed moves
+Gift: 240 runs, 600 restores, 120 matches, 48 rejected, 10 failed moves
+Reel: 480 runs, 720 restores, 240 photos, 240 letters, 96 joint, 25 rejected, 20 failed moves
+Halt: 24 transfers outside the hut with cold restores
+Halt: 240 journeys, 120 direct, 48 calls, 120 steady lifts, 552 restores, 36 malformed saves, 40 failed moves, 5 legacy paths
+Lot: 384 runs (192 uninterrupted), 192 hits, 96 tapes to Roma, 768 restores, 128 malformed slots, 64 save failures, 8 legacy routes
+Silence: 576 runs (252 uninterrupted), 1368 restores, 472 malformed slots, 108 save failures, 60 family mixes, 84 private, 72 marks, 48 father routes
+Apron: 192 runs, 1344 restores, 304 malformed journals, 64 save failures, 48 calls, 48 tracks, 72 memories
+Lifebuoy: 108 runs, 270 catches including retries, 36 tows
+Playout: 24 simulated start delays, 12 explicit stops/replays
+Score: 144 runs, 720 restores, 72 malformed journals, 12 save failures
+Solo: 240 runs, 168 shared, 24 refunds, 960 restores, 164 malformed journals
+Suite: 144 runs, 1152 restores, 96 malformed saves protected
+Eight: 192 runs, 1200 restores, 144 first misses, 152 protected files
+Escape: 96 runs, 264 reloads, 52 protected files
+Brace: 120 runs, 1188 restores, 36 dropped bags, 90 protected files
+Courtesy: 180 runs, 1350 restores, 108 witnesses, 102 protected files
+BusStop: 141 runs, 822 restores, 81 paid, 115 protected files
+BankYard: 144 runs, 648 restores, 36 calls, 108 protected files
+Studio: 210 runs, 966 restores, 45 protected files
+Window: 270 runs, 810 restores, 66 protected files
+Contract: 315 runs, 1260 restores, 78 protected files
+LatchMode: 510 trials, 170 matched, 430 rejected, 2400 resumes, 90 assisted, 270 misses, 90 fights, 168 shared
+WallMode: 216 trials, 96 rejected, 864 resumes, 72 assisted, 108 edits
+LetterMode: 180 trials, 88 rejected, 540 resumes, 60 assisted, 36 letters
+MarketMode: 126 trials, 126 rejected, 36 calls, 72 comparisons, 90 corroborations
+Debt: 81 pairs, interruptions, receipt, backup, garage and Kasper effects OK
+Cafe: 72 paired visits, route saves, wrong drivers, boundaries, retries and fallback OK
+ChapterMode mock OK: driver, map, 45 m, journal conflict, 4 corrupt files, move failure, 24 takes and returns to #68

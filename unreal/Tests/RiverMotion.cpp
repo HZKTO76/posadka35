@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cstdio>
 #include <numbers>
+#include <string_view>
 
 using namespace PosadkaRiver;
 
@@ -93,8 +94,29 @@ static void Ramp(int Hz,double Catch)
     assert(!V.Moving && V.FirstTap<0. && !V.Tilt());
 }
 
-int main()
+static void Trace()
 {
+    Visit Hatch,Bridge;
+    Hatch.Start(Beat::Locker);
+    Bridge.Start(Beat::Ramp);
+    Bridge.Moving=true;
+    Bridge.FirstTap=2.30;
+    std::puts("t_s,old_drop_cm,new_drop_cm,knock_deg");
+    for (int I=0;I<=228;++I)
+    {
+        const double T=I/60.;
+        Bridge.T=Hatch.T=T;
+        if (I==180 || I==198) Hatch.Knock(T);
+        const auto Drop=[](double Angle){return 196.*std::sin(Angle*std::numbers::pi/180.);};
+        std::printf("%.6f,%.4f,%.4f,%.4f\n",T,Drop(Previous(T,Bridge.FirstTap)),Drop(Bridge.Tilt()),
+            98.*(Visit::Ease((T-.12)/.82)-Hatch.Door(16)));
+    }
+}
+
+int main(int argc,char** argv)
+{
+    if (argc==2 && std::string_view(argv[1])=="--trace") {Trace();return 0;}
+    if (argc!=1) return 2;
     for (int Hz:{30,60,120})
     {
         Locker(Hz);
