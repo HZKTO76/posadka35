@@ -190,7 +190,8 @@ inline Mark Partner(const Night& N)
     if (N.Number==40) return PosadkaProof::Where(true);
     if (N.Number==39) return PosadkaAppraisal::Where(true);
     if (N.Number==38) return PosadkaMarket::Where(true);
-    if (N.Number==37) return PosadkaWarm::Where(true);
+    if (N.Number==37) return N.Warm.Now==PosadkaWarm::Phase::Watch ?
+        PosadkaWarm::DriverSeat:PosadkaWarm::Where(true);
     if (N.Number==36) return PosadkaSpot::Where(true);
     if (N.Number==34) return PosadkaHome::Where(true);
     if (N.Number==33) return PosadkaCheckout::Where(N.Escape,true);
@@ -286,6 +287,15 @@ inline Prop Position(const Night& N,int I)
     }
     if (N.Number==37)
     {
+        if (I==PosadkaWarm::Fryer || I==PosadkaWarm::Basket)
+            return {{2.-(I==PosadkaWarm::Basket ? PosadkaWarm::Slide(N.Warm):0.),-3.,103.02}};
+        if (I==PosadkaWarm::Mobile) return {{-6.,-30.,103.02}};
+        if (I==PosadkaWarm::Flowers) return {{0.,-47.,103.02}};
+        if (I==PosadkaWarm::Interior)
+        {
+            const auto M=PosadkaWarm::DriverSeat;
+            return {{M.X,M.Y,M.Z},M.Yaw};
+        }
         if (I==PosadkaWarm::Bronze) return {{3.,-3.,103.02},-18.};
         if (I==PosadkaWarm::Bill || I==PosadkaWarm::Marked) return {{-5.,21.,103.02},-7.};
         if (I==PosadkaWarm::Wrap) return {{7.,43.,103.02},11.};
@@ -886,6 +896,14 @@ inline std::span<const Lamp> Lights(const Night& N)
 }
 inline Point LightPosition(const Night& N,int I)
 {
+    if (N.Number==37 && N.Warm.Now==PosadkaWarm::Phase::Watch)
+    {
+        // На обратном плане крыша закрывает лампы киоска. Свет из
+        // проёма, отражение телефона и узкая полоса от заднего окна.
+        if (I==0) return {57.,-26.,158.};
+        if (I==6) return {31.,39.,125.};
+        if (I==5) return {-22.,21.,159.};
+    }
     if (N.Number==93) return PosadkaSummit::LightAt(N.Summit,I,Lights(N)[I].P);
     return N.Number==66 && I==PosadkaScore::MovingLight ? PosadkaScore::Bulb(N.Score):Lights(N)[I].P;
 }
@@ -971,7 +989,17 @@ inline float Output(const Night& N,int I)
     if (N.Number==40) return ProofLamps[I].Flux;
     if (N.Number==39) return AppraisalLamps[I].Flux;
     if (N.Number==38) return MarketLamps[I].Flux;
-    if (N.Number==37) return WarmLamps[I].Flux;
+    if (N.Number==37)
+    {
+        if (N.Warm.Now==PosadkaWarm::Phase::Watch)
+        {
+            const float T=float(N.Warm.T);
+            const float Phone=PosadkaFace::Beat(T,.04f,.24f,1.32f,1.59f);
+            return I==0 ? 91.f:I==6 ? 29.f+61.f*Phone:I==5 ? 39.f:0.f;
+        }
+        if (N.Warm.Now==PosadkaWarm::Phase::Squint && I!=6 && I!=1) return .012f*WarmLamps[I].Flux;
+        return WarmLamps[I].Flux;
+    }
     if (N.Number==36)
     {
         const auto& V=N.Spot;

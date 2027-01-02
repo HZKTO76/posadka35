@@ -786,7 +786,7 @@ static unsigned long long Verify(APosadkaMode& M)
     if (N.Number==40) {assert(View.Cut>=163 && View.Cut<=180);return 1ull<<(View.Cut-163);}
     if (N.Number==39) {assert(View.Cut>=144 && View.Cut<=162);return 1ull<<(View.Cut-144);}
     if (N.Number==38) {assert(View.Cut>=124 && View.Cut<=143);return 1ull<<(View.Cut-124);}
-    if (N.Number==37) {assert(View.Cut>=111 && View.Cut<=123);return 1ull<<(View.Cut-111);}
+    if (N.Number==37) {assert(View.Cut>=111 && View.Cut<=(N.Warm.Filming() ? 137:123));return 1ull<<(View.Cut-111);}
     if (N.Number==36) {assert(View.Cut>=100 && View.Cut<=111);return 1ull<<(View.Cut-100);}
     if (N.Number==34) {assert(View.Cut>=80 && View.Cut<=92);return 1ull<<(View.Cut-80);}
     if (N.Number==33) {assert(View.Cut>=71 && View.Cut<=79);return 1ull<<(View.Cut-71);}

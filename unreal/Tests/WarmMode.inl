@@ -9,7 +9,7 @@ void WarmRuns(const fs::path& Root)
     const auto Read=[](){std::string Text;assert(ReadChapters(Text));return Text;};
     std::ofstream Csv(Root/"warm-runs.csv");
     Csv<<"hz,debt,poster,pick,method,hits,slot,thermos39,refund41,team54\n";
-    int Trials=0,Bad=0,Calls=0,Refunds=0,Team=0;
+    int Trials=0,Bad=0,Calls=0,Refunds=0,Team=0,Films=0;
     for (int Hz:{30,60,120}) for (int Past:{1,2,3}) for (int Poster:{1,2,3})
     {
         const auto B=WarmReview::Book(Past,Poster);
@@ -76,7 +76,57 @@ void WarmRuns(const fs::path& Root)
             // Проверяем каждый переход тем же пределом, что на первом показе.
             assert(!Order.Active() && !V.Pick && !V.Hits && V.T==0.);
             Until(P::Debt);assert(V.KasperSpeaks() && V.Past==Past);
-            Until(P::Choose);Key(Select);
+            Until(P::Choose);
+            if (Method==2)
+            {
+                // Прямой путь проверен выше. Теперь вводим тот же выбор
+                // через монтаж и проверяем общий K37 и отложенные эффекты.
+                const auto Shoot=[&]()
+                {
+                    Key(K::E);
+                    assert(V.Now==P::Greeting && !V.Draft && M.WarmCues.back()==S::Event::Greeting);
+                    Key(K::Tab);assert(M.Story.Lead==Hero::Tsarev);
+                    Until(P::Unbox);assert(M.WarmCues.back()==S::Event::Unbox);
+                    Until(P::Ponder);Until(P::Vow);Until(P::Call);
+                    assert(M.WarmCues.back()==S::Event::Call);
+                    Until(P::Squint);Key(Select);
+                    assert(V.Now==P::Squint && !V.Draft);
+                    Until(P::Edit);
+                    Key(K::E);
+                    if (Past==2) Key(K::Three);
+                    assert(V.Now==P::Edit && !V.Draft && !V.Pick && !Order.Active());
+                    Key(Select);
+                    assert(V.Now==P::TakeOne && V.Draft==Pick && !V.Pick && Read()==Original);
+                    assert(M.WarmCues.back()==(Pick==1 ? S::Event::Erase:S::Event::TakeOne));
+                    Until(P::Watch);Key(K::E);Wait(Hz);
+                    assert(V.Now==P::Watch && V.Draft==Pick && !Order.Active() && M.WarmCues.back()==S::Event::Watch);
+                    assert(!V.Pick && !V.Hits && Read()==Original);
+                };
+                Shoot();
+                // На паузе в Читырке черновик ещё не должен попасть в журнал.
+                if (Poster==1) Key(K::R);
+                else
+                {
+                    if (Poster==2) Key(K::BackSpace);
+                    else
+                    {
+                        M.Pursuit.Stars=2;Key(K::None);Key(K::E);
+                        M.Pursuit.Stars=0;
+                    }
+                    assert(!V.Active() && M.WarmCues.empty() && Read()==Original);
+                    Key(K::E);
+                }
+                assert(V.Now==P::Arrival && !V.Draft && !V.Pick && !Order.Active() && Read()==Original);
+                Until(P::Debt);Until(P::Choose);Shoot();
+                Until(P::Wait);
+                assert(!V.T && !V.Hits && V.Pick==Pick && Order.Pick==Pick && Read()==Slot);
+                Key(K::BackSpace);
+                assert(!V.Active() && M.WarmCues.empty() && Read()==Slot);
+                M.BeginChapters();Key(K::E);
+                assert(V.Now==P::Wait && V.Pick==Pick && !V.Draft && !V.T && Read()==Slot);
+                ++Films;
+            }
+            else Key(Select);
             Wait(Hz*4);assert(V.Now==P::Miss && !V.Hits);
             Key(Method==2 ? K::Two:K::E);assert(V.Now==P::Wait && V.Assist==(Method==2));
             while (V.Now==P::Wait)
@@ -123,6 +173,6 @@ void WarmRuns(const fs::path& Root)
             assert(Slot.size()<=128 && Book.Undo() && Book.Encode()==Original);++Trials;
         }
     }
-    assert(Trials==216 && Bad==270 && Calls==81 && Refunds==81 && Team==54 && Csv);
-    std::printf("WarmMode: %d trials, %d rejected, %d calls, %d receipts, %d teams\n",Trials,Bad,Calls,Refunds,Team);
+    assert(Trials==216 && Films==72 && Bad==270 && Calls==81 && Refunds==81 && Team==54 && Csv);
+    std::printf("WarmMode: %d trials, %d rejected, %d calls, %d receipts, %d teams, %d films\n",Trials,Bad,Calls,Refunds,Team,Films);
 }

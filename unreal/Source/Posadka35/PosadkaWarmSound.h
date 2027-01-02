@@ -108,6 +108,148 @@ inline Pcm Beat(const PosadkaSound::Master* Song)
         PosadkaSpot::Foley::Detail::Clap(Out,CueMs(Event::Beat,J),J ? .59:-.57,1.24);
     return Out;
 }
+
+// Дополнительная съёмка у киоска. Крючки защёлок, стальное кольцо
+// и деревянная стойка те же, что в прологе. Время от склейки в мс.
+inline Pcm Shooting(Event Cue)
+{
+    const Impulses Bank;
+    Pcm Out;
+    const auto Click=[&](int At,double Pan,double Level)
+    {
+        Place(Out,At,85,Pan,[&](int N){return Level*Bank.Latch[N];});
+    };
+    const auto Rustle=[&](int At,int Length,double Pan,double Level)
+    {
+        // Отдельные складки поверх непрерывного трения упаковки.
+        Place(Out,At,Length,Pan,[=,Paper=Air{},Wrinkle=0.](int N) mutable
+        {
+            const double Grain=Noise(At*59+N);
+            Wrinkle+=.004*(Grain-Wrinkle);
+            return Level*Soft(N,26*Ms)*Soft(Length*Ms-N,63*Ms)*
+                (.24+14.*std::abs(Wrinkle))*Paper.Band(Grain,.16,.83);
+        });
+    };
+    switch (Cue)
+    {
+    case Event::Greeting:
+        Out.resize(2*3600*Ms);
+        Click(25,-.33,7300.);
+        Place(Out,86,93,-.33,[](int N)
+        {
+            return 3890.*std::sin(Tau*1480.*N/Rate)*Soft(N,4*Ms)*Soft(93*Ms-N,21*Ms);
+        });
+        Rustle(2365,840,.43,3450.);
+        Thump(Out,2607,.35,.69);
+        Thump(Out,3034,.57,.34);
+        break;
+    case Event::Unbox:
+        Out.resize(2*5200*Ms);
+        Rustle(26,990,-.41,4140.);
+        // Корзина размыкает концевик. Вентилятор замедляется по
+        // инерции, мотор включается только после защёлкивания.
+        Place(Out,96,5070,.31,[Blade=0.,Fan=Air{}](int N) mutable
+        {
+            const double Spin=Soft(N,465*Ms)-Soft(N-1844*Ms,980*Ms)+Soft(N-4854*Ms,172*Ms);
+            Blade+=Tau*Spin*154./Rate;
+            return Spin*Soft(5070*Ms-N,96*Ms)*
+                (536.*std::sin(Blade)+277.*std::sin(Blade*2.)+2760.*Fan.Band(Noise(N+608),.009,.18));
+        });
+        for (bool Closing:{false,true})
+        {
+            const int At=Closing ? 4310:1940,Length=Closing ? 640:690;
+            Click(At,-.23,6520.);
+            Place(Out,At,Length,-.24,[=,Track=Air{}](int N) mutable
+            {
+                const double Slide=std::sin(3.14159265*N/(Ms*Length));
+                return (2550.+1600.*Slide)*Slide*Track.Band(Noise(At*11+N),.042,.44);
+            });
+            Thump(Out,At+Length,-.32,Closing ? 1.04:.77);
+        }
+        break;
+    case Event::Vow:
+        Out.resize(2*3200*Ms);
+        Vent(Out,3200);
+        Keys(Out,Bank,2440,false);
+        break;
+    case Event::Call:
+        Out.resize(2*3200*Ms);
+        for (int At:{0,540})
+        {
+            // Сначала дребезг телефона о стол, затем раскрутка вибромотора.
+            Click(At,-.58,1670.);
+            Place(Out,At,345,-.58,[At,PhaseRad=0.](int N) mutable
+            {
+                const double Spin=Soft(N,19*Ms)*Soft(345*Ms-N,73*Ms);
+                PhaseRad+=Tau*159.*Spin/Rate;
+                const double Rattle=std::max(0.,std::sin(PhaseRad)-.65);
+                return Spin*(2900.*std::sin(PhaseRad)+1970.*std::sin(2.*PhaseRad)
+                    +Rattle*(3120.*Noise(N+At)+4280.*std::sin(4.*PhaseRad)));
+            });
+        }
+        Click(1062,-.54,4460.);
+        Keys(Out,Bank,2150,true);
+        Rustle(2219,856,.52,3250.);
+        break;
+    case Event::Squint:
+        Out.resize(2*2350*Ms);
+        Click(13,-.31,6410.);
+        Place(Out,1010,851,.18,[Breath=Air{}](int N) mutable
+        {
+            return 3820.*Breath.Band(Noise(N+721),.042,.251)*Soft(N,103*Ms)*Soft(851*Ms-N,584*Ms);
+        });
+        break;
+    case Event::TakeOne:
+        Out.resize(2*3800*Ms);
+        Vent(Out,3800);
+        for (int At:{96,518})
+        {
+            Click(At,-.45,8300.);
+            Click(At+73,-.34,4790.);
+        }
+        Place(Out,3330,284,-.13,[Fly=Air{}](int N) mutable
+        {
+            return 5640.*Fly.Band(Noise(N+3721),.085,.82)*Soft(N,136*Ms)*Soft(284*Ms-N,204*Ms);
+        });
+        break;
+    case Event::Erase:
+        Out.resize(2*3800*Ms);
+        Click(107,-.3,7130.);
+        Rustle(158,430,-.28,4080.);
+        Thump(Out,876,.16,1.13);
+        Click(1640,.65,6090.);
+        Place(Out,1675,2070,.71,[Steam=Air{}](int N) mutable
+        {
+            return Soft(N,1420*Ms)*Soft(2070*Ms-N,318*Ms)*
+                (2680.*Steam.Band(Noise(N+7923),.041,.32)+317.*std::sin(Tau*99.5*N/Rate));
+        });
+        break;
+    case Event::Watch:
+        Out.resize(2*4600*Ms);
+        // Припаркованная Читырка. Шорох улицы сквозь стекло и
+        // один полный цикл щёток с паузой в нижней точке.
+        Place(Out,12,4558,.31,[Cabin=Air{}](int N) mutable
+        {
+            return Soft(N,98*Ms)*Soft(4558*Ms-N,265*Ms)*
+                (4360.*Cabin.Band(Noise(N+5011),.003,.052)+195.*std::sin(Tau*72.*N/Rate));
+        });
+        Click(807,.52,3860.);
+        for (bool Back:{false,true})
+        {
+            const int At=Back ? 2130:882;
+            Place(Out,At,1210,Back ? .47:-.42,[=,Glass=Air{},Motor=0.](int N) mutable
+            {
+                const double Sweep=std::sin(3.14159265*N/(1210*Ms));
+                Motor+=Tau*(87.+45.*Sweep)/Rate;
+                return Sweep*(2940.*Glass.Band(Noise(N+91*At),.013,.193)+461.*std::sin(Motor));
+            });
+            Thump(Out,At+1187,Back ? .52:-.52,Back ? .8:.47);
+        }
+        break;
+    default:break;
+    }
+    return Out;
+}
 }
 
 inline std::vector<int16_t> Sound(Event Cue,const PosadkaSound::Master* Song=nullptr)
@@ -152,7 +294,7 @@ inline std::vector<int16_t> Sound(Event Cue,const PosadkaSound::Master* Song=nul
         Spoon(Out,1543,-.71,.43,true);
         return Out;
     }
-    default:return {};
+    default:return Shooting(Cue);
     }
 }
 }

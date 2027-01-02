@@ -95,6 +95,29 @@ void Run(int Hz,int Past,int Poster,int Pick,int Width,int Height)
     assert(V.Past==Past && V.Poster==Poster);
     Wait(Phase::Arrival);Wait(Phase::Debt);
     Draw("Посидеть");
+    assert(H.Has("Снять распаковку"));
+    if (Poster==1)
+    {
+        const auto Original=V;
+        Step(0,true);Draw("Гимн аэрогриля");
+        for (int I=0;I<Hz*34 && V.Now!=Phase::Wait;++I)
+        {
+            if (V.Now==Phase::Edit)
+            {
+                Draw("Стереть запись");
+                assert(H.Has("Только шумы")==V.CanJoin());
+                Step(Pick);
+            }
+            else
+            {
+                if (V.Now==Phase::Call) Draw("Аня");
+                if (V.Now==Phase::Watch) Draw("Читырка");
+                Step();
+            }
+        }
+        assert(V.Now==Phase::Wait && V.Pick==Pick);
+        V=Original;M.WarmOrder={};Draw("Посидеть");
+    }
     assert(H.Has("Помочь отменить") && H.Has("место в команде")==V.CanJoin());
     if (Past==2) {Step(3);assert(!V.Pick && V.Now==Phase::Choose);Draw("Посидеть");}
     Step(Pick);Step(0,true);Draw("Повторить");

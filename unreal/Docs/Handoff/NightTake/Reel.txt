@@ -1,0 +1,3 @@
+Reel 30 Hz frames=1093 cuts=14 basket=39 chat=84
+Reel 60 Hz frames=2183 cuts=14 basket=79 chat=167
+Reel 120 Hz frames=4364 cuts=14 basket=159 chat=334
