@@ -284,7 +284,12 @@ bool UPosadkaHero::RebuildAvatar(bool bRequested)
             Mesh->ClearAllMeshSections();
         }
     }
-    if (!bPassenger && bPartner!=bRequested) S.Line={};
+    if (!bPassenger && bPartner!=bRequested)
+    {
+        S.Line={};
+        // Первый кадр новой сетки строится до следующего Drive.
+        if (S.bSeated && !bMedic) S.Hands=PosadkaTransfer::Frame::AtRest(S.Column,bRequested);
+    }
     S.Soles.Reset();
     S.Exit={};
     S.Shoes={};

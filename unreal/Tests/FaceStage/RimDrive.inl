@@ -42,12 +42,16 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
         std::memcpy(Original,Bones,sizeof(Bones));
         std::optional<PosadkaTransfer::Pose> Hold;
         if (Active) Hold.emplace(Bones,Utug,3.2f*.62f*Input,Car.Variant==Torp ? Cue.DriverBrake:0.f,S.LastLift,S.LastHands);
+        // Compare with the same dressed pilot before the steering layer.
+        // Bone() alone misses the seated hem and rigid buttons of the suit.
+        std::vector<Vec> Before(Rest.size());
+        Skin(Mesh,Original,0,[&](size_t I,Vec P,Vec,Vec){Before[I]=P;});
         int Changed[2]{};
         assert(Hull.P.size()==Rest.size());
         Skin(Mesh,Bones,0,[&](size_t I,Vec P,Vec N,Vec T)
         {
             const auto& V=Rest[I];
-            const auto Raw=Bone(Original,V).Point(V.P).UE(100);
+            const auto Raw=Before[I];
             if (Hold) Hold->Apply(V,P,&N,&T);
             if ((P+Raw*(-1)).Size2()>1.e-6f) ++Changed[V.P.X<0];
             assert(Hull.P[I]==Vector(P) && S.Dynamic[0].N[I]==Vector(N));
@@ -262,6 +266,44 @@ void RimDrive(const TSharedPtr<FHeroData>& Data,bool Utug)
     }
     std::fprintf(stderr,"brake_drive utug=%d common_30_60_120=%d eye_mm=%.8f\n",Utug,Braking,10.*std::sqrt(EyeDelta2));
     assert(EyeDelta2<1.e-6);
+    // Tab между подшагами. Старая рука ещё у рычага, у нового водителя
+    // уже на первом кадре свой хват. Следующий тик не должен дёрнуть кисти.
+    for (int Variant:{Torp,Lanos}) for (float Input:{-.74f/.62f,-.47f,.47f,.74f/.62f})
+    {
+        Car.Variant=Variant;
+        UPosadkaHero Next;
+        Seat(Next);
+        PosadkaTransfer::Feed Feed;
+        const float Column=3.2f*.62f*Input;
+        PosadkaFace::Cue Old;
+        if (Variant==Torp) Old.DriverBrake=1.f;
+        Feed.Step(Column,Utug,Old.DriverBrake);
+        Next.Drive(0,Input,&Old,&Feed.Current);
+        const auto Prior=Feed.Current;
+        Feed.Batch(nullptr,0,Utug,0.f);
+        assert(Feed.Current==Prior && Feed.LastBrake==Old.DriverBrake);
+        assert(Next.RebuildAvatar(Utug));
+        assert(Next.Pose->LastHands==Prior); // смена одежды не меняет хват
+
+        PosadkaTransfer::Frame Expected(Column,!Utug);
+        for (auto& Hand:Expected.Hands) Hand.Slide=0;
+        assert(Expected!=Prior && Next.RebuildAvatar(!Utug));
+        const auto& Pose=*Next.Pose;
+        assert(Pose.LastHands==Expected && Pose.LastColumn==Column && Pose.LastBrake==0);
+        const auto& BodyMesh=Next.Main.Parts[Body];
+        const auto Initial=BodyMesh.P;
+        const int Sent=BodyMesh.Updates;
+        for (int N:{0,0,1,4})
+        {
+            const float Fixed[4]={Column,Column,Column,Column};
+            Feed.Batch(N ? Fixed:nullptr,N,!Utug,0.f);
+            assert(Feed.Partner==!Utug && !Feed.Single && !Feed.Returning && Feed.LastBrake==0);
+            assert(Feed.Last==Column && Feed.Current==Expected);
+            Next.Drive(N/120.f,Input,nullptr,&Feed.Current);
+            assert(Pose.LastHands==Expected && BodyMesh.P==Initial && BodyMesh.Updates==Sent);
+        }
+    }
+    Car.Variant=Torp;
     // Колонка уже замерла, рука ещё заканчивает замыкание пальцев.
     PosadkaTransfer::Feed Stop;
     constexpr float Park=.36f;
