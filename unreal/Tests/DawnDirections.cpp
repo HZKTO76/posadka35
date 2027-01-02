@@ -1,6 +1,7 @@
 // bash Tests/DawnDirections.sh Saved/DawnDirections
 // Исполняем DawnDirection, TickDawn, CanPassKey и проекцию маркера DrawMap.
 // Здесь проверяем команды рисования. Шрифт и работу Canvas проверяют в UE.
+#include "PosadkaEarlyChoice.h"
 #include "PosadkaDawnRoad.h"
 #include "PosadkaReelRoad.h"
 #include "PosadkaFundGuide.h"
@@ -81,7 +82,7 @@ struct Vehicle
     const Vehicle& TyreState() const{return *this;}
     bool IsParked() const{return Parked;}
 };
-enum class EKeys {None,One,Two,Three,E,I,BackSpace,R,Tab,M,F,F6,PageDown,G};
+enum class EKeys {None,One,Two,Three,E,I,BackSpace,R,Tab,M,F,F6,PageDown,G,Enter};
 using FKey=EKeys;
 struct Controller
 {
@@ -272,7 +273,7 @@ struct APosadkaMode
     bool UpdateStarlet(){return true;}
     void StopStarlet(){Motel={};}
 };
-#include "DawnJourney.inl"
+#include "LiveDawnDrive.inl"
 
 struct APosadkaHud
 {
