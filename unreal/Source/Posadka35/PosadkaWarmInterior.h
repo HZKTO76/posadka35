@@ -23,13 +23,18 @@ inline PosadkaStory::Handset::Mesh WatchInterior()
     const auto Back=[&](double Y,double Z)
     {
         const double Wing=Bell((std::abs(Y)-20.)/4.4);
-        return -6.85-.234*Z+.4*Bell((Z-64.)/8.)+1.17*Bell((Z-38.)/8.)-1.55*Bell((Z-57.5)/8.)+
+        // Кардиган свободнее смокинга у пояса. Ткань уходит в стык
+        // подушек, между лопатками идёт неглубокая центральная утяжка.
+        const double Belt=2.45*Bell((Z-23.)/8.)+1.87*Bell((Z-36.)/9.);
+        const double Channel=.55*Bell(Y/5.)*Bell((Z-64.)/9.);
+        return -6.85-.234*Z-Belt-Channel+.4*Bell((Z-64.)/8.)+
+               1.17*Bell((Z-38.)/8.)-1.55*Bell((Z-57.5)/8.)+
                Wing*(1.53+3.36*Bell((Z-37.)/13.));
     };
     const auto Seat=[&](double X,double Y)
     {
         const double Front=std::max(0.,X);
-        return 13.36+.16*Front+.014*Front*Front+.014*std::min(X,0.)*std::min(X,0.)+
+        return 13.36+.091*Bell((Front-4.6)/1.9)+.16*Front+.014*Front*Front+.014*std::min(X,0.)*std::min(X,0.)+
             1.05*(1.-Bell(Y/9.))+3.1*Bell((std::abs(Y)-20.5)/4.)-4.9*Bell((X-31.)/5.5);
     };
     // Скруглённый край уходит под кант без ступеньки в нормалях.
@@ -99,7 +104,7 @@ inline PosadkaStory::Handset::Mesh WatchInterior()
         }
         // Каркас с наклоном спинки. Ось шарнира на уровне подушки.
         const auto Base=M.Vertices.size();
-        Plaque(M,{-10.5,Y,48.},47.,64.,8.,4.7,Vinyl,10,Axis::Back);
+        Plaque(M,{-10.5,Y,48.},47.,64.,5.4,4.7,Vinyl,10,Axis::Back);
         for (auto K=Base;K<M.Vertices.size();++K)
         {
             auto& V=M.Vertices[K];

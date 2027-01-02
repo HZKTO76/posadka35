@@ -2,6 +2,7 @@
 // Единицы сеток — см. Рулевой обод и пальцы отдельно проверяет WarmRim.
 #include "PosadkaWarmInterior.h"
 #include "PosadkaWarmStage.h"
+#include "WarmSuit.h"
 #define P35_HALT_PAPER_LIBRARY
 #include "HaltPaperHands.cpp"
 
@@ -9,13 +10,17 @@ namespace W=PosadkaWarm;
 namespace R=PosadkaRig;
 int main(int argc,char** argv)
 {
-    assert(argc==3 || (argc==4 && std::string_view(argv[3])=="--measure"));
+    const bool Measure=argc>3 && std::string_view(argv[argc-1])=="--measure";
+    const int Count=argc-int(Measure);
+    assert(Count==3 || Count==5);
     PosadkaGait::Library G;
     R::Model Pilot;
     Read(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Read(Pilot,std::filesystem::path(argv[2])/"runtime/utug.rig");
+    assert(PosadkaUtug::IsWitness(Pilot));
+    const int Outfit=Count==5 ? WarmSuit(Pilot,argv[3],argv[4]):0;
     const auto M=W::Props::WatchInterior();
-    Tree Set[4],Actor[6];
+    Tree Set[5],Actor[6];
     // Подушка с полом, спинка, дверь и подголовник. Остальную отделку кладём
     // в ближайшую группу, чтобы учесть и грани на стыке зон.
     for (auto& S:Set)
@@ -24,8 +29,8 @@ int main(int argc,char** argv)
     {
         std::array<int,3> F{int(M.Indices[I]),int(M.Indices[I+1]),int(M.Indices[I+2])};
         const Vec P=(Set[0].Points[F[0]]+Set[0].Points[F[1]]+Set[0].Points[F[2]])*(1.f/3.f);
-        if (P.X>20 && std::abs(P.Y)<22 && P.Z>40 && P.Z<87) continue;
-        const int K=P.Y< -28 ? 2:P.Z>82 ? 3:P.Z<28 && P.X> -14 ? 0:1;
+        const bool Wheel=P.X>20 && std::abs(P.Y)<22 && P.Z>40 && P.Z<87;
+        const int K=Wheel ? 4:P.Y< -28 ? 2:P.Z>82 ? 3:P.Z<28 && P.X> -14 ? 0:1;
         Set[K].Faces.push_back(F);
     }
     for (auto& S:Set) if (!S.Faces.empty()) S.Refit();
@@ -50,7 +55,7 @@ int main(int argc,char** argv)
     auto Mask=Pilot.Parts[R::Face];
     PosadkaFace::Patch Cheeks;
     Cheeks.Prepare(Mask,true);
-    std::puts("hz,tick,cushion_mm,back_mm,left_sleeve_mm,right_sleeve_mm,left_door_mm,legs_mm,head_mm,hair_mm");
+    std::puts("hz,tick,cushion_mm,back_mm,left_sleeve_mm,right_sleeve_mm,left_door_mm,legs_mm,head_mm,hair_mm,rim_mm");
     for (int Hz:{30,60,120})
     {
         W::Take V;
@@ -83,20 +88,22 @@ int main(int argc,char** argv)
             }
             for (int I:{1,2,3}) Actor[I].Points=Actor[0].Points;
             for (auto& A:Actor) A.Refit();
-            float Distance[6][4]{};
-            for (int I=0;I<6;++I) for (int J=0;J<4;++J)
+            float Distance[6][5]{},WheelGap=40.f;
+            for (int I=0;I<6;++I) for (int J=0;J<5;++J)
             {
                 Gap C;
-                C.D=16.f;
+                C.D=J==4 ? .01f*WheelGap*WheelGap:16.f;
                 if (!Set[J].Faces.empty()) Actor[I].Compare(Set[J],C);
                 Distance[I][J]=10.f*std::sqrt(C.D);
+                if (J==4) WheelGap=std::min(WheelGap,Distance[I][J]);
             }
-            std::printf("%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",Hz,Tick,
+            std::printf("%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",Hz,Tick,
                 Distance[0][0],Distance[0][1],Distance[1][1],Distance[2][1],Distance[1][2],
-                Distance[3][0],Distance[4][3],Distance[5][3]);
-            if (argc==4) continue;
-            for (auto& Row:Distance) for (float D:Row) assert(D>.5f);
-            assert(Distance[0][0]<3.f && Distance[0][1]<4.f);
+                Distance[3][0],Distance[4][3],Distance[5][3],WheelGap);
+            if (Measure) continue;
+            for (auto& Row:Distance) for (int J=0;J<4;++J) assert(Row[J]>.5f);
+            assert(WheelGap>.1f && WheelGap<.6f);
+            assert(Distance[0][0]<3.f && Distance[0][1]<(Outfit ? 7.f:4.f));
         }
     }
 }
