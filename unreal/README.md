@@ -146,6 +146,8 @@
 
 [Голоса Царёва, Утюга и команды](Docs/Handoff/VoiceCheck.md) · [На спор с тремя дублями, 484 КБ](Docs/Handoff/VoiceCheck/OnTheBet.mp4) · [Продолжение записи для Клода](Docs/Handoff/ClaudeVoicePrompt.txt).
 
+[Отель, съёмка клипа и концерт №60–63](Docs/Handoff/HotelTrip.md) · [Два стука, 7,2 с в Blender с игровым звуком](Docs/Handoff/HotelTrip/support.mp4) · [Путь от кофейни до №64](Docs/Handoff/HotelTrip/hotel-trip.csv)
+
 [Банк, №55–59 и пробный запуск с №55](Docs/Handoff/BankTrip.md) · [8 секунд со сторожем, Blender с игровым звуком](Docs/Handoff/BankTrip/help.mp4)
 
 [От верстака до банка, №52–54](Docs/Handoff/AdvanceTrip.md) · [Залог инструмента, Blender со звуком](Docs/Handoff/AdvanceTrip/pawn.mp4) · [1 047 сверок журнала](Docs/Handoff/AdvanceTrip/advance-trip.csv)
@@ -394,7 +396,7 @@
 .\BuildWindows.ps1
 ```
 
-Скрипт вызывает `Prepare.ps1 -ForPackage -Smoke`, затем RunUAT BuildCookRun для Win64 Development с контейнерами Pak и IoStore. До запуска скрипт читает заголовки обоих файлов `Posadka35.exe` и проверяет формат PE32+ для x64, признак исполняемого файла, [границы секций и точку входа](Docs/Handoff/Win64Sections.md). Затем он дважды запускает внутренний клиент из `Posadka35/Binaries/Win64` с ключом `-PosadkaPackage`. Первый запуск [проверяет 653 записи и сцену Каспера](Docs/Handoff/MountedStory.md) через игровые контейнеры и пишет `Saved/Logs/Posadka-Win64-*.log`. Второй [проверяет старт кампании и шесть планов пролога](Docs/Handoff/ChapterStart.md), затем [семь планов записи в гараже](Docs/Handoff/TwoMics.md), передачу наушников в студии, залог у верстака и [подъём сторожа в банке](Docs/Handoff/BankTrip.md) без доступа к журналу игрока и пишет `Saved/Logs/Posadka-Chapters-*.log`. В обычной игре обхода каталога озвучки нет. Нужны видеокарта с DX12 и место для сборки и кэша шейдеров. Это сценарий для локальной сборки, запуск с настоящим UE 5.6 на Windows ещё не подтверждён.
+Скрипт вызывает `Prepare.ps1 -ForPackage -Smoke`, затем RunUAT BuildCookRun для Win64 Development с контейнерами Pak и IoStore. До запуска скрипт читает заголовки обоих файлов `Posadka35.exe` и проверяет формат PE32+ для x64, признак исполняемого файла, [границы секций и точку входа](Docs/Handoff/Win64Sections.md). Затем он дважды запускает внутренний клиент из `Posadka35/Binaries/Win64` с ключом `-PosadkaPackage`. Первый запуск [проверяет 653 записи и сцену Каспера](Docs/Handoff/MountedStory.md) через игровые контейнеры и пишет `Saved/Logs/Posadka-Win64-*.log`. Второй [проверяет старт кампании и шесть планов пролога](Docs/Handoff/ChapterStart.md), затем [семь планов записи в гараже](Docs/Handoff/TwoMics.md), передачу наушников в студии, залог у верстака, [подъём сторожа в банке](Docs/Handoff/BankTrip.md) и [два стука в отеле](Docs/Handoff/HotelTrip.md) без доступа к журналу игрока и пишет `Saved/Logs/Posadka-Chapters-*.log`. В обычной игре обхода каталога озвучки нет. Нужны видеокарта с DX12 и место для сборки и кэша шейдеров. Это сценарий для локальной сборки, запуск с настоящим UE 5.6 на Windows ещё не подтверждён.
 
 Ключи `-Engine` и `-Output` позволяют указать каталог движка и корневую папку для результатов. Каждый запуск создаёт отдельный каталог в `Saved/WindowsBuilds` или по пути из `-Output`. Для игры запустите `Windows/Posadka35.exe`. При переносе копируйте всю папку `Windows`.
 
