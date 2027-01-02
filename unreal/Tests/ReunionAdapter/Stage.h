@@ -1,6 +1,7 @@
 #pragma once
 #include "PosadkaPastime.h"
 #include "PosadkaExpression.h"
+#include "PosadkaShotRelease.h"
 #include "PosadkaDuoPose.h"
 #include "PosadkaPlant.h"
 #include "PosadkaWalkTalk.h"
@@ -79,7 +80,7 @@ bool World::LineTraceTestByChannel(FVector A,FVector B,int Channel,const FCollis
     return Hidden;
 }
 bool IsValid(Actor* A){return A && A->Alive;}
-// The three UPosadkaHero methods come directly from PosadkaHero.cpp.
+// The four UPosadkaHero methods come directly from PosadkaHero.cpp.
 // Only state storage and the rendering boundary are stand-ins.
 struct UPosadkaHero
 {
@@ -89,11 +90,12 @@ struct UPosadkaHero
         bool bActing=false,bFirst=false,bSeated=false,bFreed=false;
         float Latch=-1.f;
         float Weight=0,MomentTime=0,TalkTime=-1,TalkYaw=0,TalkPitch=0;
-        float Seconds=0,FloorGapCm=0;
+        float Seconds=0,FloorGapCm=0,LastVertical=0;
         PosadkaLocomotion::State Walk;
         PosadkaLocomotion::Feet Soles;
         PosadkaDuoPose::State Duo;
         PosadkaFace::Cue Line;
+        PosadkaActing::Release Exit;
     } Current,*Pose=&Current;
     bool bPartner=false,Seen=false;
     bool Ready() const{return true;}
@@ -101,6 +103,7 @@ struct UPosadkaHero
     void SetVisibility(bool Show,bool){Seen=Show;}
     void UpdatePose(float,float,bool){}
     void PerformMoment(int,bool,float,const PosadkaReunion::Moment*);
+    void ShowForShot();
     void LookAtPartner(float,float,float);
     PosadkaLocomotion::Root FootOrigin()const{return {};}
     void Advance(float,float,bool,const FVector&,float,float LatchTime=-1.f,bool bFreed=false);

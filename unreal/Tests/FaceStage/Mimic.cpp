@@ -10,6 +10,7 @@
 #include "PosadkaTwoYearsPose.h"
 #include "PosadkaTermsPose.h"
 #include "PosadkaDitchPose.h"
+#include "PosadkaShotRelease.h"
 #include "PosadkaWardPose.h"
 #include "PosadkaWestStage.h"
 #include "PosadkaBulletinStage.h"
@@ -105,11 +106,11 @@ public:
     struct Section{TArray<FVector> P;int Updates=0;UMaterialInterface* Material=nullptr;};
     Section Parts[6];
     int Count=0;
-    FVector Forward{};
+    FVector Forward{},Up{},Origin{};
     void SetVisibility(bool Show){assert(Show);}
     bool IsRegistered()const{return true;}
     int GetNumSections()const{return Count;}
-    void SetRelativeLocationAndRotation(FVector,FRotationMatrix R){Forward=R.X;}
+    void SetRelativeLocationAndRotation(FVector P,FRotationMatrix R){Forward=R.X;Up=R.Z;Origin=P;}
     void SetMaterial(int I,UMaterialInterface* M){Parts[I].Material=M;}
     UMaterialInterface* GetMaterial(int I)const{return Parts[I].Material;}
     void ClearAllMeshSections(){*this={};}
@@ -184,6 +185,8 @@ struct UPosadkaHero
     PosadkaLocomotion::Root FootOrigin()const;
     PosadkaLocomotion::Floor GroundAt(float,float)const;
     void Advance(float,float,bool,const FVector&,float,float,bool);
+    void ShowForShot();
+    void SetVisibility(bool V,bool){Visible=V;}
     void PerformMoment(int,bool,float,const PosadkaReunion::Moment*);
     void LookAtPartner(float,float,float);
     int TakeOutfit=INDEX_NONE;
@@ -212,6 +215,7 @@ struct UPosadkaHero
 };
 #include "Hero.inl"
 #include "Walking.inl"
+#include "Release.inl"
 
 std::vector<uint8_t> Read(const char* Name)
 {
@@ -445,6 +449,32 @@ int main(int argc,char** argv)
         assert(PosadkaOral::Fit(*M,U));
         Data->Actors[U]={M};
     }
+    if (const char* Mode=std::getenv("P35_RELEASE_MESH"))
+    {
+        if (std::strcmp(Mode,"rhythm")==0) Release(Data,true,30,1.48f,4,true);
+        else Release(Data,false,30,1.90f,-1,true);
+        return 0;
+    }
+    if (std::getenv("P35_RELEASE_CSV"))
+    {
+        for (int Hz:{30,60,120})
+        {
+            for (float T:{.89f,1.90f,2.08f,2.80f,3.34f,4.f}) Release(Data,false,Hz,T,-1);
+            Release(Data,false,Hz,2.80f,-1,false,true,false);
+            for (bool U:{false,true})
+            {
+                Release(Data,U,Hz,1.48f,4);
+                for (int Beat:{0,1,2,3,5}) Release(Data,U,Hz,1.25f,Beat);
+                for (int Beat=0;Beat<=5;++Beat) Release(Data,U,Hz,4.25f,Beat,false,false);
+                for (int Beat:{2,4,5}) Release(Data,U,Hz,1.48f,Beat,false,true,true,true);
+                Release(Data,U,Hz,4.88f,1);
+            }
+        }
+        return 0;
+    }
+#if !defined(P35_BEFORE_RELEASE) && !defined(P35_BEFORE_MOMENT)
+    for (int Hz:{30,60,120}) for (bool U:{false,true}) Reveal(Data,U,Hz);
+#endif
     std::puts("actor,face_vertices,brow_vertices,teeth_vertices,face_updates,brow_updates,teeth_updates");
     for (bool U:{false,true}) Check(Data,U);
     for (bool U:{false,true}) for (int Hz:{30,60,120}) Walking(Data,U,Hz);
