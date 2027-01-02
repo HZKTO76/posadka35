@@ -227,8 +227,12 @@ static void CheckSill()
         Pair P(PosadkaLineup::Torp,true);
         auto& Mode=P.Mode;
         PanelComponent Panels[2];
-        P.First.Rotation.Yaw=P.Second.Rotation.Yaw=0.;
-        P.First.Position.X=P.Second.Position.X=8.;
+        // Begin at the real exit marks. An idealised hard-coded pair of
+        // locations can hide an unreachable animation after a cabin change.
+        P.First.Rotation.Yaw=P.Second.Rotation.Yaw=P.Car.GetActorRotation().Yaw;
+        assert(APosadkaWalker::PlanExit(&P.Car,false,P.First.Position,nullptr));
+        assert(APosadkaWalker::PlanExit(&P.Car,true,P.Second.Position,&P.First.Position));
+        assert(P.First.Position.Y<0. && P.Second.Position.Y>0.);
         for (int I=0;I<2;++I) P.Car.Skin[8+I]=Panels+I;
         if (Case==1) Mode.Companion=nullptr;
         if (Case==2) Mode.World.LeftWall=135.;
