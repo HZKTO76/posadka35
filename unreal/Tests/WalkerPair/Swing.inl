@@ -1,10 +1,5 @@
-// Simulate only spawning, exit search and world queries. The production
-// mode methods own the clocks, body-local poses and the possession calls.
-bool APosadkaWalker::PlanExit(APosadkaCar*,bool Other,FVector& P)
-{
-    P={8.,Other ? 148.5:-148.5,91.};
-    return true;
-}
+// Real exit search and possession requests. Only the services and actor spawn
+// are simulated here.
 static Pair* ExitPair=nullptr;
 APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car,APlayerController* PC,APosadkaWalker** Second,bool)
 {
@@ -94,6 +89,46 @@ static void CheckDoorSwing()
             const int Before=M.World.Volumes;
             Tick(false);
             assert(M.World.Volumes==Before);
+            ++runs;
+        }
+        for (int Wall=0;Wall<2;++Wall)
+        {
+            Pair P;
+            PanelComponent Door[4];
+            for (int I=0;I<4;++I) P.Car.Skin[8+I]=Door+I;
+            auto& W=P.Car.Outside;
+            if (Wall) W.LeftWall=123.;
+            else W.RightWall=123.;
+            // Both actors must use the free side. The second capsule
+            // belongs at the rear, even before the first one spawns.
+            const unsigned Front=Wall ? 2u:1u;
+            assert(P.Mode.DoorTargets(true,false)==Front);
+            assert(P.Mode.DoorTargets(true,true)==(Front|(Front<<2)));
+            auto& M=P.Mode;
+            M.World.LeftWall=W.LeftWall;
+            M.World.RightWall=W.RightWall;
+            M.Walker=M.Companion=nullptr;
+            P.PC.Possess(&P.Car);
+            P.PC.SetViewTarget(&P.Car);
+            P.PC.Keys=0;
+            P.Car.SetParked(false);
+            for (int I=0;I<2*Hz/5;++I)
+            {
+                const auto Prev=M.Boarding;
+                M.Boarding={};
+                M.TickDoorExit(Dt,Prev,!I,true);
+                M.UpdateDoorPanels(Dt);
+            }
+            assert(std::abs(Door[Wall].Pose.Turn.Yaw)>14.);
+            assert(std::abs(Door[Wall+2].Pose.Turn.Yaw)>20.);
+            assert(!Door[1-Wall].Changes && !Door[3-Wall].Changes);
+            M.ResetDoorPanels();
+            assert(!Door[Wall].Pose.Turn.Yaw && !Door[Wall+2].Pose.Turn.Yaw);
+            W.LeftWall=W.RightWall=123.;
+            assert(!P.Mode.DoorTargets(true,true));
+            W.LeftWall=W.RightWall=1000.;
+            W.Floor=false;
+            assert(!P.Mode.DoorTargets(true,true));
             ++runs;
         }
         for (int Case=0;Case<5;++Case)

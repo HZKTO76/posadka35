@@ -25,13 +25,15 @@ static Hinge TorpAxis(int I)
 unsigned APosadkaMode::DoorTargets(bool FromSeat,bool Both) const
 {
     if (!IsValid(Car) || Car->VersionIndex()!=PosadkaLineup::Torp) return 0;
+    FVector First;
     unsigned Mask=0;
     for (int I=0;I<(Both ? 2:1);++I)
     {
         FVector At;
         if (FromSeat)
         {
-            if (!APosadkaWalker::PlanExit(Car,I!=0,At)) continue;
+            if (!APosadkaWalker::PlanExit(Car,I!=0,At,I ? &First:nullptr)) break;
+            if (!I) First=At;
         }
         else
         {

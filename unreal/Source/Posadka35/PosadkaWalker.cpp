@@ -53,7 +53,8 @@ static bool WithinReach(double X, double Y, double Z, int Model=0)
     return FMath::Abs(Z - HalfHeight) < 60. && DX*DX + DY*DY <= 130.*130.;
 }
 
-static bool FindExit(const APosadkaCar& Car, const FRotator& Facing, FVector& Out,bool bRightFirst=false)
+static bool FindExit(const APosadkaCar& Car, const FRotator& Facing, FVector& Out,bool bRightFirst=false,
+                     const FVector* Reserved=nullptr)
 {
     UWorld* World = Car.GetWorld();
     const FVector Origin = Car.GetActorLocation();
@@ -77,6 +78,10 @@ static bool FindExit(const APosadkaCar& Car, const FRotator& Facing, FVector& Ou
             if (Hit.bStartPenetrating || Hit.ImpactNormal.Z < .75 ||
                 FMath::Abs(Hit.Location.Z - Base.Z - HalfHeight) > 40.) continue;
             const FVector Candidate = Hit.Location + FVector(0,0,2);
+            // The driver has not spawned during the door preview. Reserve
+            // the same footprint that the second search sees after Leave.
+            if (Reserved && FMath::Square(Candidate.X-Reserved->X)+FMath::Square(Candidate.Y-Reserved->Y)
+                < FMath::Square(2.*Radius)) continue;
             const FVector Local=Pose.InverseTransformPosition(Candidate);
             if (FMath::Abs(Local.Y)<=Cabin.Parked.Y+Span ||
                 !WithinReach(Local.X,Local.Y,Local.Z,Car.VersionIndex())) continue;
@@ -180,9 +185,9 @@ void APosadkaWalker::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
     else if (Hero->IsVisible()) Hero->SetVisibility(false,true);
 }
 
-bool APosadkaWalker::PlanExit(APosadkaCar* Car,bool Passenger,FVector& Location)
+bool APosadkaWalker::PlanExit(APosadkaCar* Car,bool Passenger,FVector& Location,const FVector* Reserved)
 {
-    return IsValid(Car) && PosadkaWalk::FindExit(*Car,FRotator(0,Car->GetActorRotation().Yaw,0),Location,Passenger);
+    return IsValid(Car) && PosadkaWalk::FindExit(*Car,FRotator(0,Car->GetActorRotation().Yaw,0),Location,Passenger,Reserved);
 }
 
 APosadkaWalker* APosadkaWalker::Leave(APosadkaCar* Car, APlayerController* PC, APosadkaWalker** Passenger,bool bUtug)

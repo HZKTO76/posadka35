@@ -40,6 +40,7 @@ struct FVector;
 struct FRotator { double Pitch=0,Yaw=0,Roll=0; FVector Vector() const; FVector RotateVector(FVector v) const; FRotator Quaternion() const {return *this;} };
 struct FVector
 {
+    static const FVector UpVector;
     double X=0,Y=0,Z=0;
     FVector operator-(FVector v) const {return {X-v.X,Y-v.Y,Z-v.Z};}
     FVector operator+(FVector v) const {return {X+v.X,Y+v.Y,Z+v.Z};}
@@ -54,6 +55,7 @@ struct FVector
     }
     static double DistSquared(FVector a,FVector b){return (a-b).SizeSquared();}
 };
+inline const FVector FVector::UpVector={0,0,1};
 inline FVector FRotator::RotateVector(FVector v) const
 {
     assert(Pitch==0 && Roll==0);
@@ -71,14 +73,21 @@ struct FTransform
     FVector Origin;
     FRotator Turn{};
     FVector TransformVectorNoScale(FVector P) const {return Turn.RotateVector(P);}
+    FVector InverseTransformVectorNoScale(FVector P) const {return P;}
     FRotator GetRotation() const {return Turn;}
     FVector TransformPosition(FVector v) const {return Origin+Turn.RotateVector(v);}
     FVector InverseTransformPosition(FVector v) const {return v-Origin;} // cars at yaw zero
 };
-struct FHitResult {bool bStartPenetrating=false; FVector ImpactNormal{0,0,1},ImpactPoint{}; float Time=1.f;};
+struct FHitResult {bool bStartPenetrating=false; FVector ImpactNormal{0,0,1},ImpactPoint{}; float Time=1.f; FVector Location{};};
 struct FQuat {static constexpr int Identity=0;};
 enum ECollisionChannel {ECC_Pawn,ECC_Visibility,ECC_Camera};
-struct FCollisionShape {static FVector MakeBox(FVector V){return V;} static float MakeSphere(float radius){return radius;}};
+struct FCollisionShape
+{
+    float Radius,Height;
+    static FCollisionShape MakeCapsule(float R,float H){return {R,H};}
+    static FVector MakeBox(FVector V){return V;}
+    static float MakeSphere(float radius){return radius;}
+};
 struct Object {bool Alive=true;};
 bool IsValid(const Object* o){return o && o->Alive;}
 struct FCollisionQueryParams
@@ -91,9 +100,22 @@ struct FCollisionQueryParams
 
 struct UWorld
 {
-    bool Floor=true,Wall=false;
+    bool Floor=true,Wall=false,ExitSearch=false;
     double LeftWall=1000.,RightWall=1000.;
     int Volumes=0;
+    bool SweepSingleByChannel(FHitResult& Hit,FVector From,FVector To,int,ECollisionChannel C,
+                              FCollisionShape Shape,const FCollisionQueryParams& Params) const
+    {
+        assert(C==ECC_Pawn && Shape.Radius==33.f && Shape.Height==89.f && Params.Self && !Params.Ignore);
+        Hit.Location={From.X,From.Y,Shape.Height};
+        return Floor && From.Z>=Shape.Height && To.Z<=Shape.Height;
+    }
+    bool OverlapBlockingTestByChannel(FVector P,int,ECollisionChannel C,FCollisionShape Shape,
+                                      const FCollisionQueryParams& Params) const
+    {
+        assert(C==ECC_Pawn && Params.Self && !Params.Ignore);
+        return P.Y-Shape.Radius<=-LeftWall || P.Y+Shape.Radius>=RightWall;
+    }
     bool OverlapBlockingTestByChannel(FVector P,FRotator R,ECollisionChannel C,FVector H,
                                       const FCollisionQueryParams& Params)
     {
@@ -128,10 +150,10 @@ struct UWorld
         Hit.Time=CameraLimit;
         return CameraLimit<1.f;
     }
-    bool SweepTestByChannel(FVector,FVector,int,ECollisionChannel,float radius,
+    bool SweepTestByChannel(FVector,FVector,int,ECollisionChannel channel,float radius,
                             const FCollisionQueryParams& query) const
     {
-        assert(query.Self && query.Ignore && radius==33.f);
+        assert(channel==ECC_Pawn && query.Self && (ExitSearch ? !query.Ignore : bool(query.Ignore)) && radius==33.f);
         return Wall;
     }
 };
@@ -199,6 +221,8 @@ public:
     PanelComponent* Skin[13]{};
     bool Damaged=false;
     bool IsDamaged() const {return Damaged;}
+    mutable UWorld Outside;
+    UWorld* GetWorld() const {Outside.ExitSearch=true;return &Outside;}
     int Exits=0;
     bool Refuse=false;
     struct Leaves
