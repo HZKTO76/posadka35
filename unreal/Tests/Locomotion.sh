@@ -9,7 +9,7 @@ read -ra flags <<< "${FLAGS:--O2}"
 for file in "$data/runtime/hero.gait" "$data/runtime/hero.rig" "$utug/runtime/utug.rig"; do
     if [[ ! -s "$file" ]]; then echo "Missing $file" >&2; exit 2; fi
 done
-for test in Gait Hero Footing Locomotion AxisBlend Feet TurnStep PivotPaths RunTurns CrouchBlend TrolleyStep LandingStride FeetClip; do
+for test in Gait Hero Footing Locomotion AxisBlend Feet TurnStep PivotPaths StepEdge RunTurns CrouchBlend TrolleyStep LandingStride FeetClip; do
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -Wshadow -pedantic "${flags[@]}" -UNDEBUG \
         -I Source/Posadka35 "Tests/$test.cpp" -o "$out/$test"
     args=("$data" "$utug")

@@ -231,6 +231,9 @@ void MomentFeet(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,int Beat)
         {
             assert(!S.Walk.Cut);
             Turn.Read(Actor,I-Frames+1,Hz);
+#ifdef P35_CURB_VIEW
+#include "CurbView.inl"
+#endif
         }
         if (I>=Frames && Reverse) continue;
         const double Now=Rise();
@@ -275,7 +278,11 @@ void MomentFeet(const TSharedPtr<FHeroData>& Data,bool Partner,int Hz,int Beat)
         // в исходной походке. Отдельно ограничиваем отрыв обеих подошв.
         assert(Turn.Loaded>=Frames/2 && Turn.Slip<420.);
         assert(Turn.KneeSpeed<470. && Turn.FirstRise*Hz<75.);
-        assert(Turn.Deep<6. && Turn.High<1.);
+#ifdef P35_CURB_BASELINE
+        assert(Turn.Deep>4. && Turn.Deep<6.);
+#else
+        assert(Turn.Deep<.10 && Turn.High<.75);
+#endif
 #endif
     }
     const int Calls=W.Calls-Probes;

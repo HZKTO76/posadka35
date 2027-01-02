@@ -46,7 +46,8 @@ class Feet
         Vec Normal{0,1,0};
         bool Held=false;
         Vec Fixed{}; // цель ограничителя до инерции свободной ноги
-        float SwingZ=0;
+        float SwingZ=0,LastLift=0;
+        float Lip=0,RestLift=0; // перепад под краем ботинка и его часть в стойке
         float Gap=1.f;
         float Allowance=0; // запас смещения внутрь на текущей опоре, м
     } Pair[2];
@@ -56,6 +57,88 @@ class Feet
     int SupportSide=0;
     bool Moving=false;
     static constexpr float Rad=.01745329252f;
+
+    // После старта поперёк бордюра пятка может попасть на верхнюю
+    // площадку раньше лодыжки. В стойке оцениваем край между двумя
+    // пробами. Первые шаги уточняют, осталась ли площадка под ногой.
+    struct Curb
+    {
+        Vec Side{},Normal{};
+        double X=0,Y=0,Z=0;
+        static constexpr float Duration=.44f;
+        float Half=0,Life=0;
+
+        struct Patch
+        {
+            Vec Axis{},N{};
+            float Offset=0,Top=0,Weight=0,Foot[2]{};
+            float Plane(Vec P,float Base,int I) const
+            {
+                if (Weight==0.f) return Base;
+                const float D=P.Dot(Axis)+Offset;
+                const float Raised=Top-P.X*N.X-P.Z*N.Z;
+                // Четыре миллиметра перехода под краем подошвы.
+                return Base+std::max(0.f,Raised-Base)*Weight*Foot[I]*Smooth((D+.004f)/.004f);
+            }
+        };
+        Patch Read(const State& S,const Vec* Goal,const Floor* F,bool Travel,float Gap)
+        {
+            // На короткой остановке у кромки сохраняем затухание.
+            // Новый образец берём только после полной остановки.
+            if (S.Air>0.f || S.Current==Mode::Pivot) {Life=0;return {};}
+            if (Life<=0.f && Travel) return {};
+            const float Angle=float(S.At.Yaw)*Rad;
+            // Если остановились посреди первого шага, новая ось плеч
+            // уже поперёк исходной кромки. Храним её направление, пока
+            // пробы подтверждают разные уровни под ногами.
+            const bool Straddle=std::abs(F[0].Height-F[1].Height)>.035f;
+            const bool Keep=Life>0.f && Life<Duration && Straddle;
+            if (!Travel && S.Current==Mode::Rest && !Keep)
+            {
+                Life=0;
+                const Vec D{Goal[0].X-Goal[1].X,0,Goal[0].Z-Goal[1].Z};
+                const float Rise=F[0].Height-F[1].Height;
+                const int H=Rise<0;
+                if (std::abs(Rise)>.185f || D.X<.14f || std::abs(D.Z)>.6f*D.X || std::abs(Rise)<.04f) return {};
+                // На общем склоне высоты различны, но нормали объясняют перепад.
+                for (int I:{0,1}) if (std::abs(Rise+D.Dot(F[I].Normal)/F[I].Normal.Y)<.035f) return {};
+                const Vec P=Rotate(Goal[H],Angle);
+                Side=Rotate({H ? -1.f:1.f,0,0},Angle);
+                Normal=Rotate(F[H].Normal,Angle);
+                X=S.At.X+100.*P.Z;
+                Y=S.At.Y-100.*P.X;
+                // Храним высоту в мире без текущего зазора капсулы.
+                Z=S.At.Z+100.*(F[H].Height-Gap);
+                Half=D.X*.5f; Life=Duration;
+                return {};
+            }
+            if (Travel) Life=std::max(0.f,Life-S.Dt);
+            if (Life==0.f) return {};
+            const Vec Base{float(S.At.Y-Y)*.01f,0,float(X-S.At.X)*.01f};
+            Patch Surface;
+            Surface.Axis=Rotate(Side,-Angle);
+            Surface.N=Rotate(Normal,-Angle)*(1.f/Normal.Y);
+            Surface.Top=float(Z-S.At.Z)*.01f+Base.Dot(Normal)/Normal.Y;
+            for(int I:{0,1})
+            {
+                const Vec P{Goal[I].X,0,Goal[I].Z};
+                const float D=P.Dot(Surface.Axis)-Base.Dot(Side);
+                // Когда пятка целиком покидает кромку, не удерживать вес по носку.
+                Surface.Foot[I]=Smooth((D+Half+.175f)/.083f);
+                const float Below=Surface.Top+Gap-P.Dot(Surface.N)-F[I].Height;
+                if (Below>.03f && D+Half>.03f) {Life=0; return {};}
+            }
+            Surface.Offset=-Base.Dot(Side)+Half;
+            // Вдоль бордюра следуем площадке ещё часть шага. Когда
+            // уходим поперёк, быстрее переходим к текущим пробам.
+            const float Distance=std::sqrt(Base.Size2());
+            const float Across=Smooth((std::abs(Surface.Offset)-.08f)/.18f);
+            const float Fade=.24f-.12f*Across;
+            const float Weight=Smooth((Life-.12f*Across)/Fade);
+            Surface.Weight=Weight*Smooth((.80f-.22f*Across-Distance)/.20f);
+            return Surface;
+        }
+    } Edge;
 
     static Axes Map(Axes A,const auto& Fn){return {Fn(A.X),Fn(A.Y),Fn(A.Z)};}
 
@@ -178,6 +261,8 @@ public:
         else if (Pivot!=std::floor(Pivot))
             Pivot=std::fmod(std::min(std::ceil(Pivot),Pivot+5.f*Dt),2.f);
 
+        Floor Surface[2];
+        bool ValidFloor=true;
         Vec Goal[2];
         float Planted[2],Inside[2],Raised[2],HeelLift[2];
         Axes Boot[2];
@@ -290,6 +375,11 @@ public:
             }
             Boot[I]=Map(Axes::Read(M),[&](Vec V){return Rotate(V,Heading);});
             Brake(S,I,BendStep,Width,A);
+            // При резкой остановке оставляем подъём с последнего шага
+            // и сводим его к новой опоре за время переноса веса.
+            if (Travel) P.LastLift=Lift;
+            else if (S.Current==Mode::Brake && StopTime<.16f)
+                Lift=P.LastLift+(Lift-P.LastLift)*Smooth(StopTime/.16f);
             Raised[I]=Lift;
             Goal[I]=A;
             // При повороте носок смотрит внутрь шага. Учитываем и пятку,
@@ -322,6 +412,8 @@ public:
             P.Gap=1.f;
             const Floor F=Sample(A);
             const bool Safe=F.Hit && std::abs(F.Height)<=.185f && F.Normal.Y>=.75f && F.Normal.Valid(1.01f);
+            if (Safe) Surface[I]=F;
+            else ValidFloor=false;
             const float Response=1.f-std::exp(-26.f*Dt);
             P.Height+=Response*((Safe ? F.Height:0.f)-P.Height);
             P.Normal=(P.Normal*(1.f-Response)+(Safe ? F.Normal:Vec{0,1,0})*Response).Unit();
@@ -332,7 +424,15 @@ public:
             {
                 return Tilt.X*D.X+Tilt.Y*D.Y+Tilt.Z*D.Z;
             });
-            A.Y+=Raised[I]+P.Height*Ground;
+            // При остановке у края не держим обе ноги на высоте
+            // верхней пятки. После переноса веса поднимаем только её.
+            if (Dt>0.f && (P.Lip>0.f || P.RestLift>0.f))
+            {
+                const float Target=Travel ? 0.f:P.Lip*Smooth((StopTime-.23f)/.16f);
+                P.RestLift+=(Target-P.RestLift)*Response;
+                if (P.RestLift<.000001f) P.RestLift=0.f;
+            }
+            A.Y+=Raised[I]+P.RestLift+P.Height*Ground;
             const Vec Hip=Get(B,0).Point({Ankle(I).X,.94f,0});
             const Vec D=Hip+A*(-1);
             // Сохраняем досягаемость и исходной, и смягчённой цели.
@@ -351,16 +451,20 @@ public:
         // Проверка уже деформированной сетки, включая перекат носка.
         // Если смена направления подняла обе ноги, вернуть опору нижней.
         // В беговом полёте разрешён положительный просвет.
-        float Low=1;
+        float Low=1,Clear[2]{1,1};
         const float Gap=.01f*std::clamp(GapCm,0.f,4.f);
+        if (!ValidFloor) Edge={};
+        const auto Patch=ValidFloor ? Edge.Read(S,Goal,Surface,Travel,Gap):Curb::Patch{};
         for (const auto& V:Rig.Parts[PosadkaRig::Body].Rest)
         {
             if (V.P.Y>.125f) continue;
             const int I=V.P.X<0;
             const Vec P=PosadkaRig::Bone(B,V).Point(V.P);
             const Vec N=Pair[I].Normal;
-            const float Plane=Pair[I].Height-Gap-
+            const float RawPlane=Pair[I].Height-Gap-
                 ((P.X-Goal[I].X)*N.X+(P.Z-Goal[I].Z)*N.Z)/N.Y;
+            if (Patch.Weight>0.f) Clear[I]=std::min(Clear[I],P.Y-RawPlane);
+            const float Plane=Patch.Plane(P,RawPlane,I);
             Pair[I].Gap=std::min(Pair[I].Gap,P.Y-Plane);
             Low=std::min(Low,P.Y-Plane);
         }
@@ -370,6 +474,7 @@ public:
         // до подъёма, чтобы сам подъём не снимал торможение на новом шаге.
         for (int I:{0,1})
         {
+            Pair[I].Lip=Patch.Weight>0.f ? std::clamp(Clear[I]-Pair[I].Gap,0.f,.075f):0.f;
             const float Raise=HeelLift[I]*Smooth((Pair[I].Gap-Low-.008f)/.016f);
             if (Raise>0.f)
             {
@@ -380,7 +485,7 @@ public:
         // Пока нижняя подошва принимает вес, выбираем остаток просвета
         // под ней. До реального отталкивания плавно отпускаем корпус.
         const float Pressure=Smooth((Strike-.04f)/.105f)*Smooth((.32f-Strike)/.125f);
-        const float Align=std::clamp(Low,-.04f,.05f)*(Low>0 ? 1.f-S.Run*(1.f-ShortRun*Pressure):1.f)*Contact;
+        const float Align=std::clamp(Low,-.04f-.03f*Patch.Weight,.05f)*(Low>0 ? 1.f-S.Run*(1.f-ShortRun*Pressure):1.f)*Contact;
         if (Low<.12f)
         {
             for (auto& P:Pair) P.Gap-=Align;
