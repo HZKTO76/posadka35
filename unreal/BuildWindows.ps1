@@ -8,9 +8,14 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($PackageOnly -and $ZipAfterSmoke) { throw 'Choose either -PackageOnly or -ZipAfterSmoke.' }
-if (-not $Engine) { $Engine = Join-Path $env:ProgramFiles 'Epic Games\UE_5.6' }
+if ([string]::IsNullOrWhiteSpace($Engine)) {
+    if ([string]::IsNullOrWhiteSpace($env:ProgramFiles)) {
+        throw 'Win64 packaging requires a Windows build host with Unreal Engine 5.6. Set UE_ROOT or pass -Engine for a custom installation.'
+    }
+    $Engine = Join-Path $env:ProgramFiles 'Epic Games\UE_5.6'
+}
 $UAT = Join-Path $Engine 'Engine/Build/BatchFiles/RunUAT.bat'
-if (-not (Test-Path -LiteralPath $UAT -PathType Leaf)) { throw "Missing file: $UAT" }
+if (-not (Test-Path -LiteralPath $UAT -PathType Leaf)) { throw "Missing file: $UAT. Set UE_ROOT or pass -Engine pointing at the Unreal Engine 5.6 installation." }
 $Project = Join-Path $PSScriptRoot 'Posadka35.uproject'
 $Id = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8)
 $Archive = Join-Path $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output) $Id

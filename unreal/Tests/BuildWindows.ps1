@@ -120,6 +120,13 @@ foreach ($Name in 'Posadka35.exe','Posadka35/Binaries/Win64/Posadka35.exe',
         }
         Set-Field 428 0x60000020
         $Target = if ($Name -eq 'Posadka35.exe') { 'bootstrap' } else { 'game' }
+        # An entry can also be the last initialized byte of a later section.
+        if ($Target -eq 'game' -and -not $Fault.StartsWith("$Target/")) {
+            Set-Field 428 0x40000040
+            Set-Field 468 0x60000020
+            Set-Field 440 512
+            Set-Field 168 0x21ff
+        }
         if ($Fault.StartsWith("$Target/")) {
             switch ($Fault.Split('/')[1]) {
                 'text'     { $Image[0]=0 }
@@ -134,6 +141,9 @@ foreach ($Name in 'Posadka35.exe','Posadka35/Binaries/Win64/Posadka35.exe',
                 'truncated' { $Image=$Image[0..1534] }
                 'noPayload' { $Image=$Image[0..511] }
                 'missingEntry' { Set-Field 168 0 }
+                'nonExecutable' { Set-Field 428 0x40000040 }
+                'headerEntry' { Set-Field 404 0; Set-Field 168 128 }
+                'entryAtImageEnd' { Set-Field 208 0x1010 }
                 'dataEntry' { Set-Field 168 0x2000 }
                 'virtualEntry' { Set-Field 168 0x3000; Set-Field 508 0x60000020 }
                 'entryPadding' { Set-Field 168 0x1180 }
@@ -154,9 +164,13 @@ foreach ($Name in 'Posadka35.exe','Posadka35/Binaries/Win64/Posadka35.exe',
 exit 0
 '@ | Set-Content -LiteralPath (Join-Path $Tools 'Fixture.ps1')
 
+$Counts = @{ Ready = 0; Rejected = 0 }
 function Test-Package([bool]$Only, [string]$Fault = '', [string]$Expected = '', [bool]$Tested = $false) {
     $Output = Join-Path $Tmp ([guid]::NewGuid().ToString('N'))
-    try { Invoke-PackageCase $Output $Only $Fault $Expected $Tested }
+    try {
+        Invoke-PackageCase $Output $Only $Fault $Expected $Tested
+        if ($Expected) { ++$Counts.Rejected } else { ++$Counts.Ready }
+    }
     finally {
         # Release just this test case, including its synthetic Windows directory.
         if ([IO.Directory]::Exists($Output)) { [IO.Directory]::Delete($Output, $true) }
@@ -260,6 +274,23 @@ function Test-PosadkaZip64 {
 
 try {
     [void][IO.Directory]::CreateDirectory((Join-Path $Tmp 'Saved/Logs'))
+    # Run only the early checks, without consulting a real engine on the host.
+    $PreviousRoot = $env:UE_ROOT
+    $PreviousPrograms = $env:ProgramFiles
+    try {
+        $env:UE_ROOT = $null
+        $env:ProgramFiles = $null
+        $Reason = ''
+        try { & $Build -ZipAfterSmoke } catch { $Reason = $_.Exception.Message }
+        if ($Reason -notlike '*Windows build host*Unreal Engine 5.6*') { throw "Unexpected host diagnostic: $Reason" }
+        $env:ProgramFiles = $Tmp
+        $Reason = ''
+        try { & $Build -ZipAfterSmoke } catch { $Reason = $_.Exception.Message }
+        if ($Reason -notlike 'Missing file:*UE_5.6*Fixture.ps1*UE_ROOT*') { throw "Unexpected root diagnostic: $Reason" }
+    } finally {
+        $env:UE_ROOT = $PreviousRoot
+        $env:ProgramFiles = $PreviousPrograms
+    }
     if ($Zip64) { Test-PosadkaZip64 }
     Test-Package $true
     Test-Package $false
@@ -270,7 +301,7 @@ try {
     foreach ($Target in 'bootstrap','game') {
         foreach ($Problem in 'text','short','offset','sig','arm64','dll','object','pe32', 'sections','empty','optional',
             'truncated','noPayload','missingEntry','dataEntry','virtualEntry','entryPadding','entryPastRaw',
-            'entryOutside','sectionInHeader','lateOffset','lateLength','shortHeader','headerPastEnd') {
+            'nonExecutable','headerEntry','entryAtImageEnd','entryOutside','sectionInHeader','lateOffset','lateLength','shortHeader','headerPastEnd') {
             Test-Package $false "$Target/$Problem" 'Invalid Win64 executable header' $true
         }
     }
@@ -304,7 +335,7 @@ try {
         'Play-RX6600.cmd','Play-Chapters.cmd','Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe','bootstrap.dll') {
         Test-Package $false "flip/$Entry" "ZIP content changed: Windows/$Entry" $true
     }
-    Write-Host 'Win64 fixture passed: default, package-only, ZIP after smoke and 101 failure paths.'
+    Write-Host "Win64 fixture passed: $($Counts.Ready) package modes, $($Counts.Rejected) failure paths and 2 host diagnostics."
 } finally {
     # Only our newly generated synthetic fixture.
     [IO.Directory]::Delete($Tmp, $true)
