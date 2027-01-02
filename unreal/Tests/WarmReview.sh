@@ -12,12 +12,13 @@ cc=("${CXX:-c++}" -std=c++20 "${opts[@]}" -Wall -Wextra -Wshadow -Werror -pedant
 CLIPS=0 bash Tests/SpotReview.sh "$data" "$out" "$utug"
 cp "$out/starlet/warm-world.csv" "$out/river/base/chapters/warm-runs.csv" "$w/"
 bash Tests/DawnDirections.sh "$w" Warm
-for name in Set Sound Cast Kasper Paths Watch Rim Seat; do
+bash Tests/WarmFiles.sh "$w"
+for name in Set Sound Cast Kasper Paths Watch Rim Seat Acting Lines ReelSound; do
     extra=()
-    if [[ $name == Sound ]]; then extra=(Source/Posadka35/PosadkaMaster.cpp); fi
+    if [[ $name == Sound || $name == Lines || $name == ReelSound ]]; then extra=(Source/Posadka35/PosadkaMaster.cpp); fi
     "${cc[@]}" "Tests/Warm$name.cpp" "${extra[@]}" -o "$w/Warm$name"
     args=()
-    if [[ $name == Cast || $name == Watch || $name == Rim || $name == Seat ]]; then args=("$data" "$utug"); fi
+    if [[ $name == Cast || $name == Watch || $name == Rim || $name == Seat || $name == Acting ]]; then args=("$data" "$utug"); fi
     if [[ $name == Kasper ]]; then args=("$cast/runtime/kasper_melange.rig"); fi
     "$w/Warm$name" "${args[@]}" > "$w/warm-${name,,}.csv"
 done

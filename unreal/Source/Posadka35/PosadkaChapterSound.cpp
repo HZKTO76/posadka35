@@ -80,7 +80,7 @@
 #include "PosadkaProofSound.h"
 #include "PosadkaAppraisalSound.h"
 #include "PosadkaMarketSound.h"
-#include "PosadkaWarmSound.h"
+#include "PosadkaWarmLines.h"
 #include "Sound/SoundAttenuation.h"
 #include "PosadkaCafeFoley.h"
 #include "PosadkaCafeStart.h"
@@ -1474,7 +1474,8 @@ void APosadkaMode::WarmSound(PosadkaWarm::Event Cue)
 {
     if (GetNetMode()==NM_DedicatedServer || UGameplayStatics::IsGamePaused(this)) return;
     if (Cue==PosadkaWarm::Event::Beat) LoadStoryMaster();
-    PlayChapterSignal(this,WarmNotice,PosadkaWarm::Foley::Sound(Cue,&StoryMaster),0.,true);
+    const auto Track=PosadkaWarm::Dialogue::Play(Motel.Warm,Cue,&StoryMaster);
+    if (!Track.empty()) PlayChapterSignal(this,WarmNotice,Track,0.,true);
 }
 
 void APosadkaMode::StopWarmSound()
