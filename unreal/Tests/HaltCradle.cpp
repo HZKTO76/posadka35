@@ -9,6 +9,7 @@
 // --lever проверяет левую руку Царёва у ручки. Время в секундах от начала
 // ответа. Значение −1 в first_s и last_s означает отсутствие пересечений.
 // Для --lever с -DP35_CRADLE_BASELINE нужны Stage и Exit из #329.
+// --pass проверяет обе руки обоих актёров в первые 6 с после паузы.
 // В CSV расстояния ограничены сверху 10 мм. Поля dv — изменение скорости
 // за два соседних интервала по 1 мс на включении и отключении захвата.
 #define P35_HALT_PAPER_LIBRARY
@@ -28,7 +29,7 @@ struct Sleeve
     bool Friend,Left;
     Tree Arm,Local,Hand,Other;
     std::vector<int> Points;
-    Vec Prior{};
+    Vec Prior{},WristAxis{},Boot[2]{};
     float Angle=0,Speed=0;
 
     Sleeve(const Model& M,bool IsFriend,bool IsLeft):Rig(M),Friend(IsFriend),Left(IsLeft)
@@ -73,6 +74,9 @@ struct Sleeve
         H::Pose(V,Friend,G,Rig,B);
         const int K=Left ? 5:9;
         const float S=Left ? 1.f:-1.f;
+        WristAxis=Get(B,K+2).Rotate({1.f,0.f,0.f});
+        for (int Front:{0,1})
+            Boot[Front]=Get(B,Left ? 15:19).Point({S*.095f,.002f,Front ? .17f:-.05f});
         const auto Elbow=Get(B,K+1).Point({S*.1803f,1.093f,-.005f});
         const auto Wrist=Get(B,K+2).Point({S*.1803f,.838f,-.005f});
         const auto Aim=Get(B,K+2).Point({S*.1803f,.723f,-.005f});
@@ -341,6 +345,93 @@ void Lift(const Gait& G,const Props& Set,Sleeve& T,Sleeve& U,Sleeve& X,Sleeve& Y
 #endif
 }
 
+// Передача и возврат свободной кисти Утюга в 5,85 с. Оба рукава
+// каждого актёра, шесть пар между руками и неподвижная часть площадки.
+void TicketPass(const Gait& G,Sleeve& T,Sleeve& U,Sleeve& X,Sleeve& Y,int Hz,int Plan)
+{
+    H::Take V;
+    FrameStep Step{Hz};
+    V.Cut(H::Phase::Entry);
+    if (Plan>=5) {V.Pick=3;V.Called=true;}
+    const double Decision=Hz ? 14.:14.+.83*Plan;
+    while (V.Now!=H::Phase::After)
+    {
+        assert(V.Clock<40.);
+        const double Dt=Step();
+        V.Advance(Dt,V.Now==H::Phase::Choice && V.Clock+Dt>=Decision-1.e-6 ? (Plan+1)/2:0,
+            Plan%2 && V.Now==H::Phase::Lift && V.T>=1.2-1.e-6);
+    }
+    assert(V.Pick==(Plan+1)/2 && V.Caught==bool(Plan%2));
+    Tree Set;
+    for (int Part:{H::Legs,H::Jacket,H::Knuckle,H::Cot,H::Room}) Set.Prop(V,Part);
+    Set.Refit();
+    const std::array<Sleeve*,4> Arms{&T,&U,&X,&Y};
+    for (auto* A:Arms) A->Angle=0.f;
+    Row Pair[14];
+    for (auto& P:Pair) P.Best.D=1.f;
+    int Count=0;
+    std::array<std::array<Vec,3>,4> Prev{};
+    Vec Axis[4]{},Anchor[4][2]{};
+    float Speed[3]{},Spin=0.f,Slide=0.f;
+    double Last=0.;
+    while (V.T<=6.+1.e-6)
+    {
+        assert(V.Now==H::Phase::After);
+        for (int I=0;I<4;++I)
+        {
+            auto& A=*Arms[I];
+            const auto Now=A.Pose(V,G,0);
+            if (Count)
+            {
+                const float Dt=float(V.T-Last);
+                for (int J=0;J<3;++J)
+                    Speed[J]=std::max(Speed[J],Length(Now[J]-Prev[I][J])/Dt);
+                Spin=std::max(Spin,2.f*std::asin(std::min(1.f,.5f*Length(A.WristAxis-Axis[I])))/Dt);
+            }
+            Axis[I]=A.WristAxis;
+            // В After обе отметки актёров неподвижны. Считаем горизонтальный
+            // уход носка и пятки при переносе веса, в миллиметрах.
+            for (int J:{0,1})
+            {
+                if (!Count) Anchor[I][J]=A.Boot[J];
+                const Vec D=A.Boot[J]-Anchor[I][J];
+                Slide=std::max(Slide,1000.f*std::hypot(D.X,D.Z));
+            }
+            Prev[I]=Now;
+            Pair[I].Check(A.Arm,A.Other,V.T);
+            Pair[4+I].Check(A.Arm,Set,V.T);
+        }
+        int K=8;
+        for (int I=0;I<3;++I) for (int J=I+1;J<4;++J)
+            Pair[K++].Check(Arms[I]->Arm,Arms[J]->Arm,V.T);
+        ++Count;
+        Last=V.T;
+        V.Advance(Step(),0,false);
+    }
+    assert(Last>5.95 && (!Hz || Count==6*Hz+1));
+    std::printf("%d,%d,%d,%.4f,%.4f,%.4f,%.3f,%.3f",Hz,Plan,Count,Speed[0],Speed[1],Speed[2],
+                std::max(T.Angle,X.Angle),std::max(U.Angle,Y.Angle));
+    [[maybe_unused]] int Hits=0;
+    const auto Report=[&](int From,int To)
+    {
+        float D=1.f;
+        int N=0;
+        for (int I=From;I<To;++I) {D=std::min(D,Pair[I].Best.D);N+=Pair[I].Hits;}
+        Hits+=N;
+        std::printf(",%.4f,%d",10.f*std::sqrt(D),N);
+    };
+    for (int I=0;I<4;++I) Report(I,I+1);
+    Report(4,8);
+    Report(8,14);
+    std::printf(",%.4f,%.5f\n",Spin,Slide);
+    std::fflush(stdout);
+#ifndef P35_CRADLE_BASELINE
+    assert(!Hits && Speed[0]<1.f && Speed[1]<1.2f && Speed[2]<1.38f);
+    assert(Spin<6.f && Slide<.04f);
+    for (auto* A:Arms) assert(A->Angle<70.f);
+#endif
+}
+
 H::Take StartExit(FrameStep& Step,bool Caught)
 {
     H::Take V;
@@ -555,8 +646,9 @@ int main(int argc,char** argv)
     const bool TapMode=argc==4 && std::string_view(argv[3])=="--taps";
     const bool LeaveMode=argc==4 && std::string_view(argv[3])=="--withdraw";
     const bool LeverMode=argc==4 && std::string_view(argv[3])=="--lever";
+    const bool PassMode=argc==4 && std::string_view(argv[3])=="--pass";
     const bool LiftMode=argc==4 && std::string_view(argv[3])=="--lift";
-    if (argc!=3 && !LiftMode && !TapMode && !LeaveMode && !LeverMode) return 2;
+    if (argc!=3 && !PassMode && !LiftMode && !TapMode && !LeaveMode && !LeverMode) return 2;
     Gait G;Model M[2];
     Read(G,std::filesystem::path(argv[1])/"runtime/hero.gait");
     Read(M[0],std::filesystem::path(argv[1])/"runtime/hero.rig");
@@ -576,6 +668,15 @@ int main(int argc,char** argv)
     }
     Read(M[1],std::filesystem::path(argv[2])/"runtime/utug.rig");
     Sleeve U(M[1],true,true);
+    if (PassMode)
+    {
+        Sleeve X(M[0],false,true),Y(M[1],true,false);
+        std::puts("hz,plan,frames,elbow_m_s,wrist_m_s,tip_m_s,t_deg,u_deg,"
+                  "t_right_mm,t_right_hits,u_left_mm,u_left_hits,t_left_mm,t_left_hits,u_right_mm,u_right_hits,"
+                  "set_mm,set_hits,arms_mm,arms_hits,wrist_axis_rad_s,sole_mm");
+        for (int Hz:{30,60,120,0}) for (int Plan=1;Plan<=6;++Plan) TicketPass(G,T,U,X,Y,Hz,Plan);
+        return 0;
+    }
     const Props Set;
     if (LiftMode)
     {

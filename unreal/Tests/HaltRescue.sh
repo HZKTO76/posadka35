@@ -14,6 +14,7 @@ for part in Call Steps Clearance Door Sound PaperHands Cradle Ticket Return; do
     if [[ $part == Sound || $part == Door || $part == Ticket ]]; then args=(); fi
     "$out/Halt$part" "${args[@]}" > "$out/halt-${part,,}.csv"
 done
+"$out/HaltCradle" "$data" "$utug" --pass > "$out/pass.csv"
 "$out/HaltCradle" "$data" "$utug" --taps > "$out/halt-taps.csv"
 "$out/HaltCradle" "$data" "$utug" --withdraw > "$out/withdraw.csv"
 "$out/HaltCradle" "$data" "$utug" --lever > "$out/lever.csv"
