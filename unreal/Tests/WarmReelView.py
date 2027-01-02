@@ -34,7 +34,7 @@ def render(args):
             filters.append(f"drawtext=font=DejaVu Sans:fontsize=16:x=16:y={y}:fontcolor={colour}:text='{text}':enable='{times}'")
         encode = subprocess.Popen(ff+['-f','image2pipe','-framerate','15','-vcodec','png','-i','pipe:0',
             '-f','s16le','-ar','48000','-ac','2','-i',audio,'-vf',','.join(filters),
-            '-pix_fmt','yuv420p','-crf','25','-c:v','libx264','-threads','2','-c:a','aac','-b:a','56k',
+            '-pix_fmt','yuv420p','-crf','25','-c:v','libx264','-threads','2','-c:a','aac','-b:a','64k',
             '-movflags','+faststart',args.out/'Watch.mp4'], stdin=subprocess.PIPE)
     command = [*base, '--watch' if clip else '--shots']
     if outfit:
