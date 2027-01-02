@@ -32,6 +32,8 @@ static void Reject()
             if (Fail==16) M.StarletEye->Destroy();
             if (Fail==17) M.StarletRoom->Destroy();
             if (Fail==19) M.Story.Lead=PosadkaStory::Hero::Utyug;
+            if (Fail==8 || Fail==9 || Fail==10 || Fail==12 || Fail==13 || Fail==14 || Fail==16 || Fail==17)
+                assert(!M.LotSetReady());
             assert(!M.UpdateStarlet());
         }
         M.StopStarlet();Restored(M,true);
@@ -59,6 +61,7 @@ static unsigned long long Run(int Plan,int Hz)
     for (int I=0;I<LotReview::Length*Hz;++I)
     {
         const auto& V=N.Lot;
+        assert(M.LotSetReady());
         assert(M.StarletEye==Eye && M.StarletLights==Lights && M.StarletParts==Parts);
         assert(M.StarletPatient->Visible && M.StarletFriend->Visible && !M.LotStops);
         for (int J=0;J<Lights.Num();++J) assert(Lights[J]->Visible && Lights[J]->Shadows==(J<2));
