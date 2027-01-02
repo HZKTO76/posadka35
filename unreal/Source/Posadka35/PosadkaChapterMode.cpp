@@ -689,7 +689,7 @@ bool APosadkaMode::TickChapters(float Dt)
     const bool PipeTail=Page==92 && Chapters.Open && Chapters.Book.Answered;
     // Tab остаётся у TickDuo. Нельзя одновременно подменить героя и принять решение.
     const bool MixedTab=Safe && Press(EKeys::Tab) && Chapters.Open &&
-        ((Page>=43 && Page<=48) || (Page>=89 && Page<=93)) &&
+        ((Page>=43 && Page<=51) || (Page>=89 && Page<=93)) &&
         (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three) ||
          Press(EKeys::I) || Press(EKeys::BackSpace) || Press(EKeys::E) || Press(EKeys::Enter));
     // №92. До решения о Вите можно разыграть побег. Ни одно нажатие
@@ -738,7 +738,7 @@ bool APosadkaMode::TickChapters(float Dt)
         Chapters.Ring={};
         return false;
     }
-    const bool MixedEarly=Page>=0 && Page<=48 && Chapters.Open &&
+    const bool MixedEarly=Page>=0 && Page<=51 && Chapters.Open &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::Enter))+int(Press(EKeys::E))>1;
     const bool MixedBoat=Page==75 && int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))>1;
@@ -784,7 +784,8 @@ bool APosadkaMode::TickChapters(float Dt)
     const bool HallTape=Before==82 && Chapters.Book.LotTape;
     const bool AtWall=Before==91 && Chapters.Open && Chapters.Book.CanReply();
     // До последнего решения включительно не принимаем несколько команд за один кадр.
-    const bool MixedHall=MixedTab || ((HallTape || (Before>=85 && Before<=93)) && Chapters.Open && Safe &&
+    const bool MixedHall=MixedTab || ((HallTape || (Before>=49 && Before<=51) || (Before>=85 && Before<=93)) &&
+        Chapters.Open && Safe &&
         int(Press(EKeys::One))+int(Press(EKeys::Two))+int(Press(EKeys::Three))+
         int(Press(EKeys::E))+int(Press(EKeys::BackSpace))+int(Press(EKeys::Enter))+int(Press(EKeys::I))>1);
     auto& Reply=Chapters.Reply;
