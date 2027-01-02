@@ -168,6 +168,9 @@ bool Run(const Model& M,const Library& G,bool Friend,int Hz,Path Kind)
             T.Contacts+=Loaded[K];
         }
         assert(Now.Low<1.f);
+#ifdef P35_EDGE_VIEW
+#include "FaceStage/CurbView.inl"
+#endif
         if (I)
         {
             T.Unsupported+=!Loaded[0] && !Loaded[1];
